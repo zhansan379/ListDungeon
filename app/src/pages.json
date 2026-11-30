@@ -25,6 +25,12 @@
       }
     },
     {
+      "path": "pages/skill/catalog",
+      "style": {
+        "navigationBarTitleText": "内置技能系"
+      }
+    },
+    {
       "path": "pages/skill/card",
       "style": {
         "navigationBarTitleText": "卡片"

@@ -4,6 +4,7 @@ import {
   createCard,
   createDeck,
   moveDeck,
+  reorderDecks,
   reorderFavorites,
   toggleCardFavorite,
 } from '../src/data/commands/skillCommands';
@@ -59,6 +60,24 @@ describe('manual ordering', () => {
     });
 
     summaries = await listDeckSummaries(db, T0);
+    expect(summaries.map((item) => item.deck.id)).toEqual([
+      third.id,
+      first.id,
+      second.id,
+    ]);
+  });
+
+  it('reorders decks by an explicit id list', async () => {
+    const { db } = await openTestDb();
+    const first = await createDeck(db, ctxAt(), { name: '英语词汇' });
+    const second = await createDeck(db, ctxAt(T0 + 1_000), {
+      name: '产品设计',
+    });
+    const third = await createDeck(db, ctxAt(T0 + 2_000), { name: '世界史' });
+
+    await reorderDecks(db, ctxAt(T0 + 3_000), [third.id, first.id, second.id]);
+
+    const summaries = await listDeckSummaries(db, T0);
     expect(summaries.map((item) => item.deck.id)).toEqual([
       third.id,
       first.id,

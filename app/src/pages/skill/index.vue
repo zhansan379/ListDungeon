@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import TabBar from '@/components/TabBar.vue';
+import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { DeckSummary } from '@/data/services/skillService';
 import { useSettingsStore } from '@/stores/settings';
@@ -19,9 +20,7 @@ const { decks, loading, error, busy } = storeToRefs(skill);
 const { settings: appSettings } = storeToRefs(settings);
 
 const query = ref('');
-const sortMode = ref(false);
-const showAdd = ref(false);
-const name = ref('');
+const showCreate = ref(false);
 const showRename = ref(false);
 const renameId = ref('');
 const renameName = ref('');
@@ -39,26 +38,52 @@ const dueTotal = computed(() =>
 );
 const roundLimit = computed(() => appSettings.value.reviewRoundLimit);
 
+const {
+  order: dragOrder,
+  draggingId,
+  rowStyle,
+  suppressClick,
+  onLongPress,
+  onTouchMove,
+  onTouchEnd,
+  onMouseDown,
+} = useDragReorder({
+  rowSelector: '.deck-card',
+  ids: () =>
+    query.value.trim() ? [] : decks.value.map((item) => item.deck.id),
+  commit: (ids) => skill.reorderDeckItems(ids),
+  gap: 8,
+});
+
+const displayDecks = computed(() => {
+  if (query.value.trim()) return filteredDecks.value;
+  const order = dragOrder.value;
+  if (!order) return filteredDecks.value;
+  const byId = new Map(filteredDecks.value.map((item) => [item.deck.id, item]));
+  return order
+    .map((id) => byId.get(id))
+    .filter((item): item is DeckSummary => Boolean(item));
+});
+
 function masteryPercent(item: DeckSummary): number {
   if (item.cardCount <= 0) return 0;
   return Math.round((item.masteredCount / item.cardCount) * 100);
 }
 
-function openAdd(): void {
-  name.value = '';
-  showAdd.value = true;
-}
-
-async function submitDeck(): Promise<void> {
-  const ok = await skill.addDeck(name.value);
-  if (ok) {
-    showAdd.value = false;
-    name.value = '';
-  }
-}
-
-function openDeck(deckId: string): void {
+function onDeckClick(deckId: string): void {
+  if (suppressClick()) return;
   uni.navigateTo({ url: `/pages/skill/deck?id=${deckId}` });
+}
+
+async function createEmptyDeck(): Promise<void> {
+  showCreate.value = false;
+  const id = await skill.createEmptyDeck();
+  if (id) uni.navigateTo({ url: `/pages/skill/deck?id=${id}` });
+}
+
+function openCatalog(): void {
+  showCreate.value = false;
+  uni.navigateTo({ url: '/pages/skill/catalog' });
 }
 
 function startToday(): void {
@@ -111,7 +136,10 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page skill-page has-tabbar" :class="theme.themeClass">
+  <view
+    class="ld-page skill-page has-tabbar"
+    :class="[theme.themeClass, { 'drag-active': draggingId }]"
+  >
     <view class="train-panel">
       <view class="train-top">
         <view class="train-copy">
@@ -130,20 +158,13 @@ onShow(() => {
         placeholder="搜索技能系"
         :maxlength="40"
       />
-      <view
-        class="sort-toggle"
-        :class="{ 'is-active': sortMode }"
-        @click="sortMode = !sortMode"
-      >
-        ⇅
-      </view>
+      <view class="new-btn" @click="showCreate = true">＋</view>
     </view>
 
     <view class="list-head">
       <text class="list-label">我的技能系</text>
       <view class="head-actions">
         <view class="head-btn" @click="openFavorites">★ 收藏夹</view>
-        <view class="head-btn is-strong" @click="openAdd">＋ 新建</view>
       </view>
     </view>
 
@@ -158,10 +179,17 @@ onShow(() => {
 
     <view v-else class="deck-list">
       <view
-        v-for="item in filteredDecks"
+        v-for="item in displayDecks"
         :key="item.deck.id"
         class="deck-card"
-        @click="openDeck(item.deck.id)"
+        :class="{ 'is-dragging': draggingId === item.deck.id }"
+        :style="rowStyle(item.deck.id)"
+        @click="onDeckClick(item.deck.id)"
+        @longpress="onLongPress(item.deck.id, $event)"
+        @touchmove="onTouchMove($event)"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
+        @mousedown="onMouseDown(item.deck.id, $event)"
       >
         <view class="deck-top">
           <text class="deck-name">{{ item.deck.name }}</text>
@@ -170,20 +198,7 @@ onShow(() => {
             >到期 <b>{{ item.dueCount }}</b></text
           >
           <text v-else class="due is-done">✓ 今日已清</text>
-
-          <view v-if="sortMode" class="sort-controls">
-            <text
-              class="sort-arrow"
-              @click.stop="skill.moveDeckItem(item.deck.id, 'up')"
-              >↑</text
-            >
-            <text
-              class="sort-arrow"
-              @click.stop="skill.moveDeckItem(item.deck.id, 'down')"
-              >↓</text
-            >
-          </view>
-          <text v-else class="dots" @click.stop="openDeckActions(item)">⋯</text>
+          <text class="dots" @click.stop="openDeckActions(item)">⋯</text>
         </view>
 
         <view class="deck-bottom">
@@ -204,22 +219,9 @@ onShow(() => {
       </view>
     </view>
 
-    <PixelModal :visible="showAdd" title="新建技能系" @close="showAdd = false">
-      <input
-        v-model="name"
-        class="pixel-input"
-        placeholder="例如：英语词汇"
-        :maxlength="30"
-        confirm-type="done"
-        @confirm="submitDeck"
-      />
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showAdd = false">取消</PixelButton>
-        <PixelButton :disabled="!name.trim() || busy" @click="submitDeck"
-          >创建</PixelButton
-        >
-      </view>
-    </PixelModal>
+    <text v-if="!query.trim() && decks.length > 1" class="drag-hint"
+      >长按拖动排序</text
+    >
 
     <PixelModal
       :visible="showRename"
@@ -245,6 +247,24 @@ onShow(() => {
         >
       </view>
     </PixelModal>
+
+    <view v-if="showCreate" class="sheet-mask" @click="showCreate = false" />
+    <view v-if="showCreate" class="sheet">
+      <view class="sheet-item" @click="createEmptyDeck">
+        <view class="sheet-icon">＋</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">新建技能系</text>
+          <text class="sheet-desc">创建一个空技能系</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="openCatalog">
+        <view class="sheet-icon">⌕</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">搜索内置技能系</text>
+          <text class="sheet-desc">从内置库添加</text>
+        </view>
+      </view>
+    </view>
 
     <TabBar />
   </view>
@@ -336,26 +356,20 @@ onShow(() => {
   background-color: transparent;
 }
 
-.sort-toggle {
+.new-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 40px;
   height: 40px;
-  font-size: 15px;
-  color: var(--ld-text-soft);
-  background-color: var(--ld-panel);
+  font-size: 18px;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
   box-shadow:
     inset -2px -2px 0 var(--ld-bevel-dark),
     inset 2px 2px 0 var(--ld-bevel-light);
-}
-
-.sort-toggle.is-active {
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-accent-soft);
-  border-color: var(--ld-accent);
 }
 
 .list-head {
@@ -388,12 +402,6 @@ onShow(() => {
   background-color: var(--ld-bg-alt);
   border: 1px solid var(--ld-line);
   border-radius: var(--ld-radius);
-}
-
-.head-btn.is-strong {
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-panel);
-  border-color: var(--ld-stroke);
 }
 
 .deck-card {
@@ -474,15 +482,84 @@ onShow(() => {
   color: var(--ld-muted);
 }
 
-.sort-controls {
-  display: flex;
-  flex-shrink: 0;
+.deck-card.is-dragging {
+  position: relative;
+  z-index: 5;
+  opacity: 0.92;
 }
 
-.sort-arrow {
-  padding: 0 4px;
-  font-size: 13px;
-  color: var(--ld-danger-text);
+.drag-hint {
+  display: block;
+  margin-top: 4px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--ld-faint);
+}
+
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: var(--ld-mask);
+}
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  width: 100%;
+  max-width: 560px;
+  margin-right: auto;
+  margin-left: auto;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  background-color: var(--ld-panel);
+  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
+  box-shadow: 0 -8px 24px var(--ld-shadow);
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px dashed var(--ld-line);
+}
+
+.sheet-item:last-child {
+  border-bottom: 0;
+}
+
+.sheet-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-right: 12px;
+  font-size: 20px;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
+  border: 1px solid var(--ld-accent);
+}
+
+.sheet-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ld-ink);
+}
+
+.sheet-desc {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--ld-muted);
 }
 
 .deck-bottom {
