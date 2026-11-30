@@ -171,13 +171,12 @@ function confirmRemove(): void {
 function openCardMenu(): void {
   if (!current.value) return;
   uni.showActionSheet({
-    itemList: ['编辑卡片', '切换卡组', '标记熟识', '跳过', '移出学习'],
+    itemList: ['编辑卡片', '标记熟识', '跳过闪卡', '移出学习'],
     success: (result) => {
       if (result.tapIndex === 0) openEdit();
-      else if (result.tapIndex === 1) openDeckSwitch();
-      else if (result.tapIndex === 2) confirmMarkKnown();
-      else if (result.tapIndex === 3) review.skip();
-      else if (result.tapIndex === 4) confirmRemove();
+      else if (result.tapIndex === 1) confirmMarkKnown();
+      else if (result.tapIndex === 2) review.skip();
+      else if (result.tapIndex === 3) confirmRemove();
     },
   });
 }
@@ -264,7 +263,7 @@ onShow(() => {
         v-if="stats.skipped || stats.markedKnown || stats.removed"
         class="summary-extra"
       >
-        <text v-if="stats.skipped">跳过 {{ stats.skipped }}</text>
+        <text v-if="stats.skipped">跳过闪卡 {{ stats.skipped }}</text>
         <text v-if="stats.markedKnown">标记熟识 {{ stats.markedKnown }}</text>
         <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
       </view>

@@ -205,7 +205,7 @@ export const useReviewStore = defineStore('review', () => {
   function skip(): void {
     if (!current.value || busy.value) return;
     stats.value.skipped += 1;
-    showToast('已跳过，下一轮仍会出现');
+    showToast('已跳过闪卡，下一轮仍会出现');
     advance();
   }
 
