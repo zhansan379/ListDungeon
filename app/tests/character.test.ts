@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   completeTask,
   createTask,
-  listTasks,
   undoTaskComplete,
 } from '../src/data/commands/taskCommands';
 import { readCharacter } from '../src/data/services/characterService';
+import { listTaskItems } from '../src/data/services/taskService';
 import { ctxAt, openTestDb, T0 } from './helpers/testDb';
 
 describe('quest page data', () => {
@@ -15,12 +15,12 @@ describe('quest page data', () => {
     const b = await createTask(db, ctxAt(), { title: 'B' });
     const c = await createTask(db, ctxAt(), { title: 'C' });
 
-    const initial = await listTasks(db, 'all');
+    const initial = await listTaskItems(db, 'all');
     expect(initial.map((task) => task.title)).toEqual(['A', 'B', 'C']);
 
     await completeTask(db, ctxAt(T0 + 1_000), { taskId: b.id });
 
-    const afterComplete = await listTasks(db, 'all');
+    const afterComplete = await listTaskItems(db, 'all');
     expect(afterComplete.map((task) => task.title)).toEqual(['A', 'C', 'B']);
     expect(afterComplete.filter((task) => task.status === 'done')).toHaveLength(
       1,
@@ -28,7 +28,7 @@ describe('quest page data', () => {
 
     await undoTaskComplete(db, ctxAt(T0 + 2_000), { occurrenceId: b.id });
 
-    const afterUndo = await listTasks(db, 'all');
+    const afterUndo = await listTaskItems(db, 'all');
     expect(afterUndo.map((task) => task.title)).toEqual(['A', 'B', 'C']);
     expect(afterUndo.every((task) => task.status === 'open')).toBe(true);
 

@@ -1,0 +1,345 @@
+import type { CardRow, DeckRow } from '../rows';
+import type { AppDatabase } from '../sqlite/appDatabase';
+import { enqueue, type CommandContext } from './common';
+
+export interface CreateDeckInput {
+  name: string;
+  parentId?: string | null;
+  newCardDailyLimit?: number;
+}
+
+export async function createDeck(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: CreateDeckInput,
+): Promise<DeckRow> {
+  const name = input.name.trim();
+  if (!name) throw new Error('DECK_NAME_REQUIRED');
+
+  const row: DeckRow = {
+    id: ctx.newId(ctx.now),
+    name,
+    parent_id: input.parentId ?? null,
+    new_card_daily_limit: input.newCardDailyLimit ?? 10,
+    sort_order: 0,
+    created_at: ctx.now,
+    updated_at: ctx.now,
+    updated_by: ctx.deviceId,
+    deleted_at: null,
+    rev: 1,
+  };
+
+  await db.write(async (tx) => {
+    const parentId = input.parentId ?? null;
+    if (parentId) {
+      const parent = await tx.get<DeckRow>(
+        'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+        [parentId],
+      );
+      if (!parent) throw new Error('PARENT_DECK_NOT_FOUND');
+    }
+
+    const order = await tx.get<{ n: number }>(
+      `SELECT COALESCE(MAX(sort_order), -1) + 1 AS n
+       FROM deck
+       WHERE deleted_at IS NULL
+         AND ((parent_id IS NULL AND ? IS NULL) OR parent_id = ?)`,
+      [parentId, parentId],
+    );
+    row.sort_order = Number(order?.n ?? 0);
+
+    await tx.exec(
+      `INSERT INTO deck (
+         id, name, parent_id, new_card_daily_limit, sort_order,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [
+        row.id,
+        row.name,
+        row.parent_id,
+        row.new_card_daily_limit,
+        row.sort_order,
+        row.created_at,
+        row.updated_at,
+        row.updated_by,
+        row.deleted_at,
+        row.rev,
+      ],
+    );
+    await enqueue(tx, 'entity', `deck:${row.id}`, ctx.now);
+  });
+
+  return row;
+}
+
+export interface UpdateDeckInput {
+  deckId: string;
+  name: string;
+}
+
+export async function updateDeck(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: UpdateDeckInput,
+): Promise<DeckRow> {
+  const name = input.name.trim();
+  if (!name) throw new Error('DECK_NAME_REQUIRED');
+
+  return db.write(async (tx) => {
+    const deck = await tx.get<DeckRow>(
+      'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+      [input.deckId],
+    );
+    if (!deck) throw new Error('DECK_NOT_FOUND');
+
+    await tx.exec(
+      `UPDATE deck
+       SET name = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [name, ctx.now, ctx.deviceId, deck.id],
+    );
+    await enqueue(tx, 'entity', `deck:${deck.id}`, ctx.now);
+
+    return {
+      ...deck,
+      name,
+      updated_at: ctx.now,
+      updated_by: ctx.deviceId,
+      rev: deck.rev + 1,
+    };
+  });
+}
+
+/** 删除牌组时一并 tombstone 其下卡片，复习历史与经验保留。返回删除的卡片数。 */
+export async function deleteDeck(
+  db: AppDatabase,
+  ctx: CommandContext,
+  deckId: string,
+): Promise<number> {
+  return db.write(async (tx) => {
+    const deck = await tx.get<DeckRow>(
+      'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+      [deckId],
+    );
+    if (!deck) return 0;
+
+    const cards = await tx.all<{ id: string }>(
+      'SELECT id FROM card WHERE deck_id = ? AND deleted_at IS NULL',
+      [deckId],
+    );
+
+    await tx.exec(
+      `UPDATE deck
+       SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [ctx.now, ctx.now, ctx.deviceId, deckId],
+    );
+    await enqueue(tx, 'entity', `deck:${deckId}`, ctx.now);
+
+    for (const card of cards) {
+      await tx.exec(
+        `UPDATE card
+         SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [ctx.now, ctx.now, ctx.deviceId, card.id],
+      );
+      await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
+    }
+
+    const chapters = await tx.all<{ id: string }>(
+      'SELECT id FROM deck WHERE parent_id = ? AND deleted_at IS NULL',
+      [deckId],
+    );
+    for (const chapter of chapters) {
+      await tx.exec(
+        `UPDATE deck
+         SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [ctx.now, ctx.now, ctx.deviceId, chapter.id],
+      );
+      await enqueue(tx, 'entity', `deck:${chapter.id}`, ctx.now);
+    }
+
+    return cards.length;
+  });
+}
+
+/** 删除技能分支，卡片回到未分组，历史与经验保留。返回取消分组的卡片数。 */
+export async function deleteChapter(
+  db: AppDatabase,
+  ctx: CommandContext,
+  chapterId: string,
+): Promise<number> {
+  return db.write(async (tx) => {
+    const chapter = await tx.get<DeckRow>(
+      `SELECT * FROM deck
+       WHERE id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL`,
+      [chapterId],
+    );
+    if (!chapter) return 0;
+
+    const cards = await tx.all<{ id: string }>(
+      'SELECT id FROM card WHERE chapter_id = ? AND deleted_at IS NULL',
+      [chapterId],
+    );
+
+    await tx.exec(
+      `UPDATE deck
+       SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [ctx.now, ctx.now, ctx.deviceId, chapterId],
+    );
+    await enqueue(tx, 'entity', `deck:${chapterId}`, ctx.now);
+
+    for (const card of cards) {
+      await tx.exec(
+        `UPDATE card
+         SET chapter_id = NULL, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [ctx.now, ctx.deviceId, card.id],
+      );
+      await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
+    }
+
+    return cards.length;
+  });
+}
+
+export interface MoveCardToChapterInput {
+  cardId: string;
+  chapterId: string | null;
+}
+
+/** 把卡片移动到指定分支或未分组，并追加到目标列表末尾。 */
+export async function moveCardToChapter(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: MoveCardToChapterInput,
+): Promise<void> {
+  await db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [input.cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    if (input.chapterId) {
+      const chapter = await tx.get<DeckRow>(
+        `SELECT * FROM deck
+         WHERE id = ? AND parent_id = ? AND deleted_at IS NULL`,
+        [input.chapterId, card.deck_id],
+      );
+      if (!chapter) throw new Error('CHAPTER_NOT_FOUND');
+    }
+
+    const order = await tx.get<{ n: number }>(
+      `SELECT COALESCE(MAX(sort_order), -1) + 1 AS n
+       FROM card
+       WHERE deck_id = ? AND deleted_at IS NULL
+         AND ((chapter_id IS NULL AND ? IS NULL) OR chapter_id = ?)`,
+      [card.deck_id, input.chapterId, input.chapterId],
+    );
+
+    await tx.exec(
+      `UPDATE card
+       SET chapter_id = ?, sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [input.chapterId, Number(order?.n ?? 0), ctx.now, ctx.deviceId, card.id],
+    );
+    await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
+  });
+}
+
+export type MoveDirection = 'up' | 'down';
+
+/** 在同一分支/未分组内上移或下移卡片。 */
+export async function moveCard(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: { cardId: string; direction: MoveDirection },
+): Promise<boolean> {
+  return db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [input.cardId],
+    );
+    if (!card) return false;
+
+    const siblings = await tx.all<{ id: string; sort_order: number }>(
+      `SELECT id, sort_order FROM card
+       WHERE deck_id = ? AND deleted_at IS NULL
+         AND ((chapter_id IS NULL AND ? IS NULL) OR chapter_id = ?)
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [card.deck_id, card.chapter_id, card.chapter_id],
+    );
+
+    const index = siblings.findIndex((item) => item.id === card.id);
+    const target = input.direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= siblings.length) return false;
+
+    const ordered = siblings.map((item) => ({ ...item }));
+    const [moved] = ordered.splice(index, 1);
+    if (!moved) return false;
+    ordered.splice(target, 0, moved);
+
+    for (let position = 0; position < ordered.length; position += 1) {
+      const item = ordered[position];
+      if (!item || item.sort_order === position) continue;
+      await tx.exec(
+        `UPDATE card
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [position, ctx.now, ctx.deviceId, item.id],
+      );
+      await enqueue(tx, 'entity', `card:${item.id}`, ctx.now);
+    }
+
+    return true;
+  });
+}
+
+/** 在同一层级的技能分支之间上移或下移。 */
+export async function moveChapter(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: { chapterId: string; direction: MoveDirection },
+): Promise<boolean> {
+  return db.write(async (tx) => {
+    const chapter = await tx.get<DeckRow>(
+      `SELECT * FROM deck
+       WHERE id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL`,
+      [input.chapterId],
+    );
+    if (!chapter || !chapter.parent_id) return false;
+
+    const siblings = await tx.all<{ id: string; sort_order: number }>(
+      `SELECT id, sort_order FROM deck
+       WHERE parent_id = ? AND deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [chapter.parent_id],
+    );
+
+    const index = siblings.findIndex((item) => item.id === chapter.id);
+    const target = input.direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= siblings.length) return false;
+
+    const ordered = siblings.map((item) => ({ ...item }));
+    const [moved] = ordered.splice(index, 1);
+    if (!moved) return false;
+    ordered.splice(target, 0, moved);
+
+    for (let position = 0; position < ordered.length; position += 1) {
+      const item = ordered[position];
+      if (!item || item.sort_order === position) continue;
+      await tx.exec(
+        `UPDATE deck
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [position, ctx.now, ctx.deviceId, item.id],
+      );
+      await enqueue(tx, 'entity', `deck:${item.id}`, ctx.now);
+    }
+
+    return true;
+  });
+}

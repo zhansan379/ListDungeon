@@ -1,0 +1,177 @@
+import type { CardRow, DeckRow } from '../rows';
+import type { AppDatabase } from '../sqlite/appDatabase';
+import { enqueue, type CommandContext } from './common';
+
+export interface CreateCardInput {
+  deckId: string;
+  chapterId?: string | null;
+  front: string;
+  back: string;
+  source?: string | null;
+}
+
+export async function createCard(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: CreateCardInput,
+): Promise<CardRow> {
+  const front = input.front.trim();
+  const back = input.back.trim();
+  if (!front || !back) throw new Error('CARD_CONTENT_REQUIRED');
+
+  return db.write(async (tx) => {
+    const deck = await tx.get<DeckRow>(
+      'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+      [input.deckId],
+    );
+    if (!deck) throw new Error('DECK_NOT_FOUND');
+
+    const chapterId = input.chapterId ?? null;
+    if (chapterId) {
+      const chapter = await tx.get<DeckRow>(
+        'SELECT * FROM deck WHERE id = ? AND parent_id = ? AND deleted_at IS NULL',
+        [chapterId, deck.id],
+      );
+      if (!chapter) throw new Error('CHAPTER_NOT_FOUND');
+    }
+
+    const order = await tx.get<{ n: number }>(
+      `SELECT COALESCE(MAX(sort_order), -1) + 1 AS n
+       FROM card
+       WHERE deck_id = ? AND deleted_at IS NULL
+         AND ((chapter_id IS NULL AND ? IS NULL) OR chapter_id = ?)`,
+      [deck.id, chapterId, chapterId],
+    );
+
+    const row: CardRow = {
+      id: ctx.newId(ctx.now),
+      deck_id: deck.id,
+      chapter_id: chapterId,
+      front,
+      back,
+      source: input.source ?? null,
+      sort_order: Number(order?.n ?? 0),
+      created_at: ctx.now,
+      updated_at: ctx.now,
+      updated_by: ctx.deviceId,
+      deleted_at: null,
+      rev: 1,
+      is_favorite: 0,
+    };
+
+    await tx.exec(
+      `INSERT INTO card (
+         id, deck_id, chapter_id, front, back, source, sort_order,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        row.id,
+        row.deck_id,
+        row.chapter_id,
+        row.front,
+        row.back,
+        row.source,
+        row.sort_order,
+        row.created_at,
+        row.updated_at,
+        row.updated_by,
+        row.deleted_at,
+        row.rev,
+      ],
+    );
+
+    await tx.exec(
+      `INSERT INTO memory_state (
+         card_id, skill_level, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability, updated_at
+       ) VALUES (?,0,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?)`,
+      [row.id, ctx.now],
+    );
+
+    await enqueue(tx, 'entity', `card:${row.id}`, ctx.now);
+    return row;
+  });
+}
+
+export interface UpdateCardInput {
+  cardId: string;
+  front: string;
+  back: string;
+}
+
+export async function updateCard(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: UpdateCardInput,
+): Promise<CardRow> {
+  const front = input.front.trim();
+  const back = input.back.trim();
+  if (!front || !back) throw new Error('CARD_CONTENT_REQUIRED');
+
+  return db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [input.cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    await tx.exec(
+      `UPDATE card
+       SET front = ?, back = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [front, back, ctx.now, ctx.deviceId, card.id],
+    );
+    await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
+
+    return {
+      ...card,
+      front,
+      back,
+      updated_at: ctx.now,
+      updated_by: ctx.deviceId,
+      rev: card.rev + 1,
+    };
+  });
+}
+
+/** 删除卡片只做 tombstone，复习历史保留。 */
+export async function deleteCard(
+  db: AppDatabase,
+  ctx: CommandContext,
+  cardId: string,
+): Promise<void> {
+  await db.write(async (tx) => {
+    await tx.exec(
+      `UPDATE card
+       SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ? AND deleted_at IS NULL`,
+      [ctx.now, ctx.now, ctx.deviceId, cardId],
+    );
+    await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+  });
+}
+
+/** 切换收藏，返回新状态：1 收藏，0 取消。 */
+export async function toggleCardFavorite(
+  db: AppDatabase,
+  ctx: CommandContext,
+  cardId: string,
+): Promise<number> {
+  return db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    const next = card.is_favorite ? 0 : 1;
+    await tx.exec(
+      `UPDATE card
+       SET is_favorite = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [next, ctx.now, ctx.deviceId, cardId],
+    );
+    await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+    return next;
+  });
+}

@@ -3,6 +3,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
+import TaskSteps from '@/components/TaskSteps.vue';
 import { useQuestStore } from '@/stores/quest';
 import { xpForTask } from '@/domain/xp';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -124,30 +125,11 @@ onShow(() => {
 
             <text v-if="task.note" class="task-note">{{ task.note }}</text>
 
-            <view v-if="task.steps.length" class="task-steps">
-              <view
-                v-for="step in task.steps.slice(0, 3)"
-                :key="step.id"
-                class="task-step"
-                @click.stop="quest.toggleStep(step.id)"
-              >
-                <view
-                  class="step-check"
-                  :class="{ 'is-done': step.done === 1 }"
-                >
-                  <text v-if="step.done === 1" class="step-mark">✓</text>
-                </view>
-                <text
-                  class="step-title"
-                  :class="{ 'is-done': step.done === 1 }"
-                >
-                  {{ step.title }}
-                </text>
-              </view>
-              <text v-if="task.steps.length > 3" class="step-more">
-                还有 {{ task.steps.length - 3 }} 步
-              </text>
-            </view>
+            <TaskSteps
+              v-if="task.steps.length"
+              :steps="task.steps"
+              @toggle="quest.toggleStep"
+            />
           </view>
           <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
         </view>
@@ -179,30 +161,11 @@ onShow(() => {
 
             <text v-if="task.note" class="task-note">{{ task.note }}</text>
 
-            <view v-if="task.steps.length" class="task-steps">
-              <view
-                v-for="step in task.steps.slice(0, 3)"
-                :key="step.id"
-                class="task-step"
-                @click.stop="quest.toggleStep(step.id)"
-              >
-                <view
-                  class="step-check"
-                  :class="{ 'is-done': step.done === 1 }"
-                >
-                  <text v-if="step.done === 1" class="step-mark">✓</text>
-                </view>
-                <text
-                  class="step-title"
-                  :class="{ 'is-done': step.done === 1 }"
-                >
-                  {{ step.title }}
-                </text>
-              </view>
-              <text v-if="task.steps.length > 3" class="step-more">
-                还有 {{ task.steps.length - 3 }} 步
-              </text>
-            </view>
+            <TaskSteps
+              v-if="task.steps.length"
+              :steps="task.steps"
+              @toggle="quest.toggleStep"
+            />
           </view>
           <text class="task-undo">撤销</text>
           <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
@@ -385,36 +348,6 @@ onShow(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.task-steps {
-  margin-top: 6px;
-  padding-left: 0;
-}
-
-.task-step {
-  display: flex;
-  align-items: center;
-  padding: 2px 0;
-}
-
-.step-title {
-  flex: 1;
-  font-size: 14px;
-  line-height: 1.5;
-  color: #4a463f;
-}
-
-.step-title.is-done {
-  color: #8a8175;
-  text-decoration: line-through;
-}
-
-.step-more {
-  display: block;
-  margin-top: 2px;
-  font-size: 11px;
-  color: #8a8175;
 }
 
 .empty,

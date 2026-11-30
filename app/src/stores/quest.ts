@@ -1,15 +1,11 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { localDate } from '@/domain/time';
-import type { Difficulty } from '@/domain/types';
 import {
   completeTask,
-  createTask,
   deleteTask as deleteTaskCommand,
   toggleTaskStep,
   undoTaskComplete,
-  updateTask as updateTaskCommand,
-  type UpdateTaskInput,
 } from '@/data/commands/taskCommands';
 import { listTaskItems, type TaskListItem } from '@/data/services/taskService';
 import type { TaskRow } from '@/data/rows';
@@ -90,22 +86,6 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
-  async function addTask(
-    title: string,
-    difficulty: Difficulty,
-  ): Promise<boolean> {
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      await createTask(database, makeCommandContext(), { title, difficulty });
-      await refresh();
-      return true;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    }
-  }
-
   async function toggleTask(task: TaskRow): Promise<void> {
     if (busy.value) return;
     busy.value = true;
@@ -148,22 +128,6 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
-  async function updateTask(input: UpdateTaskInput): Promise<boolean> {
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      await updateTaskCommand(database, makeCommandContext(), input);
-      await refresh();
-      return true;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    } finally {
-      busy.value = false;
-    }
-  }
-
   async function removeTask(taskId: string): Promise<boolean> {
     busy.value = true;
     error.value = '';
@@ -199,10 +163,6 @@ export const useQuestStore = defineStore('quest', () => {
     levelUp.value = null;
   }
 
-  function clearToast(): void {
-    toast.value = null;
-  }
-
   return {
     tasks,
     openTasks,
@@ -215,12 +175,9 @@ export const useQuestStore = defineStore('quest', () => {
     levelUp,
     init,
     refresh,
-    addTask,
     toggleTask,
-    updateTask,
     removeTask,
     toggleStep,
     dismissLevelUp,
-    clearToast,
   };
 });

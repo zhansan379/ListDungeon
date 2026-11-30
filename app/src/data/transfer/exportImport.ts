@@ -152,6 +152,293 @@ async function insertOrCount(
   return true;
 }
 
+interface ImmutableImportResult {
+  added: number;
+  skipped: number;
+}
+
+async function importEvents(
+  tx: RawSql,
+  events: ActionEventRow[],
+): Promise<ImmutableImportResult> {
+  let added = 0;
+  let skipped = 0;
+
+  for (const event of events) {
+    const inserted = await insertOrCount(
+      tx,
+      'action_event',
+      'event_id',
+      event.event_id,
+      `INSERT INTO action_event (
+         event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,
+         local_date, tz, reverses_event_id, algo_version, app_version, device_id,
+         seq, payload, synced_at
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        event.event_id,
+        event.type,
+        event.source_type,
+        event.source_id,
+        event.dedupe_key,
+        event.xp,
+        event.occurred_at,
+        event.local_date,
+        event.tz,
+        event.reverses_event_id,
+        event.algo_version,
+        event.app_version,
+        event.device_id,
+        event.seq,
+        event.payload,
+        event.synced_at,
+      ],
+    );
+    if (inserted) added += 1;
+    else skipped += 1;
+  }
+
+  return { added, skipped };
+}
+
+async function importReviews(
+  tx: RawSql,
+  reviews: ReviewRow[],
+): Promise<ImmutableImportResult> {
+  let added = 0;
+  let skipped = 0;
+
+  for (const review of reviews) {
+    const inserted = await insertOrCount(
+      tx,
+      'review',
+      'id',
+      review.id,
+      `INSERT INTO review (
+         id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
+         local_date, elapsed_days, scheduled_interval_days, review_duration_ms,
+         level_before, level_after, stability_before, stability_after,
+         difficulty_before, difficulty_after, next_due_at,
+         is_reward_eligible, algo_version, device_id
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        review.id,
+        review.card_id,
+        review.schedule_id,
+        review.next_schedule_id ?? review.schedule_id,
+        review.rating,
+        review.reviewed_at,
+        review.local_date ?? '',
+        review.elapsed_days,
+        review.scheduled_interval_days,
+        review.review_duration_ms,
+        review.level_before,
+        review.level_after,
+        review.stability_before,
+        review.stability_after,
+        review.difficulty_before,
+        review.difficulty_after,
+        review.next_due_at,
+        review.is_reward_eligible,
+        review.algo_version,
+        review.device_id,
+      ],
+    );
+    if (inserted) added += 1;
+    else skipped += 1;
+  }
+
+  return { added, skipped };
+}
+
+async function importCompletions(
+  tx: RawSql,
+  completions: TaskCompletionRow[],
+): Promise<ImmutableImportResult> {
+  let added = 0;
+  let skipped = 0;
+
+  for (const completion of completions) {
+    const existing = await tx.get<{ id: string }>(
+      'SELECT id FROM task_completion WHERE id = ?',
+      [completion.id],
+    );
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
+
+    try {
+      await tx.exec(
+        `INSERT INTO task_completion (
+           id, task_id, occurrence_id, completed_at, reversed_at,
+           reward_event_id, reverse_event_id, spawned_task_id
+         ) VALUES (?,?,?,?,?,?,?,?)`,
+        [
+          completion.id,
+          completion.task_id,
+          completion.occurrence_id,
+          completion.completed_at,
+          completion.reversed_at,
+          completion.reward_event_id,
+          completion.reverse_event_id,
+          completion.spawned_task_id ?? null,
+        ],
+      );
+      added += 1;
+    } catch {
+      // 与本地活跃完成实例冲突时跳过，由服务端后续裁决
+      skipped += 1;
+    }
+  }
+
+  return { added, skipped };
+}
+
+async function importEntities(
+  tx: RawSql,
+  data: ExportBundle['data'],
+): Promise<number> {
+  let updated = 0;
+
+  for (const task of data.task ?? []) {
+    if (await localWins(tx, 'task', task)) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO task (
+         id, title, note, difficulty, due_at, remind_at, repeat_rule,
+         status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        task.id,
+        task.title,
+        task.note,
+        task.difficulty,
+        task.due_at,
+        task.remind_at ?? null,
+        task.repeat_rule ?? 'none',
+        task.status,
+        task.sort_order,
+        task.created_at,
+        task.updated_at,
+        task.updated_by,
+        task.deleted_at,
+        task.rev,
+      ],
+    );
+    updated += 1;
+  }
+
+  for (const step of data.taskStep ?? []) {
+    if (await localWins(tx, 'task_step', step)) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO task_step (
+         id, task_id, title, done, sort_order,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [
+        step.id,
+        step.task_id,
+        step.title,
+        step.done,
+        step.sort_order,
+        step.created_at,
+        step.updated_at,
+        step.updated_by,
+        step.deleted_at,
+        step.rev,
+      ],
+    );
+    updated += 1;
+  }
+
+  for (const deck of data.deck ?? []) {
+    if (await localWins(tx, 'deck', deck)) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO deck (
+         id, name, parent_id, new_card_daily_limit, sort_order,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [
+        deck.id,
+        deck.name,
+        deck.parent_id,
+        deck.new_card_daily_limit,
+        deck.sort_order,
+        deck.created_at,
+        deck.updated_at,
+        deck.updated_by,
+        deck.deleted_at,
+        deck.rev,
+      ],
+    );
+    updated += 1;
+  }
+
+  for (const card of data.card ?? []) {
+    if (await localWins(tx, 'card', card)) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO card (
+         id, deck_id, chapter_id, front, back, source, sort_order,
+         created_at, updated_at, updated_by, deleted_at, rev, is_favorite
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        card.id,
+        card.deck_id,
+        card.chapter_id ?? null,
+        card.front,
+        card.back,
+        card.source,
+        card.sort_order ?? 0,
+        card.created_at,
+        card.updated_at,
+        card.updated_by,
+        card.deleted_at,
+        card.rev,
+        card.is_favorite ?? 0,
+      ],
+    );
+    updated += 1;
+  }
+
+  return updated;
+}
+
+async function importMemoryStates(
+  tx: RawSql,
+  states: MemoryStateRow[],
+): Promise<void> {
+  for (const state of states) {
+    const local = await tx.get<{ updated_at: number }>(
+      'SELECT updated_at FROM memory_state WHERE card_id = ?',
+      [state.card_id],
+    );
+    if (local && local.updated_at >= state.updated_at) continue;
+
+    await tx.exec(
+      `INSERT OR REPLACE INTO memory_state (
+         card_id, skill_level, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability, updated_at,
+         first_reviewed_at, first_review_local_date
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        state.card_id,
+        state.skill_level,
+        state.last_interval_days,
+        state.due_at,
+        state.schedule_id,
+        state.last_rating,
+        state.review_count,
+        state.stability,
+        state.difficulty,
+        state.retrievability,
+        state.updated_at,
+        state.first_reviewed_at ?? null,
+        state.first_review_local_date ?? null,
+      ],
+    );
+  }
+}
+
 /**
  * 合并导入：
  * - 事件与复习记录按主键求并集（不可变）
@@ -171,8 +458,6 @@ export async function importBundle(
   }
 
   return db.write(async (tx) => {
-    let skipped = 0;
-
     if (mode === 'replace') {
       await tx.exec('DELETE FROM action_event');
       await tx.exec('DELETE FROM review');
@@ -186,256 +471,24 @@ export async function importBundle(
       await tx.exec('DELETE FROM daily_stat');
     }
 
-    let eventsAdded = 0;
-    for (const event of bundle.data.actionEvent ?? []) {
-      const added = await insertOrCount(
-        tx,
-        'action_event',
-        'event_id',
-        event.event_id,
-        `INSERT INTO action_event (
-           event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,
-           local_date, tz, reverses_event_id, algo_version, app_version, device_id,
-           seq, payload, synced_at
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          event.event_id,
-          event.type,
-          event.source_type,
-          event.source_id,
-          event.dedupe_key,
-          event.xp,
-          event.occurred_at,
-          event.local_date,
-          event.tz,
-          event.reverses_event_id,
-          event.algo_version,
-          event.app_version,
-          event.device_id,
-          event.seq,
-          event.payload,
-          event.synced_at,
-        ],
-      );
-      if (added) eventsAdded += 1;
-      else skipped += 1;
-    }
-
-    let reviewsAdded = 0;
-    for (const review of bundle.data.review ?? []) {
-      const added = await insertOrCount(
-        tx,
-        'review',
-        'id',
-        review.id,
-        `INSERT INTO review (
-           id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
-           local_date, elapsed_days, scheduled_interval_days, review_duration_ms,
-           level_before, level_after, stability_before, stability_after,
-           difficulty_before, difficulty_after, next_due_at,
-           is_reward_eligible, algo_version, device_id
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          review.id,
-          review.card_id,
-          review.schedule_id,
-          review.next_schedule_id ?? review.schedule_id,
-          review.rating,
-          review.reviewed_at,
-          review.local_date ?? '',
-          review.elapsed_days,
-          review.scheduled_interval_days,
-          review.review_duration_ms,
-          review.level_before,
-          review.level_after,
-          review.stability_before,
-          review.stability_after,
-          review.difficulty_before,
-          review.difficulty_after,
-          review.next_due_at,
-          review.is_reward_eligible,
-          review.algo_version,
-          review.device_id,
-        ],
-      );
-      if (added) reviewsAdded += 1;
-      else skipped += 1;
-    }
-
-    let completionsAdded = 0;
-    for (const completion of bundle.data.taskCompletion ?? []) {
-      const existing = await tx.get<{ id: string }>(
-        'SELECT id FROM task_completion WHERE id = ?',
-        [completion.id],
-      );
-      if (existing) {
-        skipped += 1;
-        continue;
-      }
-      try {
-        await tx.exec(
-          `INSERT INTO task_completion (
-             id, task_id, occurrence_id, completed_at, reversed_at,
-             reward_event_id, reverse_event_id, spawned_task_id
-           ) VALUES (?,?,?,?,?,?,?,?)`,
-          [
-            completion.id,
-            completion.task_id,
-            completion.occurrence_id,
-            completion.completed_at,
-            completion.reversed_at,
-            completion.reward_event_id,
-            completion.reverse_event_id,
-            completion.spawned_task_id ?? null,
-          ],
-        );
-        completionsAdded += 1;
-      } catch {
-        // 与本地活跃完成实例冲突时跳过，由服务端后续裁决
-        skipped += 1;
-      }
-    }
-
-    let entitiesUpdated = 0;
-
-    for (const task of bundle.data.task ?? []) {
-      if (await localWins(tx, 'task', task)) continue;
-      await tx.exec(
-        `INSERT OR REPLACE INTO task (
-           id, title, note, difficulty, due_at, remind_at, repeat_rule,
-           status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          task.id,
-          task.title,
-          task.note,
-          task.difficulty,
-          task.due_at,
-          task.remind_at ?? null,
-          task.repeat_rule ?? 'none',
-          task.status,
-          task.sort_order,
-          task.created_at,
-          task.updated_at,
-          task.updated_by,
-          task.deleted_at,
-          task.rev,
-        ],
-      );
-      entitiesUpdated += 1;
-    }
-
-    for (const step of bundle.data.taskStep ?? []) {
-      if (await localWins(tx, 'task_step', step)) continue;
-      await tx.exec(
-        `INSERT OR REPLACE INTO task_step (
-           id, task_id, title, done, sort_order,
-           created_at, updated_at, updated_by, deleted_at, rev
-         ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [
-          step.id,
-          step.task_id,
-          step.title,
-          step.done,
-          step.sort_order,
-          step.created_at,
-          step.updated_at,
-          step.updated_by,
-          step.deleted_at,
-          step.rev,
-        ],
-      );
-      entitiesUpdated += 1;
-    }
-
-    for (const deck of bundle.data.deck ?? []) {
-      if (await localWins(tx, 'deck', deck)) continue;
-      await tx.exec(
-        `INSERT OR REPLACE INTO deck (
-           id, name, parent_id, new_card_daily_limit, sort_order,
-           created_at, updated_at, updated_by, deleted_at, rev
-         ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [
-          deck.id,
-          deck.name,
-          deck.parent_id,
-          deck.new_card_daily_limit,
-          deck.sort_order,
-          deck.created_at,
-          deck.updated_at,
-          deck.updated_by,
-          deck.deleted_at,
-          deck.rev,
-        ],
-      );
-      entitiesUpdated += 1;
-    }
-
-    for (const card of bundle.data.card ?? []) {
-      if (await localWins(tx, 'card', card)) continue;
-      await tx.exec(
-        `INSERT OR REPLACE INTO card (
-           id, deck_id, chapter_id, front, back, source, sort_order,
-           created_at, updated_at, updated_by, deleted_at, rev, is_favorite
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          card.id,
-          card.deck_id,
-          card.chapter_id ?? null,
-          card.front,
-          card.back,
-          card.source,
-          card.sort_order ?? 0,
-          card.created_at,
-          card.updated_at,
-          card.updated_by,
-          card.deleted_at,
-          card.rev,
-          card.is_favorite ?? 0,
-        ],
-      );
-      entitiesUpdated += 1;
-    }
-
-    for (const state of bundle.data.memoryState ?? []) {
-      const local = await tx.get<{ updated_at: number }>(
-        'SELECT updated_at FROM memory_state WHERE card_id = ?',
-        [state.card_id],
-      );
-      if (local && local.updated_at >= state.updated_at) continue;
-      await tx.exec(
-        `INSERT OR REPLACE INTO memory_state (
-           card_id, skill_level, last_interval_days, due_at, schedule_id,
-           last_rating, review_count, stability, difficulty, retrievability, updated_at,
-           first_reviewed_at, first_review_local_date
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          state.card_id,
-          state.skill_level,
-          state.last_interval_days,
-          state.due_at,
-          state.schedule_id,
-          state.last_rating,
-          state.review_count,
-          state.stability,
-          state.difficulty,
-          state.retrievability,
-          state.updated_at,
-          state.first_reviewed_at ?? null,
-          state.first_review_local_date ?? null,
-        ],
-      );
-    }
+    const events = await importEvents(tx, bundle.data.actionEvent ?? []);
+    const reviews = await importReviews(tx, bundle.data.review ?? []);
+    const completions = await importCompletions(
+      tx,
+      bundle.data.taskCompletion ?? [],
+    );
+    const entitiesUpdated = await importEntities(tx, bundle.data);
+    await importMemoryStates(tx, bundle.data.memoryState ?? []);
 
     await rebuildMemoryStates(tx);
     await rebuildDailyStats(tx);
 
     return {
-      eventsAdded,
-      reviewsAdded,
-      completionsAdded,
+      eventsAdded: events.added,
+      reviewsAdded: reviews.added,
+      completionsAdded: completions.added,
       entitiesUpdated,
-      skipped,
+      skipped: events.skipped + reviews.skipped + completions.skipped,
     };
   });
 }

@@ -3,10 +3,10 @@ import {
   completeTask,
   createTask,
   deleteTask,
-  listTasks,
   undoTaskComplete,
   updateTask,
 } from '../src/data/commands/taskCommands';
+import { listTaskItems } from '../src/data/services/taskService';
 import { T0, ctxAt, openTestDb, DAY } from './helpers/testDb';
 
 describe('task edit / delete', () => {
@@ -64,7 +64,7 @@ describe('task edit / delete', () => {
 
     await deleteTask(db, ctxAt(T0), task.id);
 
-    expect(await listTasks(db, 'all')).toHaveLength(0);
+    expect(await listTaskItems(db, 'all')).toHaveLength(0);
     const events = await db.read((tx) =>
       tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM action_event'),
     );
@@ -78,7 +78,7 @@ describe('task edit / delete', () => {
 
     await deleteTask(db, ctxAt(T0 + 1_000), task.id);
 
-    expect(await listTasks(db, 'all')).toHaveLength(0);
+    expect(await listTaskItems(db, 'all')).toHaveLength(0);
 
     const total = await db.read((tx) =>
       tx.get<{ total: number }>('SELECT SUM(xp) AS total FROM action_event'),

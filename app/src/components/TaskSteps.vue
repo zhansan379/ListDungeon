@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import type { TaskStepRow } from '@/data/rows';
+
+defineProps<{ steps: TaskStepRow[] }>();
+const emit = defineEmits<{ toggle: [stepId: string] }>();
+</script>
+
+<template>
+  <view class="task-steps">
+    <view
+      v-for="step in steps.slice(0, 3)"
+      :key="step.id"
+      class="task-step"
+      @click.stop="emit('toggle', step.id)"
+    >
+      <view class="step-check" :class="{ 'is-done': step.done === 1 }">
+        <text v-if="step.done === 1" class="step-mark">✓</text>
+      </view>
+      <text class="step-title" :class="{ 'is-done': step.done === 1 }">
+        {{ step.title }}
+      </text>
+    </view>
+    <text v-if="steps.length > 3" class="step-more">
+      还有 {{ steps.length - 3 }} 步
+    </text>
+  </view>
+</template>
+
+<style scoped>
+.task-steps {
+  margin-top: 6px;
+  padding-left: 0;
+}
+
+.task-step {
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.step-title {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4a463f;
+}
+
+.step-title.is-done {
+  color: #8a8175;
+  text-decoration: line-through;
+}
+
+.step-more {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #8a8175;
+}
+</style>

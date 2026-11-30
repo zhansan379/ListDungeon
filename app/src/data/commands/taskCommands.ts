@@ -241,25 +241,6 @@ export async function createTask(
   return row;
 }
 
-export async function listTasks(
-  db: AppDatabase,
-  status: 'open' | 'done' | 'all' = 'all',
-): Promise<TaskRow[]> {
-  return db.read(async (tx) => {
-    const where = status === 'all' ? '' : 'AND status = ?';
-    const params = status === 'all' ? [] : [status];
-    return tx.all<TaskRow>(
-      `SELECT * FROM task WHERE deleted_at IS NULL ${where}
-       ORDER BY
-         CASE status WHEN 'open' THEN 0 ELSE 1 END,
-         CASE WHEN status = 'open' THEN sort_order ELSE 0 END ASC,
-         CASE WHEN status = 'open' THEN created_at ELSE -updated_at END ASC,
-         CASE WHEN status = 'open' THEN rowid ELSE -rowid END ASC`,
-      params,
-    );
-  });
-}
-
 export interface UpdateTaskInput {
   taskId: string;
   title: string;

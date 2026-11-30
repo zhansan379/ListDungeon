@@ -6,7 +6,6 @@ import {
   deleteChapter,
   deleteDeck,
   moveCard,
-  moveCardToChapter,
   moveChapter,
   toggleCardFavorite,
   updateDeck,
@@ -290,28 +289,6 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
-  async function assignCardChapter(
-    cardId: string,
-    chapterId: string | null,
-  ): Promise<boolean> {
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      await moveCardToChapter(database, makeCommandContext(), {
-        cardId,
-        chapterId,
-      });
-      if (deck.value) await loadDeck(deck.value.id);
-      return true;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    } finally {
-      busy.value = false;
-    }
-  }
-
   return {
     decks,
     deck,
@@ -332,6 +309,5 @@ export const useSkillStore = defineStore('skill', () => {
     toggleFavorite,
     moveCardItem,
     moveChapterItem,
-    assignCardChapter,
   };
 });
