@@ -184,6 +184,41 @@ export async function setCardStudyPool(
   });
 }
 
+/** 按给定顺序重排同一分支/未分组内的卡片。 */
+export async function reorderCards(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: {
+    deckId: string;
+    chapterId: string | null;
+    orderedIds: string[];
+  },
+): Promise<void> {
+  if (input.orderedIds.length === 0) return;
+  await db.write(async (tx) => {
+    for (let position = 0; position < input.orderedIds.length; position += 1) {
+      const cardId = input.orderedIds[position];
+      if (!cardId) continue;
+      await tx.exec(
+        `UPDATE card
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ? AND deck_id = ? AND deleted_at IS NULL
+           AND ((chapter_id IS NULL AND ? IS NULL) OR chapter_id = ?)`,
+        [
+          position,
+          ctx.now,
+          ctx.deviceId,
+          cardId,
+          input.deckId,
+          input.chapterId,
+          input.chapterId,
+        ],
+      );
+      await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+    }
+  });
+}
+
 export async function toggleCardFavorite(
   db: AppDatabase,
   ctx: CommandContext,

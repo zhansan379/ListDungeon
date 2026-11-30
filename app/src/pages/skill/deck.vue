@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { deleteCard } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
@@ -29,7 +30,7 @@ const search = ref('');
 const activeFilter = ref<CardFilterKey>('all');
 const showRename = ref(false);
 const deckNameInput = ref('');
-const sortMode = ref(false);
+const activeSectionKey = ref('');
 const selectedChapterId = ref<string | null>(null);
 const showChapter = ref(false);
 const chapterMode = ref<'create' | 'rename'>('create');
@@ -110,6 +111,83 @@ function toggleChapter(key: string): void {
     [key]: !isChapterOpen(key),
   };
 }
+
+const activeSectionCards = computed(
+  () =>
+    sections.value.find((section) => section.key === activeSectionKey.value)
+      ?.cards ?? [],
+);
+
+const {
+  order: dragOrder,
+  draggingId,
+  rowStyle,
+  suppressClick,
+  onLongPress,
+  onTouchMove,
+  onTouchEnd,
+  onMouseDown,
+} = useDragReorder({
+  rowSelector: '.drag-row',
+  ids: () =>
+    filtering.value ? [] : activeSectionCards.value.map((item) => item.card.id),
+  gap: 0,
+  commit: async (orderedIds) => {
+    const section = sections.value.find(
+      (item) => item.key === activeSectionKey.value,
+    );
+    if (!section) return;
+    await skill.reorderCardsInSection(section.chapter?.id ?? null, orderedIds);
+    activeSectionKey.value = '';
+  },
+});
+
+function sectionCards(section: {
+  key: string;
+  cards: CardWithState[];
+}): CardWithState[] {
+  if (section.key !== activeSectionKey.value || !dragOrder.value) {
+    return section.cards;
+  }
+  const byId = new Map(section.cards.map((item) => [item.card.id, item]));
+  return dragOrder.value
+    .map((id) => byId.get(id))
+    .filter((item): item is CardWithState => Boolean(item));
+}
+
+function pointY(event: any): number {
+  const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
+  if (touch) return Number(touch.clientY ?? touch.pageY ?? 0);
+  return typeof event?.clientY === 'number' ? event.clientY : 0;
+}
+
+async function startCardDrag(
+  sectionKey: string,
+  cardId: string,
+  event: any,
+): Promise<void> {
+  if (filtering.value) return;
+  activeSectionKey.value = sectionKey;
+  await nextTick();
+  onLongPress(cardId, { clientY: pointY(event) });
+}
+
+function startCardDragMouse(
+  sectionKey: string,
+  cardId: string,
+  event: MouseEvent,
+): void {
+  if (filtering.value) return;
+  activeSectionKey.value = sectionKey;
+  onMouseDown(cardId, event);
+}
+
+function onCardClick(cardId: string): void {
+  if (suppressClick()) return;
+  openCard(cardId);
+}
+
+function noop(): void {}
 
 const dueCount = computed(
   () =>
@@ -270,11 +348,6 @@ function sheetRename(): void {
 function sheetAddChapter(): void {
   showDeckSheet.value = false;
   openAddChapter();
-}
-
-function sheetToggleSort(): void {
-  showDeckSheet.value = false;
-  sortMode.value = !sortMode.value;
 }
 
 function sheetDeleteDeck(): void {
@@ -456,10 +529,20 @@ onShow(() => {
 
         <template v-if="isChapterOpen(section.key)">
           <view
-            v-for="item in section.cards"
+            v-for="item in sectionCards(section)"
             :key="item.card.id"
             class="card-row"
-            @click="openCard(item.card.id)"
+            :class="{
+              'drag-row': activeSectionKey === section.key,
+              'is-dragging': draggingId === item.card.id,
+            }"
+            :style="rowStyle(item.card.id)"
+            @click="onCardClick(item.card.id)"
+            @longpress="startCardDrag(section.key, item.card.id, $event)"
+            @touchmove="onTouchMove($event)"
+            @touchend="onTouchEnd"
+            @touchcancel="onTouchEnd"
+            @mousedown="startCardDragMouse(section.key, item.card.id, $event)"
           >
             <view class="card-main">
               <text class="card-front">{{ item.card.front }}</text>
@@ -479,26 +562,20 @@ onShow(() => {
                   class="card-star"
                   :class="{ 'is-on': item.card.is_favorite === 1 }"
                   @click.stop="skill.toggleFavorite(item.card.id)"
+                  @longpress.stop.prevent="noop"
+                  @touchstart.stop="noop"
+                  @mousedown.stop="noop"
                 >
                   {{ item.card.is_favorite ? '★' : '☆' }}
                 </text>
-                <view v-if="sortMode" class="sort-controls">
-                  <text
-                    class="sort-arrow"
-                    @click.stop="skill.moveCardItem(item.card.id, 'up')"
-                  >
-                    ↑
-                  </text>
-                  <text
-                    class="sort-arrow"
-                    @click.stop="skill.moveCardItem(item.card.id, 'down')"
-                  >
-                    ↓
-                  </text>
-                </view>
-                <text v-else class="dots" @click.stop="openCardActions(item)">
-                  ⋯
-                </text>
+                <text
+                  class="dots"
+                  @click.stop="openCardActions(item)"
+                  @longpress.stop.prevent="noop"
+                  @touchstart.stop="noop"
+                  @mousedown.stop="noop"
+                  >⋯</text
+                >
               </view>
             </view>
           </view>
@@ -540,15 +617,8 @@ onShow(() => {
         <view class="sheet-icon">＋</view>
         <view class="sheet-copy">
           <text class="sheet-title">新增章节</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetToggleSort">
-        <view class="sheet-icon">⇅</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">{{ sortMode ? '完成排序' : '排序' }}</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetDeleteDeck">
+        </view> </view
+      ><view class="sheet-item" @click="sheetDeleteDeck">
         <view class="sheet-icon is-danger">⌫</view>
         <view class="sheet-copy">
           <text class="sheet-title is-danger">删除牌组</text>
@@ -934,14 +1004,10 @@ onShow(() => {
   color: var(--ld-muted);
 }
 
-.sort-controls {
-  display: flex;
-}
-
-.sort-arrow {
-  padding: 0 3px;
-  font-size: 12px;
-  color: var(--ld-danger-text);
+.card-row.is-dragging {
+  position: relative;
+  z-index: 5;
+  opacity: 0.92;
 }
 
 .empty,

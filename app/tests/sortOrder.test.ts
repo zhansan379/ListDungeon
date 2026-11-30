@@ -4,13 +4,17 @@ import {
   createCard,
   createDeck,
   moveDeck,
+  reorderCards,
   reorderDecks,
   reorderFavorites,
   toggleCardFavorite,
 } from '../src/data/commands/skillCommands';
 import { listTaskItems } from '../src/data/services/taskService';
 import { listFavorites } from '../src/data/services/favoriteService';
-import { listDeckSummaries } from '../src/data/services/skillService';
+import {
+  getDeckDetail,
+  listDeckSummaries,
+} from '../src/data/services/skillService';
 import { T0, ctxAt, openTestDb } from './helpers/testDb';
 
 describe('manual ordering', () => {
@@ -79,6 +83,39 @@ describe('manual ordering', () => {
 
     const summaries = await listDeckSummaries(db, T0);
     expect(summaries.map((item) => item.deck.id)).toEqual([
+      third.id,
+      first.id,
+      second.id,
+    ]);
+  });
+
+  it('reorders cards inside one section', async () => {
+    const { db } = await openTestDb();
+    const deck = await createDeck(db, ctxAt(), { name: '英语词汇' });
+    const first = await createCard(db, ctxAt(), {
+      deckId: deck.id,
+      front: '一',
+      back: '一的答案',
+    });
+    const second = await createCard(db, ctxAt(T0 + 1_000), {
+      deckId: deck.id,
+      front: '二',
+      back: '二的答案',
+    });
+    const third = await createCard(db, ctxAt(T0 + 2_000), {
+      deckId: deck.id,
+      front: '三',
+      back: '三的答案',
+    });
+
+    await reorderCards(db, ctxAt(T0 + 3_000), {
+      deckId: deck.id,
+      chapterId: null,
+      orderedIds: [third.id, first.id, second.id],
+    });
+
+    const detail = await getDeckDetail(db, deck.id);
+    expect(detail?.cards.map((item) => item.card.id)).toEqual([
       third.id,
       first.id,
       second.id,

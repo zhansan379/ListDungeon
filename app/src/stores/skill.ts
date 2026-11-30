@@ -8,6 +8,7 @@ import {
   moveCard,
   moveChapter,
   moveDeck,
+  reorderCards,
   reorderDecks,
   toggleCardFavorite,
   updateDeck,
@@ -279,6 +280,30 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
+  async function reorderCardsInSection(
+    chapterId: string | null,
+    orderedIds: string[],
+  ): Promise<boolean> {
+    if (!deck.value) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await reorderCards(database, makeCommandContext(), {
+        deckId: deck.value.id,
+        chapterId,
+        orderedIds,
+      });
+      await loadDeck(deck.value.id);
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function toggleFavorite(cardId: string): Promise<boolean> {
     busy.value = true;
     error.value = '';
@@ -424,6 +449,7 @@ export const useSkillStore = defineStore('skill', () => {
     removeDeckById,
     moveDeckItem,
     reorderDeckItems,
+    reorderCardsInSection,
     createEmptyDeck,
     renameChapter,
     removeChapter,
