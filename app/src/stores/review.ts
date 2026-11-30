@@ -1,6 +1,11 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import { recordReview } from '@/data/commands/skillCommands';
+import {
+  markCardKnown,
+  recordReview,
+  setCardStudyPool,
+  updateCard,
+} from '@/data/commands/skillCommands';
 import {
   getReviewQueue,
   type ReviewQueueItem,
@@ -30,6 +35,9 @@ export interface ReviewSummary {
   good: number;
   hard: number;
   again: number;
+  skipped: number;
+  markedKnown: number;
+  removed: number;
   xp: number;
 }
 
@@ -47,6 +55,9 @@ function emptySummary(): ReviewSummary {
     good: 0,
     hard: 0,
     again: 0,
+    skipped: 0,
+    markedKnown: 0,
+    removed: 0,
     xp: 0,
   };
 }
@@ -172,6 +183,93 @@ export const useReviewStore = defineStore('review', () => {
     if (current.value) revealed.value = true;
   }
 
+  function advance(): void {
+    index.value += 1;
+    revealed.value = false;
+    if (index.value >= queue.value.length) {
+      finished.value = true;
+    }
+  }
+
+  function skip(): void {
+    if (!current.value || busy.value) return;
+    stats.value.skipped += 1;
+    showToast('已跳过，下一轮仍会出现');
+    advance();
+  }
+
+  async function markKnown(): Promise<void> {
+    const item = current.value;
+    if (!item || busy.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await markCardKnown(database, makeCommandContext(), item.card.id);
+      stats.value.markedKnown += 1;
+      showToast('已标记熟识，180 天后再见');
+      advance();
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function removeFromStudy(): Promise<void> {
+    const item = current.value;
+    if (!item || busy.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await setCardStudyPool(
+        database,
+        makeCommandContext(),
+        item.card.id,
+        false,
+      );
+      stats.value.removed += 1;
+      showToast('已移出学习，卡片仍在原技能系');
+      advance();
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function updateCurrentCard(
+    front: string,
+    back: string,
+  ): Promise<boolean> {
+    const item = current.value;
+    if (!item || busy.value) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const updated = await updateCard(database, makeCommandContext(), {
+        cardId: item.card.id,
+        front,
+        back,
+      });
+      item.card.front = updated.front;
+      item.card.back = updated.back;
+      showToast('卡片已保存');
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  function switchDeck(deckId: string | undefined, name: string): Promise<void> {
+    return start(deckId, name);
+  }
+
   async function rate(rating: Rating): Promise<void> {
     const item = current.value;
     if (!item || busy.value) return;
@@ -210,11 +308,7 @@ export const useReviewStore = defineStore('review', () => {
         };
       }
 
-      index.value += 1;
-      revealed.value = false;
-      if (index.value >= queue.value.length) {
-        finished.value = true;
-      }
+      advance();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
@@ -252,6 +346,11 @@ export const useReviewStore = defineStore('review', () => {
     start,
     reveal,
     rate,
+    skip,
+    markKnown,
+    removeFromStudy,
+    updateCurrentCard,
+    switchDeck,
     restart,
     dismissLevelUp,
   };

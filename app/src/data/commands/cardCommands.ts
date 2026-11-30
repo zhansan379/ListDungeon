@@ -154,6 +154,36 @@ export async function deleteCard(
 }
 
 /** 切换收藏，返回新状态：1 收藏，0 取消。 */
+/**
+ * 加入/移出学习卡池。卡片始终留在原技能系，移出只改变队列可见性。
+ */
+export async function setCardStudyPool(
+  db: AppDatabase,
+  ctx: CommandContext,
+  cardId: string,
+  inPool: boolean,
+): Promise<void> {
+  await db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    await tx.exec(
+      `INSERT INTO memory_state (
+         card_id, last_interval_days, due_at, schedule_id, last_rating,
+         review_count, updated_at, in_study_pool
+       ) VALUES (?,0,NULL,NULL,NULL,0,?,?)
+       ON CONFLICT(card_id) DO UPDATE SET
+         in_study_pool = excluded.in_study_pool,
+         updated_at = excluded.updated_at`,
+      [cardId, ctx.now, inPool ? 1 : 0],
+    );
+    await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+  });
+}
+
 export async function toggleCardFavorite(
   db: AppDatabase,
   ctx: CommandContext,

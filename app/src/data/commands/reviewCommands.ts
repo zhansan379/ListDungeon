@@ -240,6 +240,51 @@ export async function recordReview(
   });
 }
 
+export interface MarkCardKnownResult {
+  dueAt: number;
+  intervalDays: number;
+}
+
+/**
+ * 标记熟识：不写复习记录、不发 XP，直接把下次到期排到 180 天后。
+ * 下一个周期使用新的 scheduleId，到期后仍可正常结算复习经验。
+ */
+export async function markCardKnown(
+  db: AppDatabase,
+  ctx: CommandContext,
+  cardId: string,
+): Promise<MarkCardKnownResult> {
+  return db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    const intervalDays = 180;
+    const dueAt = ctx.now + intervalDays * DAY_MS;
+    const scheduleId = ctx.newId(ctx.now);
+
+    await tx.exec(
+      `INSERT INTO memory_state (
+         card_id, last_interval_days, due_at, schedule_id, last_rating,
+         review_count, updated_at, in_study_pool
+       ) VALUES (?,?,?,?,'good',0,?,1)
+       ON CONFLICT(card_id) DO UPDATE SET
+         last_interval_days = excluded.last_interval_days,
+         due_at = excluded.due_at,
+         schedule_id = excluded.schedule_id,
+         last_rating = 'good',
+         updated_at = excluded.updated_at,
+         in_study_pool = 1`,
+      [cardId, intervalDays, dueAt, scheduleId, ctx.now],
+    );
+    await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+
+    return { dueAt, intervalDays };
+  });
+}
+
 export async function getMemoryState(
   db: AppDatabase,
   cardId: string,
