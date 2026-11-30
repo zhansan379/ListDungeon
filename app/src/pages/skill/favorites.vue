@@ -7,6 +7,7 @@ import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { FavoriteCard } from '@/data/services/favoriteService';
 import { useFavoriteStore } from '@/stores/favorite';
+import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 
 const theme = usePageTheme();
 const favorite = useFavoriteStore();
@@ -98,8 +99,12 @@ onShow(() => {
             {{ item.deckName
             }}<text v-if="item.chapterName"> / {{ item.chapterName }}</text>
           </text>
-          <text class="favorite-front">{{ item.card.front }}</text>
-          <text class="favorite-back">{{ item.card.back }}</text>
+          <text class="favorite-front">{{
+            plainFlashcardText(item.card.front)
+          }}</text>
+          <text class="favorite-back">{{
+            plainFlashcardText(item.card.back)
+          }}</text>
         </view>
         <view class="favorite-side">
           <text

@@ -15,6 +15,7 @@ import { useSkillStore } from '@/stores/skill';
 import { filterCards, type CardFilterKey } from '@/utils/cardFilter';
 import { formatDueLabel } from '@/utils/cardFormat';
 import { messageOf } from '@/utils/error';
+import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 
 const skill = useSkillStore();
 const theme = usePageTheme();
@@ -23,15 +24,11 @@ const { deck, deckLevel, chapters, cards, loading, busy, error } =
 
 const deckId = ref('');
 const now = ref(Date.now());
-const showAdd = ref(false);
-const front = ref('');
-const back = ref('');
 const search = ref('');
 const activeFilter = ref<CardFilterKey>('all');
 const showRename = ref(false);
 const deckNameInput = ref('');
 const activeSectionKey = ref('');
-const selectedChapterId = ref<string | null>(null);
 const showChapter = ref(false);
 const chapterMode = ref<'create' | 'rename'>('create');
 const editingChapterId = ref('');
@@ -222,11 +219,10 @@ function dueClass(item: CardWithState): Record<string, boolean> {
   };
 }
 
-function openAdd(): void {
-  front.value = '';
-  back.value = '';
-  selectedChapterId.value = null;
-  showAdd.value = true;
+function openCreateCard(): void {
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?deckId=${deckId.value}`,
+  });
 }
 
 function openCard(cardId: string): void {
@@ -400,20 +396,6 @@ function openCardActions(item: CardWithState): void {
   });
 }
 
-async function submitCard(): Promise<void> {
-  const ok = await skill.addCard(
-    front.value,
-    back.value,
-    selectedChapterId.value,
-  );
-  if (ok) {
-    showAdd.value = false;
-    front.value = '';
-    back.value = '';
-    now.value = Date.now();
-  }
-}
-
 function startReview(): void {
   if (!deck.value) return;
   uni.navigateTo({
@@ -445,7 +427,9 @@ onShow(() => {
   <view class="ld-page deck-page has-fixed-bar" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
-      <text class="new-card-link" @click="openAdd">＋ 新建卡片</text>
+      <text class="new-card-link" @click="openCreateCard"
+        >＋ 新建卡片</text
+      >
     </view>
 
     <view class="title-row">
@@ -545,8 +529,12 @@ onShow(() => {
             @mousedown="startCardDragMouse(section.key, item.card.id, $event)"
           >
             <view class="card-main">
-              <text class="card-front">{{ item.card.front }}</text>
-              <text class="card-back">{{ item.card.back }}</text>
+              <text class="card-front">{{
+                plainFlashcardText(item.card.front)
+              }}</text>
+              <text class="card-back">{{
+                plainFlashcardText(item.card.back)
+              }}</text>
               <text class="card-meta" :class="dueClass(item)">
                 {{
                   item.state.in_study_pool === 0
@@ -674,50 +662,6 @@ onShow(() => {
           @click="submitRename"
         >
           保存
-        </PixelButton>
-      </view>
-    </PixelModal>
-
-    <PixelModal :visible="showAdd" title="新增技能卡" @close="showAdd = false">
-      <text class="field-label">所属分支</text>
-      <view class="chapter-chips">
-        <view
-          class="chapter-chip"
-          :class="{ 'is-active': selectedChapterId === null }"
-          @click="selectedChapterId = null"
-        >
-          <text class="chapter-chip-label">未分组</text>
-        </view>
-        <view
-          v-for="chapter in chapters"
-          :key="chapter.id"
-          class="chapter-chip"
-          :class="{ 'is-active': selectedChapterId === chapter.id }"
-          @click="selectedChapterId = chapter.id"
-        >
-          <text class="chapter-chip-label">{{ chapter.name }}</text>
-        </view>
-      </view>
-
-      <textarea
-        v-model="front"
-        class="pixel-textarea"
-        placeholder="题面：要回忆的内容"
-        :maxlength="200"
-      />
-      <textarea
-        v-model="back"
-        class="pixel-textarea"
-        placeholder="答案：完整解释"
-        :maxlength="500"
-      />
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showAdd = false">取消</PixelButton>
-        <PixelButton
-          :disabled="!front.trim() || !back.trim() || busy"
-          @click="submitCard"
-        >
-          保存卡片
         </PixelButton>
       </view>
     </PixelModal>

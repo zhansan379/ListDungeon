@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
+import FlashcardView from '@/components/flash/FlashcardView.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { getCardDetail } from '@/data/services/skillService';
 import { fireLevelUpConfetti } from '@/platform/confetti';
+import { getDatabase } from '@/platform/db';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
 
@@ -14,9 +17,6 @@ const review = useReviewStore();
 const skill = useSkillStore();
 const { decks } = storeToRefs(skill);
 
-const showEdit = ref(false);
-const editFront = ref('');
-const editBack = ref('');
 const showPicker = ref(false);
 const showDeckSwitch = ref(false);
 const selectedIds = ref<string[]>([]);
@@ -71,14 +71,23 @@ function selectDeck(deckId: string | undefined, name: string): void {
 function openEdit(): void {
   const item = current.value;
   if (!item) return;
-  editFront.value = item.card.front;
-  editBack.value = item.card.back;
-  showEdit.value = true;
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?id=${item.card.id}`,
+  });
 }
 
-async function saveEdit(): Promise<void> {
-  const ok = await review.updateCurrentCard(editFront.value, editBack.value);
-  if (ok) showEdit.value = false;
+async function refreshCurrentCard(): Promise<void> {
+  const item = current.value;
+  if (!item) return;
+  try {
+    const db = await getDatabase();
+    const detail = await getCardDetail(db, item.card.id);
+    if (!detail) return;
+    item.card.front = detail.card.front;
+    item.card.back = detail.card.back;
+  } catch {
+    // 返回复习页时刷新失败就保留旧内容
+  }
 }
 
 const candidateGroups = computed(() => {
@@ -183,6 +192,10 @@ onLoad((options) => {
   void skill.loadDecks();
   void review.start(deckId, name);
 });
+
+onShow(() => {
+  void refreshCurrentCard();
+});
 </script>
 
 <template>
@@ -286,13 +299,12 @@ onLoad((options) => {
       </view>
 
       <view class="card-panel">
-        <text class="card-label">题面</text>
-        <text class="card-front">{{ current.card.front }}</text>
-
-        <view v-if="revealed" class="answer">
-          <text class="card-label">答案</text>
-          <text class="card-back">{{ current.card.back }}</text>
-        </view>
+        <FlashcardView
+          :front="current.card.front"
+          :back="current.card.back"
+          :revealed="revealed"
+          @reveal="review.reveal()"
+        />
       </view>
 
       <text v-if="revealed && current.rewarded" class="retry-note">
@@ -413,31 +425,6 @@ onLoad((options) => {
         @click="confirmPick"
         >加入本轮 · {{ selectedIds.length }} 张</PixelButton
       >
-    </PixelModal>
-
-    <PixelModal :visible="showEdit" title="编辑卡片" @close="showEdit = false">
-      <textarea
-        v-model="editFront"
-        class="pixel-textarea"
-        placeholder="题面：要回忆的内容"
-        :maxlength="200"
-      />
-      <textarea
-        v-model="editBack"
-        class="pixel-textarea"
-        placeholder="答案：完整解释"
-        :maxlength="500"
-      />
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showEdit = false"
-          >取消</PixelButton
-        >
-        <PixelButton
-          :disabled="!editFront.trim() || !editBack.trim() || busy"
-          @click="saveEdit"
-          >保存</PixelButton
-        >
-      </view>
     </PixelModal>
 
     <PixelModal
@@ -953,28 +940,5 @@ onLoad((options) => {
 .pick-link {
   font-size: 11px;
   color: var(--ld-accent-dark);
-}
-
-.pixel-textarea {
-  width: 100%;
-  min-height: 84px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-  box-sizing: border-box;
-}
-
-.pixel-textarea :deep(textarea) {
-  width: 100%;
-  height: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-  background-color: transparent;
 }
 </style>

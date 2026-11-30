@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import FlashcardView from '@/components/flash/FlashcardView.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -9,7 +10,6 @@ import {
   moveCardToChapter,
   setCardStudyPool,
   toggleCardFavorite,
-  updateCard,
 } from '@/data/commands/skillCommands';
 import { getCardDetail, type CardDetail } from '@/data/services/skillService';
 import { makeCommandContext } from '@/platform/appContext';
@@ -31,10 +31,6 @@ const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
 const now = ref(Date.now());
-
-const showEdit = ref(false);
-const front = ref('');
-const back = ref('');
 const showMove = ref(false);
 const moveChapterId = ref<string | null>(null);
 
@@ -58,9 +54,9 @@ async function load(): Promise<void> {
 
 function openEdit(): void {
   if (!detail.value) return;
-  front.value = detail.value.card.front;
-  back.value = detail.value.card.back;
-  showEdit.value = true;
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?id=${detail.value.card.id}`,
+  });
 }
 
 function openMove(): void {
@@ -123,26 +119,6 @@ async function toggleFavorite(): Promise<void> {
   }
 }
 
-async function saveEdit(): Promise<void> {
-  if (!detail.value || busy.value) return;
-  busy.value = true;
-  error.value = '';
-  try {
-    const db = await getDatabase();
-    await updateCard(db, makeCommandContext(), {
-      cardId: detail.value.card.id,
-      front: front.value,
-      back: back.value,
-    });
-    showEdit.value = false;
-    await load();
-  } catch (errorValue) {
-    error.value = messageOf(errorValue);
-  } finally {
-    busy.value = false;
-  }
-}
-
 function askDelete(): Promise<boolean> {
   return new Promise((resolve) => {
     uni.showModal({
@@ -197,9 +173,6 @@ onShow(() => {
       <text class="ld-eyebrow">{{ cardStatus }}</text>
     </view>
 
-    <text class="ld-title">卡片</text>
-    <text class="ld-sub">先回忆，再看答案。编辑内容不会改变已有经验。</text>
-
     <view v-if="loading && !detail" class="empty">正在加载卡片…</view>
 
     <view v-else-if="error" class="error-box">
@@ -209,13 +182,11 @@ onShow(() => {
 
     <template v-else-if="detail">
       <view class="card-panel">
-        <text class="card-label">题面</text>
-        <text class="card-front">{{ detail.card.front }}</text>
-
-        <view class="answer">
-          <text class="card-label">答案</text>
-          <text class="card-back">{{ detail.card.back }}</text>
-        </view>
+        <FlashcardView
+          :front="detail.card.front"
+          :back="detail.card.back"
+          :revealed="true"
+        />
       </view>
 
       <view class="meta-grid">
@@ -306,32 +277,6 @@ onShow(() => {
         <PixelButton :disabled="busy" @click="saveMove">保存</PixelButton>
       </view>
     </PixelModal>
-
-    <PixelModal :visible="showEdit" title="编辑卡片" @close="showEdit = false">
-      <textarea
-        v-model="front"
-        class="edit-textarea"
-        placeholder="题面"
-        :maxlength="200"
-      />
-      <textarea
-        v-model="back"
-        class="edit-textarea"
-        placeholder="答案"
-        :maxlength="500"
-      />
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showEdit = false"
-          >取消</PixelButton
-        >
-        <PixelButton
-          :disabled="!front.trim() || !back.trim() || busy"
-          @click="saveEdit"
-        >
-          保存修改
-        </PixelButton>
-      </view>
-    </PixelModal>
   </view>
 </template>
 
@@ -401,27 +346,5 @@ onShow(() => {
 
 .actions > * {
   margin-bottom: 10px;
-}
-
-.edit-textarea {
-  width: 100%;
-  height: 84px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-}
-
-.edit-textarea :deep(textarea) {
-  width: 100%;
-  height: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-  background-color: transparent;
 }
 </style>

@@ -17,7 +17,7 @@ export async function createCard(
 ): Promise<CardRow> {
   const front = input.front.trim();
   const back = input.back.trim();
-  if (!front || !back) throw new Error('CARD_CONTENT_REQUIRED');
+  if (!front) throw new Error('CARD_CONTENT_REQUIRED');
 
   return db.write(async (tx) => {
     const deck = await tx.get<DeckRow>(
@@ -108,7 +108,7 @@ export async function updateCard(
 ): Promise<CardRow> {
   const front = input.front.trim();
   const back = input.back.trim();
-  if (!front || !back) throw new Error('CARD_CONTENT_REQUIRED');
+  if (!front) throw new Error('CARD_CONTENT_REQUIRED');
 
   return db.write(async (tx) => {
     const card = await tx.get<CardRow>(

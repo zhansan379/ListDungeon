@@ -37,6 +37,12 @@
       }
     },
     {
+      "path": "pages/skill/card-edit",
+      "style": {
+        "navigationBarTitleText": "编辑卡片"
+      }
+    },
+    {
       "path": "pages/skill/favorites",
       "style": {
         "navigationBarTitleText": "收藏夹"
