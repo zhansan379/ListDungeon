@@ -37,7 +37,8 @@ function writeWithPlus(
           (entry: any) => {
             entry.createWriter(
               (writer: any) => {
-                writer.onwrite = () => resolve(String(entry.fullPath ?? filename));
+                writer.onwrite = () =>
+                  resolve(String(entry.fullPath ?? filename));
                 writer.onerror = (error: unknown) => reject(error);
                 writer.write(text);
               },
@@ -88,9 +89,6 @@ export async function saveBackupFile(
 }
 
 export function makeBackupFilename(now = new Date()): string {
-  const stamp = now
-    .toISOString()
-    .replace(/[:.]/g, '-')
-    .slice(0, 19);
+  const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
   return `listdungeon-backup-${stamp}.json`;
 }

@@ -1,7 +1,4 @@
-import {
-  createContext,
-  type CommandContext,
-} from '../data/commands/common';
+import { createContext, type CommandContext } from '../data/commands/common';
 import { ulid } from '../domain/ids';
 import { getDeviceId, getTimeZone } from './device';
 

@@ -3,7 +3,7 @@
     "appid" : "__UNI__57E060E",
     "description" : "待办即讨伐，闪卡即技能",
     "versionName" : "0.1.0",
-    "versionCode" : "100",
+    "versionCode" : 101,
     "transformPx" : false,
     "app-plus" : {
         "usingComponents" : true,
@@ -16,16 +16,11 @@
             "delay" : 0
         },
         "modules" : {
-            "SQLite" : {},
-            "Push" : {}
+            "SQLite" : {}
         },
         "distribute" : {
             "android" : {
-                "permissions" : [
-                    "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>",
-                    "<uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>",
-                    "<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>"
-                ]
+                "permissions" : []
             },
             "ios" : {
                 "dSYMs" : false

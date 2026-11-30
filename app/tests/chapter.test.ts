@@ -146,7 +146,11 @@ describe('chapters', () => {
       chapterOne.id,
     ]);
 
-    const unassigned = await deleteChapter(db, ctxAt(T0 + 2_000), chapterTwo.id);
+    const unassigned = await deleteChapter(
+      db,
+      ctxAt(T0 + 2_000),
+      chapterTwo.id,
+    );
     expect(unassigned).toBe(1);
 
     detail = await getDeckDetail(db, deck.id);

@@ -34,7 +34,8 @@ function goSkillLibrary(): void {
 }
 
 onLoad((options) => {
-  const deckId = typeof options?.deckId === 'string' ? options.deckId : undefined;
+  const deckId =
+    typeof options?.deckId === 'string' ? options.deckId : undefined;
   const name =
     typeof options?.deckName === 'string'
       ? decodeURIComponent(options.deckName)
@@ -44,7 +45,10 @@ onLoad((options) => {
 </script>
 
 <template>
-  <view class="ld-page review-page" :class="{ 'has-rating': revealed && current }">
+  <view
+    class="ld-page review-page"
+    :class="{ 'has-rating': revealed && current }"
+  >
     <view class="top-line">
       <text class="back" @click="goBack">← 返回</text>
       <text class="ld-eyebrow">{{ deckName || '今日训练' }}</text>
@@ -173,25 +177,6 @@ onLoad((options) => {
   padding-bottom: 150px;
 }
 
-.top-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.back {
-  font-size: 12px;
-  color: #6b7f63;
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #8a8175;
-}
-
 .panel {
   margin-top: 20px;
   padding: 18px;
@@ -244,35 +229,6 @@ onLoad((options) => {
   box-shadow:
     inset -2px -2px 0 #d8cfc0,
     inset 2px 2px 0 #fffdf7;
-}
-
-.card-label {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: #8a8175;
-}
-
-.card-front {
-  display: block;
-  margin-top: 10px;
-  font-size: 20px;
-  line-height: 1.6;
-  color: #3b3a36;
-}
-
-.answer {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed #d8cfc0;
-}
-
-.card-back {
-  display: block;
-  margin-top: 10px;
-  font-size: 15px;
-  line-height: 1.7;
-  color: #4a463f;
 }
 
 .retry-note {
@@ -413,64 +369,5 @@ onLoad((options) => {
 
 .summary-actions > * {
   margin-bottom: 10px;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
-}
-
-.levelup {
-  padding: 8px 0 18px;
-  text-align: center;
-}
-
-.levelup-title {
-  display: block;
-  font-size: 26px;
-  font-weight: 700;
-  color: #6b7f63;
-}
-
-.levelup-sub {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  color: #3b3a36;
-}
-
-.levelup-source {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #6f6a60;
-}
-
-.toast {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  z-index: 200;
-  padding: 8px 16px;
-  background-color: #3b3a36;
-  border: 2px solid #fbf7ed;
-  transform: translateX(-50%);
-}
-
-.toast-text {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: #fbf7ed;
 }
 </style>

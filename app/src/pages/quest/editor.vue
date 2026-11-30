@@ -7,10 +7,7 @@ import {
   updateTask,
   type TaskStepInput,
 } from '@/data/commands/taskCommands';
-import {
-  getTaskDetail,
-  type TaskListItem,
-} from '@/data/services/taskService';
+import { getTaskDetail, type TaskListItem } from '@/data/services/taskService';
 import type { Difficulty } from '@/domain/types';
 import {
   REPEAT_LABELS,
@@ -19,11 +16,7 @@ import {
   type CustomRepeatUnit,
   type RepeatRule,
 } from '@/domain/repeat';
-import {
-  localDate,
-  localDateToEpoch,
-  shiftLocalDate,
-} from '@/domain/time';
+import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
@@ -55,7 +48,11 @@ const showCustomRemind = ref(false);
 const remindDate = ref('');
 const remindTime = ref('09:00');
 
-const difficultyOptions: Array<{ value: Difficulty; label: string; xp: number }> = [
+const difficultyOptions: Array<{
+  value: Difficulty;
+  label: string;
+  xp: number;
+}> = [
   { value: 'easy', label: '轻松', xp: 10 },
   { value: 'normal', label: '标准', xp: 20 },
   { value: 'hard', label: '困难', xp: 40 },
@@ -110,9 +107,7 @@ function fillForm(task: TaskListItem | null): void {
     task?.difficulty === 'easy' || task?.difficulty === 'hard'
       ? task.difficulty
       : 'normal';
-  dueDate.value = task?.due_at
-    ? localDate(task.due_at, getTimeZone())
-    : '';
+  dueDate.value = task?.due_at ? localDate(task.due_at, getTimeZone()) : '';
   remindAt.value = task?.remind_at ?? null;
   repeatRule.value = task?.repeat_rule ?? 'none';
   note.value = task?.note ?? '';
@@ -200,11 +195,7 @@ function onRemindTime(event: { detail: { value: string } }): void {
 function applyCustomReminder(): void {
   if (!remindDate.value || !remindTime.value) return;
   const [hours, minutes] = remindTime.value.split(':').map(Number);
-  remindAt.value = localDateToEpoch(
-    remindDate.value,
-    hours ?? 9,
-    minutes ?? 0,
-  );
+  remindAt.value = localDateToEpoch(remindDate.value, hours ?? 9, minutes ?? 0);
   showCustomRemind.value = false;
 }
 
@@ -470,7 +461,9 @@ onLoad((options) => {
 
       <view class="step-head">
         <text class="field-label">多步骤（可选）</text>
-        <text v-if="steps.length" class="step-count">{{ steps.length }} 步</text>
+        <text v-if="steps.length" class="step-count"
+          >{{ steps.length }} 步</text
+        >
       </view>
 
       <view class="step-list">
@@ -521,18 +514,6 @@ onLoad((options) => {
 <style scoped>
 .editor-page {
   padding-bottom: 110px;
-}
-
-.top-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.back {
-  font-size: 12px;
-  color: #6b7f63;
 }
 
 .pixel-input {
@@ -668,11 +649,6 @@ onLoad((options) => {
   color: #6f6a60;
 }
 
-.stepper {
-  display: flex;
-  align-items: center;
-}
-
 .step-btn {
   width: 26px;
   height: 26px;
@@ -764,28 +740,6 @@ onLoad((options) => {
   border-bottom: 1px dashed #d8cfc0;
 }
 
-.step-check {
-  width: 18px;
-  height: 18px;
-  margin-right: 10px;
-  flex-shrink: 0;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-}
-
-.step-check.is-done {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #6b7f63;
-}
-
-.step-mark {
-  font-size: 11px;
-  line-height: 1;
-  color: #fbf7ed;
-}
-
 .step-input {
   flex: 1;
   height: 30px;
@@ -829,42 +783,5 @@ onLoad((options) => {
   margin-top: 8px;
   font-size: 11px;
   color: #a65d4e;
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #8a8175;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
-}
-
-.bottom-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--window-bottom, 0px);
-  z-index: 20;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
 }
 </style>

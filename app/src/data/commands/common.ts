@@ -48,7 +48,10 @@ export async function getMetaNumber(
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-export async function insertEvent(tx: RawSql, event: ActionEventRow): Promise<void> {
+export async function insertEvent(
+  tx: RawSql,
+  event: ActionEventRow,
+): Promise<void> {
   await tx.exec(
     `INSERT INTO action_event (
        event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,

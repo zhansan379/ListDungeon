@@ -48,7 +48,9 @@ function currentPlus(): { sqlite?: any } | undefined {
 }
 
 /** App 启动早期 plus 可能尚未注入，等待 plusready 或超时。 */
-async function waitForPlus(timeoutMs = 4000): Promise<{ sqlite?: any } | undefined> {
+async function waitForPlus(
+  timeoutMs = 4000,
+): Promise<{ sqlite?: any } | undefined> {
   const existing = currentPlus();
   if (existing?.sqlite) return existing;
 
@@ -61,7 +63,9 @@ async function waitForPlus(timeoutMs = 4000): Promise<{ sqlite?: any } | undefin
         settled = true;
         resolve();
       };
-      doc.addEventListener('plusready', finish, { once: true } as AddEventListenerOptions);
+      doc.addEventListener('plusready', finish, {
+        once: true,
+      } as AddEventListenerOptions);
       setTimeout(finish, timeoutMs);
     });
   }
@@ -140,7 +144,10 @@ export function createPlusDriver(name = 'listdungeon'): SqlDriver {
       });
     },
 
-    async get<T>(sql: string, params: readonly unknown[] = []): Promise<T | undefined> {
+    async get<T>(
+      sql: string,
+      params: readonly unknown[] = [],
+    ): Promise<T | undefined> {
       const rows = await driver.all<T>(sql, params);
       return rows[0];
     },

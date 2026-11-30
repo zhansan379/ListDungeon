@@ -18,7 +18,9 @@ function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunkSize = 0x8000;
   for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+    binary += String.fromCharCode(
+      ...bytes.subarray(offset, offset + chunkSize),
+    );
   }
   return btoa(binary);
 }
@@ -34,9 +36,9 @@ function base64ToBytes(value: string): Uint8Array {
 
 function readStored(): Uint8Array | null {
   try {
-    const value = (globalThis as { localStorage?: Storage }).localStorage?.getItem(
-      STORAGE_KEY,
-    );
+    const value = (
+      globalThis as { localStorage?: Storage }
+    ).localStorage?.getItem(STORAGE_KEY);
     if (!value) return null;
     return base64ToBytes(value);
   } catch {
@@ -48,7 +50,9 @@ function readStored(): Uint8Array | null {
  * H5 调试用 SQLite：sql.js + localStorage 快照。
  * 只用于浏览器预览与手动验收，正式持久化仍以 App 端 plus.sqlite 为准。
  */
-export async function createSqlJsDriver(_name = 'listdungeon'): Promise<SqlDriver> {
+export async function createSqlJsDriver(
+  _name = 'listdungeon',
+): Promise<SqlDriver> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
   const stored = readStored();
   const db = stored ? new SQL.Database(stored) : new SQL.Database();
@@ -56,7 +60,8 @@ export async function createSqlJsDriver(_name = 'listdungeon'): Promise<SqlDrive
 
   const persist = (): void => {
     try {
-      const localStorageRef = (globalThis as { localStorage?: Storage }).localStorage;
+      const localStorageRef = (globalThis as { localStorage?: Storage })
+        .localStorage;
       if (!localStorageRef) return;
       localStorageRef.setItem(STORAGE_KEY, bytesToBase64(db.export()));
       // export() 会关闭并重开数据库连接，PRAGMA 需要重新设置
@@ -94,7 +99,10 @@ export async function createSqlJsDriver(_name = 'listdungeon'): Promise<SqlDrive
       }
     },
 
-    async get<T>(sql: string, params: readonly unknown[] = []): Promise<T | undefined> {
+    async get<T>(
+      sql: string,
+      params: readonly unknown[] = [],
+    ): Promise<T | undefined> {
       const rows = await driver.all<T>(sql, params);
       return rows[0];
     },

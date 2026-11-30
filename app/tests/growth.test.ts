@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createCard, createDeck, recordReview } from '../src/data/commands/skillCommands';
+import {
+  createCard,
+  createDeck,
+  recordReview,
+} from '../src/data/commands/skillCommands';
 import {
   completeTask,
   createTask,

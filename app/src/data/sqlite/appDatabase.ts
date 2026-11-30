@@ -37,7 +37,10 @@ export class AppDatabase {
 
   private constructor(private readonly driver: SqlDriver) {}
 
-  static async open(driver: SqlDriver, options: OpenOptions): Promise<AppDatabase> {
+  static async open(
+    driver: SqlDriver,
+    options: OpenOptions,
+  ): Promise<AppDatabase> {
     try {
       // PRAGMA 在部分 plus.sqlite / 旧 WebView 上可能不可用，不能阻塞建库
       await bestEffort(driver, 'PRAGMA foreign_keys = ON');

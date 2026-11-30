@@ -269,13 +269,7 @@ export async function moveCardToChapter(
       `UPDATE card
        SET chapter_id = ?, sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
        WHERE id = ?`,
-      [
-        input.chapterId,
-        Number(order?.n ?? 0),
-        ctx.now,
-        ctx.deviceId,
-        card.id,
-      ],
+      [input.chapterId, Number(order?.n ?? 0), ctx.now, ctx.deviceId, card.id],
     );
     await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
   });
@@ -772,7 +766,9 @@ export async function getMemoryState(
   cardId: string,
 ): Promise<MemoryStateRow | undefined> {
   return db.read((tx) =>
-    tx.get<MemoryStateRow>('SELECT * FROM memory_state WHERE card_id = ?', [cardId]),
+    tx.get<MemoryStateRow>('SELECT * FROM memory_state WHERE card_id = ?', [
+      cardId,
+    ]),
   );
 }
 

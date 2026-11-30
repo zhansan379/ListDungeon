@@ -61,7 +61,10 @@ export async function readDailyStats(
   });
 }
 
-export async function readStreak(db: AppDatabase, today: string): Promise<number> {
+export async function readStreak(
+  db: AppDatabase,
+  today: string,
+): Promise<number> {
   return db.read(async (tx) => {
     const rows = await tx.all<{ local_date: string }>(
       'SELECT local_date FROM daily_stat WHERE active_flag = 1 ORDER BY local_date ASC',

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createCard, createDeck, getMemoryState, recordReview, toggleCardFavorite } from '../src/data/commands/skillCommands';
+import {
+  createCard,
+  createDeck,
+  getMemoryState,
+  recordReview,
+  toggleCardFavorite,
+} from '../src/data/commands/skillCommands';
 import { completeTask, createTask } from '../src/data/commands/taskCommands';
 import { readTodaySummary } from '../src/data/services/statsService';
 import {
@@ -11,7 +17,10 @@ import {
 import { DAY, ctxAt, openTestDb, T0 } from './helpers/testDb';
 
 async function seed(db: Awaited<ReturnType<typeof openTestDb>>['db']) {
-  const task = await createTask(db, ctxAt(), { title: '提交周报', difficulty: 'hard' });
+  const task = await createTask(db, ctxAt(), {
+    title: '提交周报',
+    difficulty: 'hard',
+  });
   await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
 
   const deck = await createDeck(db, ctxAt(), { name: '产品设计' });
@@ -158,7 +167,9 @@ describe('export / import', () => {
   });
 
   it('rejects unsupported formats and schema versions', () => {
-    expect(() => parseBundle('{"format":"other"}')).toThrow('IMPORT_FORMAT_INVALID');
+    expect(() => parseBundle('{"format":"other"}')).toThrow(
+      'IMPORT_FORMAT_INVALID',
+    );
     expect(() =>
       parseBundle(
         JSON.stringify({

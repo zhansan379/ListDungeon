@@ -8,9 +8,12 @@ import {
   syncReminders,
 } from '@/platform/reminder';
 
-function currentPlus(): { sqlite?: unknown; push?: any; android?: any } | undefined {
-  return (globalThis as { plus?: { sqlite?: unknown; push?: any; android?: any } })
-    .plus;
+function currentPlus():
+  | { sqlite?: unknown; push?: any; android?: any }
+  | undefined {
+  return (
+    globalThis as { plus?: { sqlite?: unknown; push?: any; android?: any } }
+  ).plus;
 }
 
 function startReminderSync(): void {
@@ -98,6 +101,8 @@ onShow(() => {
 </script>
 
 <style>
+@import './styles/shared.css';
+
 page {
   background-color: #f5f0e6;
   color: #3b3a36;
@@ -179,12 +184,6 @@ button {
   border-top: none;
 }
 
-.ld-index {
-  font-size: 11px;
-  color: #a65d4e;
-  margin-right: 10px;
-}
-
 .ld-row-text {
   font-size: 13px;
   line-height: 1.55;
@@ -197,35 +196,5 @@ button {
   font-size: 11px;
   letter-spacing: 1px;
   color: #8a8175;
-}
-
-.ld-action {
-  margin-top: 18px;
-  padding: 12px 0;
-  text-align: center;
-  background-color: #6b7f63;
-  border: 2px solid #3b3a36;
-  box-shadow:
-    inset -2px -2px 0 #4f6149,
-    inset 2px 2px 0 #8fa585;
-}
-
-.ld-action-text {
-  font-size: 14px;
-  font-weight: 700;
-  color: #fbf7ed;
-  letter-spacing: 1px;
-}
-
-.ld-bar {
-  height: 12px;
-  margin-top: 10px;
-  background-color: #e3dccd;
-  border: 2px solid #3b3a36;
-}
-
-.ld-bar-fill {
-  height: 100%;
-  background-color: #6b7f63;
 }
 </style>

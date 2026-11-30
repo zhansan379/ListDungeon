@@ -1,7 +1,10 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { recordReview } from '@/data/commands/skillCommands';
-import { getReviewQueue, type ReviewQueueItem } from '@/data/services/reviewQueue';
+import {
+  getReviewQueue,
+  type ReviewQueueItem,
+} from '@/data/services/reviewQueue';
 import { getDeck } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { mvpScheduler } from '@/domain/scheduler';
@@ -125,10 +128,7 @@ export const useReviewStore = defineStore('review', () => {
     return db.value;
   }
 
-  async function start(
-    nextDeckId?: string,
-    nextDeckName = '',
-  ): Promise<void> {
+  async function start(nextDeckId?: string, nextDeckName = ''): Promise<void> {
     loading.value = true;
     error.value = '';
     started.value = true;

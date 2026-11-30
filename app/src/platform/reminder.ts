@@ -59,12 +59,17 @@ const LEDGER_KEY = 'reminder_schedule_v1';
 let syncPromise: Promise<ReminderSyncResult> | null = null;
 let channelReady = false;
 
-const h5Timers = new Map<string, {
-  remindAt: number;
-  timer: ReturnType<typeof setTimeout>;
-}>();
+const h5Timers = new Map<
+  string,
+  {
+    remindAt: number;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
 
-function plusPush(): { createMessage?: any; addEventListener?: any } | undefined {
+function plusPush():
+  | { createMessage?: any; addEventListener?: any }
+  | undefined {
   return (globalThis as { plus?: { push?: any } }).plus?.push;
 }
 
@@ -73,7 +78,8 @@ function h5NotificationSupported(): boolean {
 }
 
 export function reminderSupportText(): string {
-  if (nativeUsable) return 'App 原生通知（AlarmManager / UNUserNotificationCenter）';
+  if (nativeUsable)
+    return 'App 原生通知（AlarmManager / UNUserNotificationCenter）';
   if (plusPush()) return 'App 本地通知（uni.createPushMessage）';
   if (h5NotificationSupported()) return '浏览器通知（需页面保持打开）';
   return '当前环境不支持本地通知';
@@ -168,8 +174,9 @@ export function initReminderChannel(): void {
   channelReady = true;
   requestAndroidNotificationPermission();
   try {
-    const manager = (uni as unknown as { getChannelManager?: () => any })
-      .getChannelManager?.();
+    const manager = (
+      uni as unknown as { getChannelManager?: () => any }
+    ).getChannelManager?.();
     manager?.setPushChannel?.({
       channelId: 'task_reminder',
       channelDesc: '任务提醒',

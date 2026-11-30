@@ -37,12 +37,19 @@ export const useQuestStore = defineStore('quest', () => {
   const busy = ref(false);
   const error = ref('');
   const toast = ref<{ text: string } | null>(null);
-  const levelUp = ref<{ from: number; to: number; xp: number; source: string } | null>(
-    null,
-  );
+  const levelUp = ref<{
+    from: number;
+    to: number;
+    xp: number;
+    source: string;
+  } | null>(null);
 
-  const openTasks = computed(() => tasks.value.filter((task) => task.status !== 'done'));
-  const doneTasks = computed(() => tasks.value.filter((task) => task.status === 'done'));
+  const openTasks = computed(() =>
+    tasks.value.filter((task) => task.status !== 'done'),
+  );
+  const doneTasks = computed(() =>
+    tasks.value.filter((task) => task.status === 'done'),
+  );
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -83,7 +90,10 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
-  async function addTask(title: string, difficulty: Difficulty): Promise<boolean> {
+  async function addTask(
+    title: string,
+    difficulty: Difficulty,
+  ): Promise<boolean> {
     error.value = '';
     try {
       const database = await ensureDb();

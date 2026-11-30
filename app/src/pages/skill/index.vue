@@ -67,7 +67,8 @@ onShow(() => {
         <view class="deck-main">
           <text class="deck-name">{{ item.deck.name }}</text>
           <text class="deck-meta">
-            {{ item.cardCount }} 张 · 新 {{ item.newCount }} · 到期 {{ item.dueCount }}
+            {{ item.cardCount }} 张 · 新 {{ item.newCount }} · 到期
+            {{ item.dueCount }}
           </text>
         </view>
         <text class="deck-arrow">›</text>
@@ -108,7 +109,9 @@ onShow(() => {
       />
       <view class="modal-actions">
         <PixelButton variant="ghost" @click="showAdd = false">取消</PixelButton>
-        <PixelButton :disabled="!name.trim()" @click="submitDeck">创建</PixelButton>
+        <PixelButton :disabled="!name.trim()" @click="submitDeck"
+          >创建</PixelButton
+        >
       </view>
     </PixelModal>
   </view>
@@ -223,36 +226,6 @@ onShow(() => {
   color: #8a8175;
 }
 
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
-}
-
-.bottom-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--window-bottom, 0px);
-  z-index: 20;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
-}
-
 .pixel-input {
   height: 44px;
   padding: 0 12px;
@@ -273,13 +246,5 @@ onShow(() => {
 .modal-actions {
   display: flex;
   margin-top: 16px;
-}
-
-.modal-actions > * {
-  flex: 1;
-}
-
-.modal-actions > *:first-child {
-  margin-right: 8px;
 }
 </style>

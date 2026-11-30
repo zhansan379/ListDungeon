@@ -81,18 +81,6 @@ onShow(() => {
   padding-bottom: 40px;
 }
 
-.top-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.back {
-  font-size: 12px;
-  color: #6b7f63;
-}
-
 .favorite-list {
   margin-top: 18px;
 }
@@ -158,31 +146,9 @@ onShow(() => {
   color: #6b7f63;
 }
 
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #8a8175;
-}
-
 .empty-action {
   display: block;
   margin-top: 8px;
   color: #6b7f63;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
 }
 </style>

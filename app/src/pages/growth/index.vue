@@ -57,9 +57,7 @@ const trendMax = computed(() =>
   Math.max(1, ...last7.value.map((day) => Math.max(0, day.xpGained))),
 );
 
-const masteryMax = computed(() =>
-  Math.max(1, ...(data.value?.mastery ?? [0])),
-);
+const masteryMax = computed(() => Math.max(1, ...(data.value?.mastery ?? [0])));
 
 const isNewUser = computed(
   () =>
@@ -68,7 +66,10 @@ const isNewUser = computed(
 );
 
 function trendHeight(day: DailyStat): number {
-  return Math.max(0, Math.round((Math.max(0, day.xpGained) / trendMax.value) * 56));
+  return Math.max(
+    0,
+    Math.round((Math.max(0, day.xpGained) / trendMax.value) * 56),
+  );
 }
 
 function masteryPercent(count: number): number {
@@ -148,11 +149,7 @@ onShow(() => {
         <text class="panel-text">
           完成第一个任务，或复习第一张技能卡，这里就会开始记录。
         </text>
-        <PixelButton
-          variant="ghost"
-          block
-          @click="goQuest"
-        >
+        <PixelButton variant="ghost" block @click="goQuest">
           去讨伐
         </PixelButton>
       </view>
@@ -162,11 +159,7 @@ onShow(() => {
           <text class="section-title">经验来源</text>
           <text class="section-hint">有效行动</text>
         </view>
-        <view
-          v-for="row in sourceRows"
-          :key="row.key"
-          class="source-row"
-        >
+        <view v-for="row in sourceRows" :key="row.key" class="source-row">
           <view class="source-line">
             <text class="source-label">{{ row.label }}</text>
             <text class="source-xp">{{ row.xp }} XP</text>
@@ -205,11 +198,7 @@ onShow(() => {
           <text class="section-hint">每日净得</text>
         </view>
         <view class="trend">
-          <view
-            v-for="day in last7"
-            :key="day.localDate"
-            class="trend-item"
-          >
+          <view v-for="day in last7" :key="day.localDate" class="trend-item">
             <view class="trend-track">
               <view
                 class="trend-bar"
@@ -253,32 +242,10 @@ onShow(() => {
   padding-bottom: 80px;
 }
 
-.hud {
-  margin-top: 16px;
-  padding: 14px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-  box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
-}
-
-.hud-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
 .hud-level {
   font-size: 24px;
   font-weight: 700;
   color: #3b3a36;
-}
-
-.hud-xp {
-  font-size: 12px;
-  color: #6f6a60;
 }
 
 .hud-meta {
@@ -295,33 +262,6 @@ onShow(() => {
 .stat-grid {
   display: flex;
   margin-top: 14px;
-}
-
-.stat {
-  flex: 1;
-  margin-right: 8px;
-  padding: 10px 0;
-  text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.stat:last-child {
-  margin-right: 0;
-}
-
-.stat-num {
-  display: block;
-  font-size: 22px;
-  font-weight: 700;
-  color: #3b3a36;
-}
-
-.stat-label {
-  display: block;
-  margin-top: 2px;
-  font-size: 10px;
-  color: #6f6a60;
 }
 
 .panel {
@@ -359,12 +299,6 @@ onShow(() => {
   justify-content: space-between;
   padding-bottom: 6px;
   border-bottom: 2px solid #3b3a36;
-}
-
-.section-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #3b3a36;
 }
 
 .section-hint {
@@ -510,27 +444,5 @@ onShow(() => {
   text-align: right;
   font-size: 11px;
   color: #3b3a36;
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #8a8175;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
 }
 </style>

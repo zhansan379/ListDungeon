@@ -39,21 +39,15 @@ describe('filterCards', () => {
   });
 
   it('filters by new / due / weak / mastered', () => {
-    expect(
-      filterCards(items, { filter: 'new', now: 2_000 }),
-    ).toHaveLength(1);
-    expect(
-      filterCards(items, { filter: 'due', now: 2_000 }),
-    ).toHaveLength(1);
-    expect(
-      filterCards(items, { filter: 'weak', now: 2_000 }),
-    ).toHaveLength(1);
-    expect(
-      filterCards(items, { filter: 'mastered', now: 2_000 }),
-    ).toHaveLength(1);
-    expect(
-      filterCards(items, { filter: 'favorite', now: 2_000 }),
-    ).toHaveLength(1);
+    expect(filterCards(items, { filter: 'new', now: 2_000 })).toHaveLength(1);
+    expect(filterCards(items, { filter: 'due', now: 2_000 })).toHaveLength(1);
+    expect(filterCards(items, { filter: 'weak', now: 2_000 })).toHaveLength(1);
+    expect(filterCards(items, { filter: 'mastered', now: 2_000 })).toHaveLength(
+      1,
+    );
+    expect(filterCards(items, { filter: 'favorite', now: 2_000 })).toHaveLength(
+      1,
+    );
   });
 
   it('returns all items for an empty query and all filter', () => {

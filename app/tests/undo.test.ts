@@ -16,7 +16,9 @@ describe('undo keeps events auditable', () => {
     );
     expect(eventsBefore).toHaveLength(1);
 
-    const { undoTaskComplete } = await import('../src/data/commands/taskCommands');
+    const { undoTaskComplete } = await import(
+      '../src/data/commands/taskCommands'
+    );
     await undoTaskComplete(db, ctxAt(T0 + 1_000), { occurrenceId: task.id });
 
     const eventsAfter = await db.read((tx) =>
@@ -25,7 +27,9 @@ describe('undo keeps events auditable', () => {
         type: string;
         xp: number;
         reverses_event_id: string | null;
-      }>('SELECT event_id, type, xp, reverses_event_id FROM action_event ORDER BY seq ASC'),
+      }>(
+        'SELECT event_id, type, xp, reverses_event_id FROM action_event ORDER BY seq ASC',
+      ),
     );
 
     expect(eventsAfter).toHaveLength(2);
@@ -56,7 +60,9 @@ describe('undo keeps events auditable', () => {
     const done = await completeTask(db, ctxAt(T0), { taskId: task.id });
     expect(done.levelAfter.level).toBe(1);
 
-    const { undoTaskComplete } = await import('../src/data/commands/taskCommands');
+    const { undoTaskComplete } = await import(
+      '../src/data/commands/taskCommands'
+    );
     const undo = await undoTaskComplete(db, ctxAt(T0 + 1_000), {
       occurrenceId: task.id,
     });
@@ -70,7 +76,9 @@ describe('undo keeps events auditable', () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), { title: '回复邮件' });
     await completeTask(db, ctxAt(T0), { taskId: task.id });
-    const { undoTaskComplete } = await import('../src/data/commands/taskCommands');
+    const { undoTaskComplete } = await import(
+      '../src/data/commands/taskCommands'
+    );
     await undoTaskComplete(db, ctxAt(T0 + 1_000), { occurrenceId: task.id });
 
     const events = await db.read((tx) =>

@@ -84,7 +84,9 @@ const sections = computed<
     });
   }
 
-  return result.filter((section) => !filtering.value || section.cards.length > 0);
+  return result.filter(
+    (section) => !filtering.value || section.cards.length > 0,
+  );
 });
 
 const dueCount = computed(
@@ -206,8 +208,10 @@ function openChapterActions(chapter: DeckRow): void {
     itemList: ['重命名', '上移', '下移', '删除'],
     success: (result) => {
       if (result.tapIndex === 0) openRenameChapter(chapter);
-      else if (result.tapIndex === 1) void skill.moveChapterItem(chapter.id, 'up');
-      else if (result.tapIndex === 2) void skill.moveChapterItem(chapter.id, 'down');
+      else if (result.tapIndex === 1)
+        void skill.moveChapterItem(chapter.id, 'up');
+      else if (result.tapIndex === 2)
+        void skill.moveChapterItem(chapter.id, 'down');
       else if (result.tapIndex === 3) void removeChapter(chapter);
     },
   });
@@ -261,7 +265,9 @@ onShow(() => {
   <view class="ld-page deck-page">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
-      <text class="ld-eyebrow">{{ filteredCards.length }} / {{ cards.length }} 张卡</text>
+      <text class="ld-eyebrow"
+        >{{ filteredCards.length }} / {{ cards.length }} 张卡</text
+      >
     </view>
 
     <text class="ld-title">{{ deck?.name ?? '技能系' }}</text>
@@ -273,7 +279,9 @@ onShow(() => {
       <text class="deck-action" @click="sortMode = !sortMode">
         {{ sortMode ? '完成排序' : '排序' }}
       </text>
-      <text class="deck-action is-danger" @click="removeDeckAction">删除牌组</text>
+      <text class="deck-action is-danger" @click="removeDeckAction"
+        >删除牌组</text
+      >
     </view>
 
     <view class="stats">
@@ -314,7 +322,9 @@ onShow(() => {
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)">重试</PixelButton>
+      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)"
+        >重试</PixelButton
+      >
     </view>
 
     <PixelButton :disabled="busy" block @click="startReview">
@@ -416,7 +426,9 @@ onShow(() => {
         @confirm="submitChapter"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showChapter = false">取消</PixelButton>
+        <PixelButton variant="ghost" @click="showChapter = false"
+          >取消</PixelButton
+        >
         <PixelButton
           :disabled="!chapterInput.trim() || busy"
           @click="submitChapter"
@@ -426,7 +438,11 @@ onShow(() => {
       </view>
     </PixelModal>
 
-    <PixelModal :visible="showRename" title="编辑牌组名称" @close="showRename = false">
+    <PixelModal
+      :visible="showRename"
+      title="编辑牌组名称"
+      @close="showRename = false"
+    >
       <input
         v-model="deckNameInput"
         class="pixel-input"
@@ -436,7 +452,9 @@ onShow(() => {
         @confirm="submitRename"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showRename = false">取消</PixelButton>
+        <PixelButton variant="ghost" @click="showRename = false"
+          >取消</PixelButton
+        >
         <PixelButton
           :disabled="!deckNameInput.trim() || busy"
           @click="submitRename"
@@ -497,18 +515,6 @@ onShow(() => {
   padding-bottom: 120px;
 }
 
-.top-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.back {
-  font-size: 12px;
-  color: #6b7f63;
-}
-
 .deck-actions {
   display: flex;
   margin-top: 8px;
@@ -540,33 +546,6 @@ onShow(() => {
   display: flex;
   margin-top: 16px;
   margin-bottom: 14px;
-}
-
-.stat {
-  flex: 1;
-  margin-right: 8px;
-  padding: 10px 0;
-  text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.stat:last-child {
-  margin-right: 0;
-}
-
-.stat-num {
-  display: block;
-  font-size: 22px;
-  font-weight: 700;
-  color: #3b3a36;
-}
-
-.stat-label {
-  display: block;
-  margin-top: 2px;
-  font-size: 10px;
-  color: #6f6a60;
 }
 
 .search-row {
@@ -653,29 +632,6 @@ onShow(() => {
   margin-bottom: 8px;
   font-size: 12px;
   color: #6f6a60;
-}
-
-.chapter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.chapter-chip {
-  padding: 5px 9px;
-  margin: 0 6px 6px 0;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.chapter-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
-}
-
-.chapter-chip-label {
-  font-size: 11px;
-  color: #3b3a36;
 }
 
 .card-row {
@@ -767,29 +723,6 @@ onShow(() => {
   border: 2px solid #b96a5b;
 }
 
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
-}
-
-.bottom-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--window-bottom, 0px);
-  z-index: 20;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
-}
-
 .pixel-textarea {
   width: 100%;
   height: 84px;
@@ -809,17 +742,5 @@ onShow(() => {
   line-height: 1.5;
   color: #3b3a36;
   background-color: transparent;
-}
-
-.modal-actions {
-  display: flex;
-}
-
-.modal-actions > * {
-  flex: 1;
-}
-
-.modal-actions > *:first-child {
-  margin-right: 8px;
 }
 </style>

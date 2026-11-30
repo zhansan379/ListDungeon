@@ -135,11 +135,7 @@ export function addMinutes(epochMs: number, minutes: number): number {
 }
 
 /** 把 YYYY-MM-DD 转成设备本地当天的时间戳，默认当天 23:59。 */
-export function localDateToEpoch(
-  date: string,
-  hour = 23,
-  minute = 59,
-): number {
+export function localDateToEpoch(date: string, hour = 23, minute = 59): number {
   const [year, month, day] = date.split('-').map(Number);
   if (!year || !month || !day) {
     throw new Error('INVALID_LOCAL_DATE');

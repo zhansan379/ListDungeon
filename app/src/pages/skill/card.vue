@@ -78,7 +78,8 @@ async function saveMove(): Promise<void> {
   }
 }
 
-async function toggleFavorite(): Promise<void> {  if (!detail.value || busy.value) return;
+async function toggleFavorite(): Promise<void> {
+  if (!detail.value || busy.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -92,7 +93,8 @@ async function toggleFavorite(): Promise<void> {  if (!detail.value || busy.valu
   }
 }
 
-async function saveEdit(): Promise<void> {  if (!detail.value || busy.value) return;
+async function saveEdit(): Promise<void> {
+  if (!detail.value || busy.value) return;
   busy.value = true;
   error.value = '';
   try {
@@ -211,20 +213,34 @@ onShow(() => {
       </view>
 
       <view class="actions">
-        <PixelButton variant="ghost" block :disabled="busy" @click="toggleFavorite">
+        <PixelButton
+          variant="ghost"
+          block
+          :disabled="busy"
+          @click="toggleFavorite"
+        >
           {{ detail.card.is_favorite ? '取消收藏' : '收藏卡片' }}
         </PixelButton>
         <PixelButton variant="ghost" block :disabled="busy" @click="openMove">
           移动分支
         </PixelButton>
         <PixelButton block @click="openEdit">编辑卡片</PixelButton>
-        <PixelButton variant="danger" block :disabled="busy" @click="removeCard">
+        <PixelButton
+          variant="danger"
+          block
+          :disabled="busy"
+          @click="removeCard"
+        >
           删除卡片
         </PixelButton>
       </view>
     </template>
 
-    <PixelModal :visible="showMove" title="移动到分支" @close="showMove = false">
+    <PixelModal
+      :visible="showMove"
+      title="移动到分支"
+      @close="showMove = false"
+    >
       <view class="chapter-chips">
         <view
           class="chapter-chip"
@@ -244,7 +260,9 @@ onShow(() => {
         </view>
       </view>
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showMove = false">取消</PixelButton>
+        <PixelButton variant="ghost" @click="showMove = false"
+          >取消</PixelButton
+        >
         <PixelButton :disabled="busy" @click="saveMove">保存</PixelButton>
       </view>
     </PixelModal>
@@ -263,7 +281,9 @@ onShow(() => {
         :maxlength="500"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showEdit = false">取消</PixelButton>
+        <PixelButton variant="ghost" @click="showEdit = false"
+          >取消</PixelButton
+        >
         <PixelButton
           :disabled="!front.trim() || !back.trim() || busy"
           @click="saveEdit"
@@ -280,18 +300,6 @@ onShow(() => {
   padding-bottom: 40px;
 }
 
-.top-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.back {
-  font-size: 12px;
-  color: #6b7f63;
-}
-
 .card-panel {
   margin-top: 18px;
   padding: 18px;
@@ -300,35 +308,6 @@ onShow(() => {
   box-shadow:
     inset -2px -2px 0 #d8cfc0,
     inset 2px 2px 0 #fffdf7;
-}
-
-.card-label {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: #8a8175;
-}
-
-.card-front {
-  display: block;
-  margin-top: 10px;
-  font-size: 20px;
-  line-height: 1.6;
-  color: #3b3a36;
-}
-
-.answer {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed #d8cfc0;
-}
-
-.card-back {
-  display: block;
-  margin-top: 10px;
-  font-size: 15px;
-  line-height: 1.7;
-  color: #4a463f;
 }
 
 .meta-grid {
@@ -374,29 +353,6 @@ onShow(() => {
   color: #6f6a60;
 }
 
-.chapter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.chapter-chip {
-  padding: 5px 9px;
-  margin: 0 6px 6px 0;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.chapter-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
-}
-
-.chapter-chip-label {
-  font-size: 11px;
-  color: #3b3a36;
-}
-
 .actions {
   margin-top: 18px;
 }
@@ -424,39 +380,5 @@ onShow(() => {
   line-height: 1.5;
   color: #3b3a36;
   background-color: transparent;
-}
-
-.modal-actions {
-  display: flex;
-}
-
-.modal-actions > * {
-  flex: 1;
-}
-
-.modal-actions > *:first-child {
-  margin-right: 8px;
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: #8a8175;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
 }
 </style>

@@ -1,0 +1,5 @@
+dist/
+node_modules/
+unpackage/
+src/uni_modules/
+package-lock.json

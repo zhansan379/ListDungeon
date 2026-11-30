@@ -74,18 +74,12 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setNewCardLimit(value: number): Promise<void> {
     const next = clamp(value, 0, 100);
-    return update(
-      { new_card_daily_limit: next },
-      { newCardDailyLimit: next },
-    );
+    return update({ new_card_daily_limit: next }, { newCardDailyLimit: next });
   }
 
   function setReviewRoundLimit(value: number): Promise<void> {
     const next = clamp(value, 1, 100);
-    return update(
-      { review_round_limit: next },
-      { reviewRoundLimit: next },
-    );
+    return update({ review_round_limit: next }, { reviewRoundLimit: next });
   }
 
   function setTargetRetention(value: number): Promise<void> {

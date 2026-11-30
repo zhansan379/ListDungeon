@@ -67,7 +67,11 @@ export async function getDeck(
 export async function getDeckDetail(
   db: AppDatabase,
   deckId: string,
-): Promise<{ deck: DeckRow; chapters: DeckRow[]; cards: CardWithState[] } | null> {
+): Promise<{
+  deck: DeckRow;
+  chapters: DeckRow[];
+  cards: CardWithState[];
+} | null> {
   return db.read(async (tx) => {
     const deck = await tx.get<DeckRow>(
       'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
@@ -146,22 +150,21 @@ export async function getCardDetail(
 
     return {
       card,
-      state:
-        state ?? {
-          card_id: cardId,
-          skill_level: 0,
-          last_interval_days: 0,
-          due_at: null,
-          schedule_id: null,
-          last_rating: null,
-          review_count: 0,
-          stability: null,
-          difficulty: null,
-          retrievability: null,
-          updated_at: card.updated_at,
-          first_reviewed_at: null,
-          first_review_local_date: null,
-        },
+      state: state ?? {
+        card_id: cardId,
+        skill_level: 0,
+        last_interval_days: 0,
+        due_at: null,
+        schedule_id: null,
+        last_rating: null,
+        review_count: 0,
+        stability: null,
+        difficulty: null,
+        retrievability: null,
+        updated_at: card.updated_at,
+        first_reviewed_at: null,
+        first_review_local_date: null,
+      },
       lastReview: lastReview ?? null,
       chapter: chapter ?? null,
       chapters,

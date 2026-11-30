@@ -72,7 +72,15 @@ function addMonths(fromMs: number, count: number): number {
   const hours = date.getHours();
   const minutes = date.getMinutes();
   const lastDay = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(day, lastDay), hours, minutes, 0, 0).getTime();
+  return new Date(
+    year,
+    month,
+    Math.min(day, lastDay),
+    hours,
+    minutes,
+    0,
+    0,
+  ).getTime();
 }
 
 function addYear(fromMs: number): number {
@@ -87,7 +95,15 @@ function addYears(fromMs: number, count: number): number {
   const hours = date.getHours();
   const minutes = date.getMinutes();
   const lastDay = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(day, lastDay), hours, minutes, 0, 0).getTime();
+  return new Date(
+    year,
+    month,
+    Math.min(day, lastDay),
+    hours,
+    minutes,
+    0,
+    0,
+  ).getTime();
 }
 
 function advance(rule: RepeatRule, fromMs: number, tz: string): number {
@@ -116,10 +132,7 @@ function advance(rule: RepeatRule, fromMs: number, tz: string): number {
   }
 }
 
-function advanceCustom(
-  fromMs: number,
-  custom: CustomRepeat,
-): number {
+function advanceCustom(fromMs: number, custom: CustomRepeat): number {
   switch (custom.unit) {
     case 'day':
       return fromMs + custom.interval * DAY_MS;
@@ -146,7 +159,10 @@ export function nextOccurrence(
 ): number | null {
   const custom = parseCustomRepeat(rule);
   const validRule = custom ? null : isRepeatRule(rule) ? rule : null;
-  if (!custom && (!validRule || validRule === 'none' || validRule === 'custom')) {
+  if (
+    !custom &&
+    (!validRule || validRule === 'none' || validRule === 'custom')
+  ) {
     return null;
   }
 

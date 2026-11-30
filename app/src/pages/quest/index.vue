@@ -8,16 +8,8 @@ import { xpForTask } from '@/domain/xp';
 import type { TaskListItem } from '@/data/services/taskService';
 
 const quest = useQuestStore();
-const {
-  tasks,
-  openTasks,
-  doneTasks,
-  character,
-  loading,
-  busy,
-  error,
-  toast,
-} = storeToRefs(quest);
+const { tasks, openTasks, doneTasks, character, loading, busy, error, toast } =
+  storeToRefs(quest);
 
 function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
@@ -70,7 +62,9 @@ onShow(() => {
 <template>
   <view class="ld-page quest-page">
     <view class="hero">
-      <text class="ld-eyebrow">LV.{{ character.level.level }} / 连续 {{ character.streak }} 天</text>
+      <text class="ld-eyebrow"
+        >LV.{{ character.level.level }} / 连续 {{ character.streak }} 天</text
+      >
       <text class="ld-title">讨伐</text>
       <text class="ld-sub">今天先完成一件小事。</text>
 
@@ -91,7 +85,8 @@ onShow(() => {
         />
         <view class="hud-today">
           <text class="hud-today-text">
-            今日 {{ character.today.taskCount }} 项 · {{ character.today.xpGained }} XP
+            今日 {{ character.today.taskCount }} 项 ·
+            {{ character.today.xpGained }} XP
           </text>
         </view>
       </view>
@@ -136,7 +131,10 @@ onShow(() => {
                 class="task-step"
                 @click.stop="quest.toggleStep(step.id)"
               >
-                <view class="step-check" :class="{ 'is-done': step.done === 1 }">
+                <view
+                  class="step-check"
+                  :class="{ 'is-done': step.done === 1 }"
+                >
                   <text v-if="step.done === 1" class="step-mark">✓</text>
                 </view>
                 <text
@@ -188,7 +186,10 @@ onShow(() => {
                 class="task-step"
                 @click.stop="quest.toggleStep(step.id)"
               >
-                <view class="step-check" :class="{ 'is-done': step.done === 1 }">
+                <view
+                  class="step-check"
+                  :class="{ 'is-done': step.done === 1 }"
+                >
                   <text v-if="step.done === 1" class="step-mark">✓</text>
                 </view>
                 <text
@@ -239,7 +240,9 @@ onShow(() => {
             等级只记录长期积累，不提供数值加成。
           </text>
         </view>
-        <PixelButton block @click="quest.dismissLevelUp()">继续讨伐</PixelButton>
+        <PixelButton block @click="quest.dismissLevelUp()"
+          >继续讨伐</PixelButton
+        >
       </view>
     </view>
 
@@ -258,32 +261,10 @@ onShow(() => {
   margin-bottom: 4px;
 }
 
-.hud {
-  margin-top: 16px;
-  padding: 14px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-  box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
-}
-
-.hud-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
 .hud-level {
   font-size: 22px;
   font-weight: 700;
   color: #3b3a36;
-}
-
-.hud-xp {
-  font-size: 12px;
-  color: #6f6a60;
 }
 
 .hud-today {
@@ -309,12 +290,6 @@ onShow(() => {
   justify-content: space-between;
   padding-bottom: 6px;
   border-bottom: 2px solid #3b3a36;
-}
-
-.section-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #3b3a36;
 }
 
 .section-count {
@@ -423,28 +398,6 @@ onShow(() => {
   padding: 2px 0;
 }
 
-.step-check {
-  width: 18px;
-  height: 18px;
-  margin-right: 10px;
-  flex-shrink: 0;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-}
-
-.step-check.is-done {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #6b7f63;
-}
-
-.step-mark {
-  font-size: 11px;
-  line-height: 1;
-  color: #fbf7ed;
-}
-
 .step-title {
   flex: 1;
   font-size: 14px;
@@ -464,156 +417,12 @@ onShow(() => {
   color: #8a8175;
 }
 
-.due-row {
-  display: flex;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.due-value {
-  min-width: 140px;
-  padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 13px;
-  color: #3b3a36;
-}
-
-.due-clear {
-  margin-left: 10px;
-  font-size: 11px;
-  color: #a65d4e;
-}
-
-.edit-note {
-  width: 100%;
-  height: 72px;
-  padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #3b3a36;
-}
-
-.edit-note :deep(textarea) {
-  width: 100%;
-  height: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #3b3a36;
-  background-color: transparent;
-}
-
 .empty,
 .empty-small {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
   color: #8a8175;
-}
-
-.error-box {
-  margin-top: 16px;
-  padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
-}
-
-.error-text {
-  display: block;
-  margin-bottom: 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #7a3f34;
-}
-
-.bottom-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--window-bottom, 0px);
-  z-index: 20;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
-}
-
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 14px;
-  color: #3b3a36;
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: #3b3a36;
-  background-color: transparent;
-}
-
-.field-label {
-  display: block;
-  margin: 14px 0 8px;
-  font-size: 12px;
-  color: #6f6a60;
-}
-
-.seg {
-  display: flex;
-}
-
-.seg-item {
-  flex: 1;
-  margin-right: 6px;
-  padding: 8px 0;
-  text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.seg-item:last-child {
-  margin-right: 0;
-}
-
-.seg-item.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
-}
-
-.seg-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 700;
-  color: #3b3a36;
-}
-
-.seg-xp {
-  display: block;
-  margin-top: 2px;
-  font-size: 10px;
-  color: #6f6a60;
-}
-
-.modal-actions {
-  display: flex;
-  margin-top: 16px;
-}
-
-.modal-actions > * {
-  flex: 1;
-}
-
-.modal-actions > *:first-child {
-  margin-right: 8px;
 }
 
 .levelup-overlay {
@@ -662,55 +471,11 @@ onShow(() => {
   color: #8a8175;
 }
 
-.levelup {
-  padding: 8px 0 18px;
-  text-align: center;
-}
-
-.levelup-title {
-  display: block;
-  font-size: 26px;
-  font-weight: 700;
-  color: #6b7f63;
-}
-
-.levelup-sub {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  color: #3b3a36;
-}
-
-.levelup-source {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  color: #6f6a60;
-}
-
 .levelup-note {
   display: block;
   margin-top: 10px;
   font-size: 11px;
   line-height: 1.6;
   color: #8a8175;
-}
-
-.toast {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  z-index: 200;
-  padding: 8px 16px;
-  background-color: #3b3a36;
-  border: 2px solid #fbf7ed;
-  transform: translateX(-50%);
-}
-
-.toast-text {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: #fbf7ed;
 }
 </style>

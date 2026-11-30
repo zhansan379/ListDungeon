@@ -4,10 +4,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { useSettingsStore } from '@/stores/settings';
-import {
-  reminderSupportText,
-  scheduleTestReminder,
-} from '@/platform/reminder';
+import { reminderSupportText, scheduleTestReminder } from '@/platform/reminder';
 import {
   exportBundle,
   importBundle,
@@ -48,7 +45,9 @@ function adjustNewCard(delta: number): void {
 }
 
 function adjustRound(delta: number): void {
-  void settingsStore.setReviewRoundLimit(settings.value.reviewRoundLimit + delta);
+  void settingsStore.setReviewRoundLimit(
+    settings.value.reviewRoundLimit + delta,
+  );
 }
 
 function setRetention(value: number): void {
@@ -76,9 +75,7 @@ async function refreshStatus(): Promise<void> {
       version: await tx.get<{ value: string }>(
         `SELECT value FROM meta WHERE key = 'schema_version'`,
       ),
-      outbox: await tx.get<{ n: number }>(
-        'SELECT COUNT(*) AS n FROM outbox',
-      ),
+      outbox: await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM outbox'),
     }));
 
     status.value = '本地数据库已就绪';
@@ -305,23 +302,24 @@ onMounted(() => {
         <text class="reminder-test" @click="testLocalReminder">测试提醒</text>
       </view>
 
-      <text v-if="reminderNotice" class="data-message">{{ reminderNotice }}</text>
+      <text v-if="reminderNotice" class="data-message">{{
+        reminderNotice
+      }}</text>
 
-      <text v-if="settingsError" class="setting-error">{{ settingsError }}</text>
+      <text v-if="settingsError" class="setting-error">{{
+        settingsError
+      }}</text>
     </view>
 
     <view class="ld-panel">
       <text class="ld-panel-title">数据与备份</text>
       <text class="data-note">
-        导出会优先复制 JSON 到剪贴板，失败时保存为文件；导入支持剪贴板或手动粘贴，重复事件不会重复发经验。
+        导出会优先复制 JSON
+        到剪贴板，失败时保存为文件；导入支持剪贴板或手动粘贴，重复事件不会重复发经验。
       </text>
 
       <view class="data-actions">
-        <PixelButton
-          :disabled="busy !== ''"
-          block
-          @click="exportBackup"
-        >
+        <PixelButton :disabled="busy !== ''" block @click="exportBackup">
           {{ busy === 'export' ? '导出中…' : '导出备份' }}
         </PixelButton>
         <PixelButton
@@ -368,7 +366,9 @@ onMounted(() => {
         合并导入不会重复发经验；导入前请先导出当前数据。
       </text>
       <view class="backup-actions">
-        <PixelButton variant="ghost" @click="showImport = false">取消</PixelButton>
+        <PixelButton variant="ghost" @click="showImport = false"
+          >取消</PixelButton
+        >
         <PixelButton
           :disabled="!importText.trim() || busy !== ''"
           @click="submitImport"
@@ -458,11 +458,6 @@ onMounted(() => {
 .reminder-test {
   font-size: 11px;
   color: #6b7f63;
-}
-
-.stepper {
-  display: flex;
-  align-items: center;
 }
 
 .step-btn {

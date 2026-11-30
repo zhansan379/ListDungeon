@@ -1,7 +1,9 @@
 import type { SqlDriver } from '../../src/data/driver';
 
 type SqliteModule = typeof import('node:sqlite');
-const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as SqliteModule;
+const { DatabaseSync } = process.getBuiltinModule(
+  'node:sqlite',
+) as SqliteModule;
 type DatabaseSyncInstance = InstanceType<typeof DatabaseSync>;
 
 type BindValue = null | number | bigint | string | Uint8Array;
@@ -34,7 +36,10 @@ export class NodeSqlDriver implements SqlDriver {
     return this.db.prepare(sql).all(...normalize(params)) as T[];
   }
 
-  async get<T>(sql: string, params: readonly unknown[] = []): Promise<T | undefined> {
+  async get<T>(
+    sql: string,
+    params: readonly unknown[] = [],
+  ): Promise<T | undefined> {
     return this.db.prepare(sql).get(...normalize(params)) as T | undefined;
   }
 

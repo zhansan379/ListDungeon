@@ -4,7 +4,10 @@ import {
   createTask,
   undoTaskComplete,
 } from '../src/data/commands/taskCommands';
-import { readStreak, readTodaySummary } from '../src/data/services/statsService';
+import {
+  readStreak,
+  readTodaySummary,
+} from '../src/data/services/statsService';
 import { ctxAt, openTestDb, T0 } from './helpers/testDb';
 
 describe('task → XP → level → undo', () => {
@@ -44,7 +47,9 @@ describe('task → XP → level → undo', () => {
     const first = await completeTask(db, ctxAt(T0), { taskId: task.id });
     expect(first.xp).toBe(20);
 
-    const duplicate = await completeTask(db, ctxAt(T0 + 5_000), { taskId: task.id });
+    const duplicate = await completeTask(db, ctxAt(T0 + 5_000), {
+      taskId: task.id,
+    });
     expect(duplicate.status).toBe('already');
     expect(duplicate.xp).toBe(0);
     expect(duplicate.eventId).toBe(first.eventId);
@@ -63,7 +68,9 @@ describe('task → XP → level → undo', () => {
 
     await completeTask(db, ctxAt(T0 + 1_000), { taskId: first.id });
     await completeTask(db, ctxAt(T0 + 2_000), { taskId: second.id });
-    const thirdResult = await completeTask(db, ctxAt(T0 + 3_000), { taskId: third.id });
+    const thirdResult = await completeTask(db, ctxAt(T0 + 3_000), {
+      taskId: third.id,
+    });
     expect(thirdResult.levelAfter.level).toBe(2);
 
     const undo = await undoTaskComplete(db, ctxAt(T0 + 4_000), {
@@ -88,7 +95,9 @@ describe('task → XP → level → undo', () => {
     });
     expect(await readStreak(db, '2026-11-29')).toBe(1);
 
-    const redo = await completeTask(db, ctxAt(T0 + 5_000), { taskId: third.id });
+    const redo = await completeTask(db, ctxAt(T0 + 5_000), {
+      taskId: third.id,
+    });
     expect(redo.status).toBe('completed');
     expect(redo.xp).toBe(20);
     expect(redo.levelAfter).toMatchObject({ level: 2, currentLevelXP: 10 });

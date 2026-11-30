@@ -22,15 +22,17 @@ describe('task steps', () => {
     expect(item?.stepDone).toBe(0);
 
     const firstStep = item?.steps[0];
-    expect(await toggleTaskStep(db, ctxAt(T0 + 1_000), firstStep?.id ?? '')).toBe(
-      1,
-    );
+    expect(
+      await toggleTaskStep(db, ctxAt(T0 + 1_000), firstStep?.id ?? ''),
+    ).toBe(1);
 
     items = await listTaskItems(db);
     expect(items[0]?.stepDone).toBe(1);
 
     const total = await db.read((tx) =>
-      tx.get<{ total: number }>('SELECT COALESCE(SUM(xp), 0) AS total FROM action_event'),
+      tx.get<{ total: number }>(
+        'SELECT COALESCE(SUM(xp), 0) AS total FROM action_event',
+      ),
     );
     expect(total?.total).toBe(0);
   });

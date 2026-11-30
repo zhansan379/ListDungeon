@@ -84,7 +84,16 @@ async function insertTaskStep(
        id, task_id, title, done, sort_order,
        created_at, updated_at, updated_by, deleted_at, rev
      ) VALUES (?,?,?,?,?,?,?,?,NULL,1)`,
-    [id, taskId, title, done ? 1 : 0, sortOrder, ctx.now, ctx.now, ctx.deviceId],
+    [
+      id,
+      taskId,
+      title,
+      done ? 1 : 0,
+      sortOrder,
+      ctx.now,
+      ctx.now,
+      ctx.deviceId,
+    ],
   );
   await enqueue(tx, 'entity', `taskStep:${id}`, ctx.now);
   return id;
@@ -177,14 +186,7 @@ async function spawnNextTask(
     [task.id],
   );
   for (const step of steps) {
-    await insertTaskStep(
-      tx,
-      ctx,
-      id,
-      step.title,
-      false,
-      step.sort_order,
-    );
+    await insertTaskStep(tx, ctx, id, step.title, false, step.sort_order);
   }
 
   await enqueue(tx, 'entity', `task:${id}`, ctx.now);
@@ -361,19 +363,13 @@ export async function completeTask(
       task.repeat_rule !== 'none' && task.repeat_rule !== 'custom';
     const occurrenceId =
       input.occurrenceId ??
-      (isRepeating
-        ? `${task.id}:${localDate(ctx.now, ctx.tz)}`
-        : task.id);
+      (isRepeating ? `${task.id}:${localDate(ctx.now, ctx.tz)}` : task.id);
 
     const beforeXP = await totalXP(tx);
     const levelBefore = levelFromTotalXP(beforeXP);
 
     // 重复任务必须等到下一期，避免生成新实例后立刻反复完成刷经验
-    if (
-      isRepeating &&
-      task.due_at !== null &&
-      task.due_at > ctx.now
-    ) {
+    if (isRepeating && task.due_at !== null && task.due_at > ctx.now) {
       return {
         status: 'not_due' as const,
         xp: 0,

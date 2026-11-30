@@ -10,7 +10,8 @@ export interface TaskListItem extends TaskRow {
 export async function listTaskItems(
   db: AppDatabase,
   status: 'open' | 'done' | 'all' = 'all',
-): Promise<TaskListItem[]> {  return db.read(async (tx) => {
+): Promise<TaskListItem[]> {
+  return db.read(async (tx) => {
     const where = status === 'all' ? '' : 'AND status = ?';
     const params = status === 'all' ? [] : [status];
     const tasks = await tx.all<TaskRow>(

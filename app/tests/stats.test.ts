@@ -100,7 +100,11 @@ describe('buildDailyStats', () => {
     const day2 = stats.find((stat) => stat.localDate === '2026-11-30');
 
     expect(day1).toMatchObject({ taskCount: 0, xpGained: 40, levelUpCount: 0 });
-    expect(day2).toMatchObject({ taskCount: 0, xpGained: -40, levelUpCount: 0 });
+    expect(day2).toMatchObject({
+      taskCount: 0,
+      xpGained: -40,
+      levelUpCount: 0,
+    });
   });
 
   it('counts review events separately from tasks', () => {

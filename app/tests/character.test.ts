@@ -22,7 +22,9 @@ describe('quest page data', () => {
 
     const afterComplete = await listTasks(db, 'all');
     expect(afterComplete.map((task) => task.title)).toEqual(['A', 'C', 'B']);
-    expect(afterComplete.filter((task) => task.status === 'done')).toHaveLength(1);
+    expect(afterComplete.filter((task) => task.status === 'done')).toHaveLength(
+      1,
+    );
 
     await undoTaskComplete(db, ctxAt(T0 + 2_000), { occurrenceId: b.id });
 

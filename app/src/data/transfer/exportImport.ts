@@ -82,8 +82,13 @@ export function parseBundle(json: string): ExportBundle {
   if (parsed.format !== 'listdungeon.export') {
     throw new Error('IMPORT_FORMAT_INVALID');
   }
-  if (typeof parsed.schemaVersion !== 'number' || parsed.schemaVersion > SCHEMA_VERSION) {
-    throw new Error(`IMPORT_SCHEMA_UNSUPPORTED:${String(parsed.schemaVersion)}`);
+  if (
+    typeof parsed.schemaVersion !== 'number' ||
+    parsed.schemaVersion > SCHEMA_VERSION
+  ) {
+    throw new Error(
+      `IMPORT_SCHEMA_UNSUPPORTED:${String(parsed.schemaVersion)}`,
+    );
   }
   if (!parsed.data || typeof parsed.data !== 'object') {
     throw new Error('IMPORT_DATA_MISSING');

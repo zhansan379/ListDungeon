@@ -79,7 +79,10 @@ export function buildDailyStats(events: readonly StatEvent[]): DailyStat[] {
  * 连续行动：今天有行动则从今天往前数；今天还没有行动但昨天有时，从昨天往前数。
  * 中断只停止计数，不扣任何内容。
  */
-export function streakFromDates(activeDates: readonly string[], today: string): number {
+export function streakFromDates(
+  activeDates: readonly string[],
+  today: string,
+): number {
   const set = new Set(activeDates);
   let cursor = today;
 

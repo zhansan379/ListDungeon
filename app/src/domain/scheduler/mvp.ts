@@ -43,7 +43,8 @@ export const mvpScheduler: Scheduler = {
       if (skillLevelAfter >= 5 && state.lastIntervalDays >= 30) {
         intervalDays = Math.min(180, state.lastIntervalDays * 2);
       } else {
-        intervalDays = GOOD_INTERVAL_DAYS[Math.max(0, skillLevelAfter - 1)] ?? 1;
+        intervalDays =
+          GOOD_INTERVAL_DAYS[Math.max(0, skillLevelAfter - 1)] ?? 1;
       }
       dueAt = addDays(now, intervalDays);
       nextScheduleId = newScheduleId();

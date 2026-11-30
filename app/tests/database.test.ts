@@ -65,7 +65,10 @@ describe('AppDatabase', () => {
   });
 
   it('migrates once and preserves the device id on reopen', async () => {
-    const file = join(tmpdir(), `listdungeon-${Date.now()}-${Math.random()}.db`);
+    const file = join(
+      tmpdir(),
+      `listdungeon-${Date.now()}-${Math.random()}.db`,
+    );
 
     const first = new NodeSqlDriver(file);
     const db = await AppDatabase.open(first, {
@@ -84,7 +87,9 @@ describe('AppDatabase', () => {
       appVersion: 'test',
     });
     const device = await reopened.read((tx) =>
-      tx.get<{ value: string }>(`SELECT value FROM meta WHERE key = 'device_id'`),
+      tx.get<{ value: string }>(
+        `SELECT value FROM meta WHERE key = 'device_id'`,
+      ),
     );
     expect(device?.value).toBe('dev-first');
 

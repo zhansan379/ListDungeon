@@ -12,7 +12,9 @@ function storageGet(key: string): string {
     // 继续尝试 localStorage
   }
   try {
-    const value = (globalThis as { localStorage?: Storage }).localStorage?.getItem(key);
+    const value = (
+      globalThis as { localStorage?: Storage }
+    ).localStorage?.getItem(key);
     if (value) return value;
   } catch {
     // 忽略
@@ -28,7 +30,10 @@ function storageSet(key: string, value: string): void {
     // 忽略
   }
   try {
-    (globalThis as { localStorage?: Storage }).localStorage?.setItem(key, value);
+    (globalThis as { localStorage?: Storage }).localStorage?.setItem(
+      key,
+      value,
+    );
   } catch {
     // 忽略
   }

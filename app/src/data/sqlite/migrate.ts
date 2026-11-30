@@ -70,9 +70,24 @@ export async function migrate(raw: RawSql): Promise<void> {
   if (current < 2) {
     // v2：记录复习发生时的本地日期，并给每张卡保存首次复习时间，
     // 用于计算“今日新卡上限”和后续统计。
-    await addColumnIfMissing(raw, 'review', 'local_date', "TEXT NOT NULL DEFAULT ''");
-    await addColumnIfMissing(raw, 'memory_state', 'first_reviewed_at', 'INTEGER');
-    await addColumnIfMissing(raw, 'memory_state', 'first_review_local_date', 'TEXT');
+    await addColumnIfMissing(
+      raw,
+      'review',
+      'local_date',
+      "TEXT NOT NULL DEFAULT ''",
+    );
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'first_reviewed_at',
+      'INTEGER',
+    );
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'first_review_local_date',
+      'TEXT',
+    );
     await raw.exec(
       `CREATE INDEX IF NOT EXISTS ix_memory_first_new
          ON memory_state(first_review_local_date)`,
@@ -125,12 +140,7 @@ export async function migrate(raw: RawSql): Promise<void> {
       'repeat_rule',
       "TEXT NOT NULL DEFAULT 'none'",
     );
-    await addColumnIfMissing(
-      raw,
-      'task_completion',
-      'spawned_task_id',
-      'TEXT',
-    );
+    await addColumnIfMissing(raw, 'task_completion', 'spawned_task_id', 'TEXT');
     await raw.exec(
       `CREATE TABLE IF NOT EXISTS task_step (
          id         TEXT PRIMARY KEY,
