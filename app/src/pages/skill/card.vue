@@ -7,6 +7,7 @@ import { usePageTheme } from '@/composables/usePageTheme';
 import {
   deleteCard,
   moveCardToChapter,
+  setCardStudyPool,
   toggleCardFavorite,
   updateCard,
 } from '@/data/commands/skillCommands';
@@ -21,6 +22,7 @@ const theme = usePageTheme();
 const detail = ref<CardDetail | null>(null);
 const cardStatus = computed(() => {
   if (!detail.value) return '卡片';
+  if (detail.value.state.in_study_pool === 0) return '未加入学习';
   return detail.value.state.review_count === 0
     ? '未学习'
     : `已复习 ${detail.value.state.review_count} 次`;
@@ -78,6 +80,26 @@ async function saveMove(): Promise<void> {
       chapterId: moveChapterId.value,
     });
     showMove.value = false;
+    await load();
+  } catch (errorValue) {
+    error.value = messageOf(errorValue);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function toggleStudyPool(): Promise<void> {
+  if (!detail.value || busy.value) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const db = await getDatabase();
+    await setCardStudyPool(
+      db,
+      makeCommandContext(),
+      detail.value.card.id,
+      detail.value.state.in_study_pool === 0,
+    );
     await load();
   } catch (errorValue) {
     error.value = messageOf(errorValue);
@@ -211,7 +233,11 @@ onShow(() => {
 
       <view class="meta-line">
         <text class="meta-line-text">
-          下次复习：{{ formatDueLabel(detail.state, now) }}
+          下次复习：{{
+            detail.state.in_study_pool === 0
+              ? '未加入学习'
+              : formatDueLabel(detail.state, now)
+          }}
         </text>
         <text class="meta-line-text">
           所属分支：{{ detail.chapter?.name ?? '未分组' }}
@@ -229,6 +255,14 @@ onShow(() => {
         </PixelButton>
         <PixelButton variant="ghost" block :disabled="busy" @click="openMove">
           移动分支
+        </PixelButton>
+        <PixelButton
+          variant="ghost"
+          block
+          :disabled="busy"
+          @click="toggleStudyPool"
+        >
+          {{ detail.state.in_study_pool === 0 ? '加入学习' : '移出学习' }}
         </PixelButton>
         <PixelButton block @click="openEdit">编辑卡片</PixelButton>
         <PixelButton

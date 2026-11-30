@@ -813,7 +813,7 @@ onLoad((options) => {
 }
 
 .pick-scroll {
-  max-height: 300px;
+  height: 280px;
 }
 
 .pick-group {

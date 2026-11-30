@@ -394,7 +394,15 @@ onShow(() => {
                 </text>
               </view>
             </view>
-            <text class="card-due">{{ formatDueLabel(item.state, now) }}</text>
+            <text
+              class="card-due"
+              :class="{ 'is-out': item.state.in_study_pool === 0 }"
+              >{{
+                item.state.in_study_pool === 0
+                  ? '未加入学习'
+                  : formatDueLabel(item.state, now)
+              }}</text
+            >
           </view>
         </view>
 
@@ -727,6 +735,10 @@ onShow(() => {
   margin-top: 3px;
   font-size: 10px;
   color: var(--ld-muted);
+}
+
+.card-due.is-out {
+  color: var(--ld-faint);
 }
 
 .empty,
