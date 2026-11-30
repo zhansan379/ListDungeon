@@ -67,10 +67,8 @@ const h5Timers = new Map<
   }
 >();
 
-function plusPush():
-  | { createMessage?: any; addEventListener?: any }
-  | undefined {
-  return (globalThis as { plus?: { push?: any } }).plus?.push;
+function isAppRuntime(): boolean {
+  return Boolean((globalThis as { plus?: unknown }).plus);
 }
 
 function h5NotificationSupported(): boolean {
@@ -80,9 +78,66 @@ function h5NotificationSupported(): boolean {
 export function reminderSupportText(): string {
   if (nativeUsable)
     return 'App 原生通知（AlarmManager / UNUserNotificationCenter）';
-  if (plusPush()) return 'App 本地通知（uni.createPushMessage）';
   if (h5NotificationSupported()) return '浏览器通知（需页面保持打开）';
+  if (isAppRuntime())
+    return '原生提醒不可用：当前基座未包含 listdungeon-notify 插件';
   return '当前环境不支持本地通知';
+}
+
+/**
+ * 探测基座里是否真的编进了原生插件。
+ * 插件缺失时 UTS 代理调用会直接抛错，用一次无害的 cancel 来验证。
+ */
+export function probeNativeReminder(): boolean {
+  if (!nativeUsable) return false;
+  try {
+    nativeNotify?.cancel({
+      id: `probe-${Date.now()}`,
+      fail: () => {
+        nativeUsable = false;
+      },
+    });
+  } catch {
+    nativeUsable = false;
+  }
+  return nativeUsable;
+}
+
+export interface AndroidNotifyState {
+  notifications: boolean | null;
+  exact: boolean | null;
+}
+
+/** 读取 Android 通知权限与精确闹钟权限，仅用于诊断展示。 */
+export function androidNotifyState(): AndroidNotifyState {
+  const plus = (globalThis as { plus?: any }).plus;
+  const state: AndroidNotifyState = { notifications: null, exact: null };
+  if (!plus?.android) return state;
+
+  try {
+    const main = plus.android.runtimeMainActivity();
+    const Context = plus.android.importClass('android.content.Context');
+    const manager = main.getSystemService(Context.NOTIFICATION_SERVICE);
+    plus.android.importClass(manager);
+    state.notifications = Boolean(manager.areNotificationsEnabled());
+  } catch {
+    state.notifications = null;
+  }
+
+  try {
+    const Build = plus.android.importClass('android.os.Build');
+    if (Number(Build?.VERSION?.SDK_INT ?? 0) >= 31) {
+      const main = plus.android.runtimeMainActivity();
+      const Context = plus.android.importClass('android.content.Context');
+      const alarms = main.getSystemService(Context.ALARM_SERVICE);
+      plus.android.importClass(alarms);
+      state.exact = Boolean(alarms.canScheduleExactAlarms());
+    }
+  } catch {
+    state.exact = null;
+  }
+
+  return state;
 }
 
 async function readLedger(db: AppDatabase): Promise<Record<string, number>> {
@@ -143,97 +198,36 @@ async function listReminderTasks(
   });
 }
 
-function requestAndroidNotificationPermission(): void {
-  const plus = (globalThis as { plus?: any }).plus;
-  if (!plus?.android) return;
-  try {
-    const Build = plus.android.importClass('android.os.Build');
-    if (Number(Build?.VERSION?.SDK_INT ?? 0) < 33) return;
-    plus.android.requestPermissions(
-      ['android.permission.POST_NOTIFICATIONS'],
-      () => undefined,
-      () => undefined,
-    );
-  } catch {
-    // 旧系统或权限 API 不可用时忽略
-  }
-}
-
 export function initReminderChannel(): void {
   if (channelReady) return;
-  if (nativeUsable) {
-    try {
-      nativeNotify?.requestPermission();
-      channelReady = true;
-      return;
-    } catch {
-      nativeUsable = false;
-    }
-  }
-  if (!plusPush()) return;
+  if (!isAppRuntime()) return;
   channelReady = true;
-  requestAndroidNotificationPermission();
+  if (!nativeUsable) return;
   try {
-    const manager = (
-      uni as unknown as { getChannelManager?: () => any }
-    ).getChannelManager?.();
-    manager?.setPushChannel?.({
-      channelId: 'task_reminder',
-      channelDesc: '任务提醒',
-      importance: 4,
-      enableVibration: true,
-      enableLights: true,
-    });
+    nativeNotify?.requestPermission();
   } catch {
-    // 渠道失败不阻塞提醒
+    nativeUsable = false;
   }
 }
 
-function scheduleAppReminder(
-  task: ReminderTask,
-  now: number,
-): Promise<boolean> {
-  if (nativeUsable) {
-    return new Promise((resolve) => {
-      try {
-        nativeNotify?.schedule({
-          id: task.id,
-          title: '讨伐提醒',
-          body: task.title.slice(0, 60),
-          timestamp: task.remindAt,
-          taskId: task.id,
-          success: () => resolve(true),
-          fail: () => {
-            nativeUsable = false;
-            resolve(false);
-          },
-        });
-      } catch {
-        nativeUsable = false;
-        resolve(false);
-      }
-    });
-  }
-
-  const createMessage = plusPush()?.createMessage;
-  if (!createMessage) return Promise.resolve(false);
-
-  const delaySeconds = Math.max(1, Math.round((task.remindAt - now) / 1000));
+function scheduleAppReminder(task: ReminderTask): Promise<boolean> {
+  if (!nativeUsable) return Promise.resolve(false);
   return new Promise((resolve) => {
     try {
-      createMessage({
+      nativeNotify?.schedule({
+        id: task.id,
         title: '讨伐提醒',
-        content: task.title.slice(0, 60),
-        payload: { type: 'task_reminder', taskId: task.id },
-        delay: delaySeconds,
-        cover: false,
-        sound: 'system',
-        when: new Date(task.remindAt),
-        channelId: 'task_reminder',
+        body: task.title.slice(0, 60),
+        timestamp: task.remindAt,
+        taskId: task.id,
         success: () => resolve(true),
-        fail: () => resolve(false),
+        fail: () => {
+          nativeUsable = false;
+          resolve(false);
+        },
       });
     } catch {
+      nativeUsable = false;
       resolve(false);
     }
   });
@@ -292,7 +286,7 @@ async function runSync(
   now: number,
 ): Promise<ReminderSyncResult> {
   const tasks = await listReminderTasks(db, now);
-  const usingApp = nativeUsable || Boolean(plusPush());
+  const usingApp = nativeUsable;
   const supported = usingApp || h5NotificationSupported();
   if (!supported) {
     return { scheduled: 0, skipped: 0, failed: tasks.length, supported: false };
@@ -342,7 +336,7 @@ async function runSync(
     }
 
     const ok = usingApp
-      ? await scheduleAppReminder(task, now)
+      ? await scheduleAppReminder(task)
       : await scheduleH5Reminder(task, now);
 
     if (ok) {
@@ -366,8 +360,8 @@ async function runSync(
 
 /**
  * 把未来任务的提醒排入系统通知。
- * App 优先使用原生插件（AlarmManager / UNUserNotificationCenter），可按任务精确取消；
- * 原生插件不可用时回退到 uni.createPushMessage 的 delay（无法取消已排入的旧通知）。
+ * App 使用原生插件（AlarmManager / UNUserNotificationCenter），可按任务精确取消；
+ * 原生插件没编进基座时不做任何调度，并在「我的 → 测试提醒」给出明确提示。
  * H5 使用页面内定时器 + Notification，页面关闭即失效。
  */
 export function syncReminders(
@@ -386,7 +380,25 @@ export async function scheduleTestReminder(): Promise<{
   message: string;
 }> {
   if (nativeUsable) {
+    if (!probeNativeReminder()) {
+      return {
+        ok: false,
+        message:
+          '原生提醒插件没有编进当前基座：请在 HBuilderX 重新「制作自定义调试基座」后再运行',
+      };
+    }
+
+    // 先申请权限，再读系统状态（首次点击时权限弹窗还没结束）
     initReminderChannel();
+    const state = androidNotifyState();
+    if (state.notifications === false) {
+      return {
+        ok: false,
+        message:
+          '系统通知权限未开启：请在弹窗或系统设置里允许 ListDungeon 通知，再点一次测试',
+      };
+    }
+
     const ok = await new Promise<boolean>((resolve) => {
       try {
         nativeNotify?.schedule({
@@ -406,35 +418,29 @@ export async function scheduleTestReminder(): Promise<{
         resolve(false);
       }
     });
+
+    if (!ok) {
+      return {
+        ok: false,
+        message:
+          '创建提醒失败：确认已允许通知权限，并重新制作包含原生插件的自定义基座',
+      };
+    }
+
     return {
-      ok,
-      message: ok
-        ? '已安排 3 秒后提醒（若未收到请检查通知权限）'
-        : '创建提醒失败，请检查通知权限',
+      ok: true,
+      message:
+        state.exact === false
+          ? '已安排 3 秒后提醒；未开启「闹钟和提醒」权限，到点可能延迟几分钟'
+          : '已安排 3 秒后提醒（可退到后台，3 秒内应收到）',
     };
   }
 
-  if (plusPush()) {
-    initReminderChannel();
-    const ok = await new Promise<boolean>((resolve) => {
-      try {
-        plusPush()?.createMessage?.({
-          title: 'ListDungeon',
-          content: '本地提醒测试成功',
-          payload: { type: 'test' },
-          delay: 3,
-          sound: 'system',
-          channelId: 'task_reminder',
-          success: () => resolve(true),
-          fail: () => resolve(false),
-        });
-      } catch {
-        resolve(false);
-      }
-    });
+  if (isAppRuntime()) {
     return {
-      ok,
-      message: ok ? '已安排 3 秒后提醒' : '创建提醒失败，请检查通知权限',
+      ok: false,
+      message:
+        '当前基座没有原生提醒插件，提醒不会触发：请重新制作自定义调试基座',
     };
   }
 

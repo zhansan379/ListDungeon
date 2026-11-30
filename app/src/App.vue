@@ -5,6 +5,7 @@ import { getDatabase } from '@/platform/db';
 import {
   handleReminderClick,
   initReminderChannel,
+  probeNativeReminder,
   syncReminders,
 } from '@/platform/reminder';
 
@@ -57,6 +58,7 @@ function consumeNativeReminderIntent(): void {
 }
 
 function appReady(): void {
+  probeNativeReminder();
   initReminderChannel();
   setupPushClick();
   startReminderSync();

@@ -4,7 +4,11 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { useSettingsStore } from '@/stores/settings';
-import { reminderSupportText, scheduleTestReminder } from '@/platform/reminder';
+import {
+  probeNativeReminder,
+  reminderSupportText,
+  scheduleTestReminder,
+} from '@/platform/reminder';
 import {
   exportBundle,
   importBundle,
@@ -226,6 +230,7 @@ async function submitImport(): Promise<void> {
 }
 
 onMounted(() => {
+  probeNativeReminder();
   void refreshStatus();
   void settingsStore.load();
 });
