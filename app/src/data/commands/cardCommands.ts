@@ -57,6 +57,7 @@ export async function createCard(
       deleted_at: null,
       rev: 1,
       is_favorite: 0,
+      favorite_order: 0,
     };
 
     await tx.exec(
@@ -165,13 +166,52 @@ export async function toggleCardFavorite(
     if (!card) throw new Error('CARD_NOT_FOUND');
 
     const next = card.is_favorite ? 0 : 1;
-    await tx.exec(
-      `UPDATE card
-       SET is_favorite = ?, updated_at = ?, updated_by = ?, rev = rev + 1
-       WHERE id = ?`,
-      [next, ctx.now, ctx.deviceId, cardId],
-    );
+    if (next === 1) {
+      // 新收藏排到收藏夹末尾
+      const order = await tx.get<{ n: number }>(
+        `SELECT COALESCE(MAX(favorite_order), -1) + 1 AS n
+         FROM card
+         WHERE is_favorite = 1 AND deleted_at IS NULL`,
+      );
+      await tx.exec(
+        `UPDATE card
+         SET is_favorite = ?, favorite_order = ?,
+             updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [next, Number(order?.n ?? 0), ctx.now, ctx.deviceId, cardId],
+      );
+    } else {
+      await tx.exec(
+        `UPDATE card
+         SET is_favorite = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [next, ctx.now, ctx.deviceId, cardId],
+      );
+    }
     await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
     return next;
+  });
+}
+
+/** 按给定顺序重排收藏夹。 */
+export async function reorderFavorites(
+  db: AppDatabase,
+  ctx: CommandContext,
+  orderedIds: string[],
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+
+  await db.write(async (tx) => {
+    for (let position = 0; position < orderedIds.length; position += 1) {
+      const cardId = orderedIds[position];
+      if (!cardId) continue;
+      await tx.exec(
+        `UPDATE card
+         SET favorite_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ? AND is_favorite = 1 AND deleted_at IS NULL`,
+        [position, ctx.now, ctx.deviceId, cardId],
+      );
+      await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+    }
   });
 }

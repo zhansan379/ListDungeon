@@ -1,14 +1,46 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import { useDragReorder } from '@/composables/useDragReorder';
+import type { FavoriteCard } from '@/data/services/favoriteService';
 import { useFavoriteStore } from '@/stores/favorite';
 
 const favorite = useFavoriteStore();
 const { items, loading, busy, error } = storeToRefs(favorite);
 
+const {
+  order: dragOrder,
+  draggingId,
+  rowStyle,
+  suppressClick,
+  onLongPress,
+  onTouchMove,
+  onTouchEnd,
+  onMouseDown,
+} = useDragReorder({
+  rowSelector: '.favorite-row',
+  ids: () => items.value.map((item) => item.card.id),
+  commit: (orderedIds) => favorite.reorder(orderedIds),
+});
+
+const displayItems = computed(() => {
+  const order = dragOrder.value;
+  if (!order) return items.value;
+  const byId = new Map(items.value.map((item) => [item.card.id, item]));
+  return order
+    .map((id) => byId.get(id))
+    .filter((item): item is FavoriteCard => Boolean(item));
+});
+
 function openCard(cardId: string): void {
   uni.navigateTo({ url: `/pages/skill/card?id=${cardId}` });
+}
+
+function onRowClick(cardId: string): void {
+  if (suppressClick()) return;
+  openCard(cardId);
 }
 
 function goBack(): void {
@@ -23,7 +55,7 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page favorite-page">
+  <view class="ld-page favorite-page" :class="{ 'drag-active': draggingId }">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
@@ -31,6 +63,7 @@ onShow(() => {
 
     <text class="ld-title">收藏夹</text>
     <text class="ld-sub">从不同技能系里挑出来的重点卡片。</text>
+    <text v-if="items.length > 1" class="drag-hint">长按拖动排序</text>
 
     <view v-if="loading && items.length === 0" class="empty">
       正在加载收藏…
@@ -43,10 +76,17 @@ onShow(() => {
 
     <view v-else class="favorite-list">
       <view
-        v-for="item in items"
+        v-for="item in displayItems"
         :key="item.card.id"
         class="favorite-row"
-        @click="openCard(item.card.id)"
+        :class="{ 'is-dragging': draggingId === item.card.id }"
+        :style="rowStyle(item.card.id)"
+        @click="onRowClick(item.card.id)"
+        @longpress="onLongPress(item.card.id, $event)"
+        @touchmove="onTouchMove($event)"
+        @touchend="onTouchEnd"
+        @touchcancel="onTouchEnd"
+        @mousedown="onMouseDown(item.card.id, $event)"
       >
         <view class="favorite-main">
           <text class="favorite-deck">
@@ -85,11 +125,35 @@ onShow(() => {
   margin-top: 18px;
 }
 
+.drag-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #a8a094;
+}
+
 .favorite-row {
   display: flex;
   align-items: flex-start;
   padding: 12px 0;
   border-bottom: 1px dashed #d8cfc0;
+}
+
+.favorite-row.is-dragging {
+  position: relative;
+  z-index: 20;
+  padding-right: 6px;
+  padding-left: 6px;
+  background-color: #fbf7ed;
+  border-bottom-color: transparent;
+  box-shadow: 0 4px 0 rgba(59, 58, 54, 0.12);
+  opacity: 0.96;
+}
+
+.drag-active {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .favorite-main {
@@ -117,9 +181,8 @@ onShow(() => {
   font-size: 12px;
   line-height: 1.5;
   color: #8a8175;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .favorite-side {

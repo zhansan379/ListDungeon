@@ -36,11 +36,7 @@ export async function listFavorites(db: AppDatabase): Promise<FavoriteCard[]> {
        JOIN deck d ON d.id = c.deck_id AND d.deleted_at IS NULL
        LEFT JOIN deck ch ON ch.id = c.chapter_id AND ch.deleted_at IS NULL
        WHERE c.deleted_at IS NULL AND c.is_favorite = 1
-       ORDER BY d.sort_order ASC,
-                CASE WHEN c.chapter_id IS NULL THEN 1 ELSE 0 END ASC,
-                ch.sort_order ASC,
-                c.sort_order ASC,
-                c.created_at ASC`,
+       ORDER BY c.favorite_order ASC, c.created_at ASC, c.id ASC`,
     );
 
     if (rows.length === 0) return [];

@@ -379,8 +379,9 @@ async function importEntities(
     await tx.exec(
       `INSERT OR REPLACE INTO card (
          id, deck_id, chapter_id, front, back, source, sort_order,
-         created_at, updated_at, updated_by, deleted_at, rev, is_favorite
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         created_at, updated_at, updated_by, deleted_at, rev, is_favorite,
+         favorite_order
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         card.id,
         card.deck_id,
@@ -395,6 +396,7 @@ async function importEntities(
         card.deleted_at,
         card.rev,
         card.is_favorite ?? 0,
+        card.favorite_order ?? 0,
       ],
     );
     updated += 1;

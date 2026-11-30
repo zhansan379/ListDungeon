@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -160,6 +160,21 @@ export async function migrate(raw: RawSql): Promise<void> {
          ON task_step(task_id, sort_order)`,
     );
     await writeVersion(raw, 5);
+  }
+
+  if (current < 6) {
+    // v6：收藏夹手动排序（与技能系内的 sort_order 分开）。
+    await addColumnIfMissing(
+      raw,
+      'card',
+      'favorite_order',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_card_favorite_order
+         ON card(is_favorite, favorite_order)`,
+    );
+    await writeVersion(raw, 6);
   }
 }
 

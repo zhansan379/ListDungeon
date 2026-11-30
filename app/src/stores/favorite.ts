@@ -1,6 +1,9 @@
 import { ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import { toggleCardFavorite } from '@/data/commands/skillCommands';
+import {
+  reorderFavorites,
+  toggleCardFavorite,
+} from '@/data/commands/skillCommands';
 import {
   listFavorites,
   type FavoriteCard,
@@ -49,5 +52,23 @@ export const useFavoriteStore = defineStore('favorite', () => {
     }
   }
 
-  return { items, loading, busy, error, load, remove };
+  async function reorder(orderedIds: string[]): Promise<void> {
+    if (busy.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+      await reorderFavorites(
+        await ensureDb(),
+        makeCommandContext(),
+        orderedIds,
+      );
+      await load();
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return { items, loading, busy, error, load, remove, reorder };
 });

@@ -4,6 +4,7 @@ import { localDate } from '@/domain/time';
 import {
   completeTask,
   deleteTask as deleteTaskCommand,
+  reorderTasks as reorderTasksCommand,
   toggleTaskStep,
   undoTaskComplete,
 } from '@/data/commands/taskCommands';
@@ -144,6 +145,21 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
+  async function reorder(orderedIds: string[]): Promise<void> {
+    if (busy.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await reorderTasksCommand(database, makeCommandContext(), orderedIds);
+      await refresh();
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function toggleStep(stepId: string): Promise<void> {
     if (busy.value) return;
     busy.value = true;
@@ -177,6 +193,7 @@ export const useQuestStore = defineStore('quest', () => {
     refresh,
     toggleTask,
     removeTask,
+    reorder,
     toggleStep,
     dismissLevelUp,
   };

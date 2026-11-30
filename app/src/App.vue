@@ -118,6 +118,8 @@ body {
 view,
 text {
   box-sizing: border-box;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 input,

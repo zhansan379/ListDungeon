@@ -638,6 +638,29 @@ export async function deleteTask(
   });
 }
 
+/** 按给定顺序重排未完成任务（拖拽排序）。 */
+export async function reorderTasks(
+  db: AppDatabase,
+  ctx: CommandContext,
+  orderedIds: string[],
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+
+  await db.write(async (tx) => {
+    for (let position = 0; position < orderedIds.length; position += 1) {
+      const taskId = orderedIds[position];
+      if (!taskId) continue;
+      await tx.exec(
+        `UPDATE task
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ? AND status = 'open' AND deleted_at IS NULL`,
+        [position, ctx.now, ctx.deviceId, taskId],
+      );
+      await enqueue(tx, 'entity', `task:${taskId}`, ctx.now);
+    }
+  });
+}
+
 /** 切换步骤完成状态，步骤不单独发 XP。 */
 export async function toggleTaskStep(
   db: AppDatabase,

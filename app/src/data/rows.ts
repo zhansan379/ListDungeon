@@ -66,6 +66,7 @@ export interface CardRow {
   deleted_at: number | null;
   rev: number;
   is_favorite: number;
+  favorite_order: number;
 }
 
 export interface MemoryStateRow {

@@ -553,12 +553,13 @@ onShow(() => {
 }
 
 .search-input {
-  height: 40px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   background-color: #fffdf7;
   border: 2px solid #3b3a36;
   font-size: 13px;
   color: #3b3a36;
+  box-sizing: border-box;
 }
 
 .search-input :deep(input) {
@@ -651,17 +652,21 @@ onShow(() => {
   font-size: 14px;
   line-height: 1.5;
   color: #3b3a36;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .card-back {
-  display: block;
+  display: -webkit-box;
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
   color: #8a8175;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .card-side {
@@ -725,7 +730,7 @@ onShow(() => {
 
 .pixel-textarea {
   width: 100%;
-  height: 84px;
+  min-height: 84px;
   margin-bottom: 10px;
   padding: 10px 12px;
   background-color: #fffdf7;
@@ -733,6 +738,7 @@ onShow(() => {
   font-size: 13px;
   line-height: 1.5;
   color: #3b3a36;
+  box-sizing: border-box;
 }
 
 .pixel-textarea :deep(textarea) {

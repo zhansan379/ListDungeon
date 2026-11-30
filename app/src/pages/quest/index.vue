@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
 import TaskSteps from '@/components/TaskSteps.vue';
+import { useDragReorder } from '@/composables/useDragReorder';
 import { useQuestStore } from '@/stores/quest';
 import { xpForTask } from '@/domain/xp';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -11,6 +13,36 @@ import type { TaskListItem } from '@/data/services/taskService';
 const quest = useQuestStore();
 const { tasks, openTasks, doneTasks, character, loading, busy, error, toast } =
   storeToRefs(quest);
+
+const {
+  order: dragOrder,
+  draggingId,
+  rowStyle,
+  suppressClick,
+  onLongPress,
+  onTouchMove,
+  onTouchEnd,
+  onMouseDown,
+} = useDragReorder({
+  rowSelector: '.task-row.is-open',
+  ids: () => openTasks.value.map((task) => task.id),
+  commit: (orderedIds) => quest.reorder(orderedIds),
+});
+
+/** 拖拽过程中按临时顺序渲染，松手后由数据库顺序接管。 */
+const displayOpenTasks = computed(() => {
+  const order = dragOrder.value;
+  if (!order) return openTasks.value;
+  const byId = new Map(tasks.value.map((task) => [task.id, task]));
+  return order
+    .map((id) => byId.get(id))
+    .filter((task): task is TaskListItem => Boolean(task));
+});
+
+function onOpenRowClick(task: TaskListItem): void {
+  if (suppressClick()) return;
+  void quest.toggleTask(task);
+}
 
 function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
@@ -61,7 +93,7 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page quest-page">
+  <view class="ld-page quest-page" :class="{ 'drag-active': draggingId }">
     <view class="hero">
       <text class="ld-eyebrow"
         >LV.{{ character.level.level }} / 连续 {{ character.streak }} 天</text
@@ -106,15 +138,27 @@ onShow(() => {
       <view class="section">
         <view class="section-head">
           <text class="section-title">待讨伐</text>
+          <text v-if="openTasks.length > 1" class="section-hint"
+            >长按拖动排序</text
+          >
           <text class="section-count">{{ openTasks.length }}</text>
         </view>
 
         <view
-          v-for="task in openTasks"
+          v-for="task in displayOpenTasks"
           :key="task.id"
-          class="task-row"
-          :class="{ 'is-busy': busy }"
-          @click="quest.toggleTask(task)"
+          class="task-row is-open"
+          :class="{
+            'is-busy': busy,
+            'is-dragging': draggingId === task.id,
+          }"
+          :style="rowStyle(task.id)"
+          @click="onOpenRowClick(task)"
+          @longpress="onLongPress(task.id, $event)"
+          @touchmove="onTouchMove($event)"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
+          @mousedown="onMouseDown(task.id, $event)"
         >
           <view class="check" />
           <view class="task-body">
@@ -135,7 +179,7 @@ onShow(() => {
         </view>
 
         <view v-if="openTasks.length === 0" class="empty-small">
-          没有待办，添加一件现实里的小事。
+          没有待办。点下面「＋ 新增讨伐」，写下第一件事。
         </view>
       </view>
 
@@ -250,7 +294,9 @@ onShow(() => {
 .section-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
+  gap: 4px 8px;
   padding-bottom: 6px;
   border-bottom: 2px solid #3b3a36;
 }
@@ -260,11 +306,33 @@ onShow(() => {
   color: #8a8175;
 }
 
+.section-hint {
+  flex: 1;
+  padding-left: 10px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #a8a094;
+}
+
 .task-row {
   display: flex;
   align-items: flex-start;
   padding: 12px 2px;
   border-bottom: 1px dashed #d8cfc0;
+}
+
+.task-row.is-dragging {
+  position: relative;
+  z-index: 20;
+  background-color: #fbf7ed;
+  border-bottom-color: transparent;
+  box-shadow: 0 4px 0 rgba(59, 58, 54, 0.12);
+  opacity: 0.96;
+}
+
+.drag-active {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .section-head + .task-row {
@@ -345,9 +413,8 @@ onShow(() => {
   font-size: 11px;
   line-height: 1.4;
   color: #8a8175;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .empty,
