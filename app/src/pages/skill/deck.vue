@@ -5,11 +5,15 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
-import { useSkillStore } from '@/stores/skill';
+import { deleteCard } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
 import type { CardWithState } from '@/data/services/skillService';
+import { makeCommandContext } from '@/platform/appContext';
+import { getDatabase } from '@/platform/db';
+import { useSkillStore } from '@/stores/skill';
 import { filterCards, type CardFilterKey } from '@/utils/cardFilter';
 import { formatDueLabel } from '@/utils/cardFormat';
+import { messageOf } from '@/utils/error';
 
 const skill = useSkillStore();
 const theme = usePageTheme();
@@ -31,6 +35,7 @@ const showChapter = ref(false);
 const chapterMode = ref<'create' | 'rename'>('create');
 const editingChapterId = ref('');
 const chapterInput = ref('');
+const openChapters = ref<Record<string, boolean>>({});
 
 const filterOptions: Array<{ key: CardFilterKey; label: string }> = [
   { key: 'all', label: '全部' },
@@ -92,6 +97,20 @@ const sections = computed<
   );
 });
 
+const defaultOpenKey = computed(() => sections.value[0]?.key ?? '');
+
+function isChapterOpen(key: string): boolean {
+  if (filtering.value) return true;
+  return openChapters.value[key] ?? key === defaultOpenKey.value;
+}
+
+function toggleChapter(key: string): void {
+  openChapters.value = {
+    ...openChapters.value,
+    [key]: !isChapterOpen(key),
+  };
+}
+
 const dueCount = computed(
   () =>
     cards.value.filter(
@@ -103,13 +122,27 @@ const dueCount = computed(
 );
 
 const newCount = computed(
-  () => cards.value.filter((item) => item.state.review_count === 0).length,
+  () =>
+    cards.value.filter(
+      (item) => item.state.review_count === 0 && item.state.due_at === null,
+    ).length,
 );
 
 const masteredCount = computed(
   () =>
     cards.value.filter((item) => item.state.last_interval_days >= 30).length,
 );
+
+function dueClass(item: CardWithState): Record<string, boolean> {
+  return {
+    'is-out': item.state.in_study_pool === 0,
+    'is-today':
+      item.state.in_study_pool === 1 &&
+      item.state.review_count > 0 &&
+      item.state.due_at !== null &&
+      item.state.due_at <= now.value,
+  };
+}
 
 function openAdd(): void {
   front.value = '';
@@ -225,6 +258,62 @@ function openSectionActions(chapter: DeckRow | null): void {
   if (chapter) openChapterActions(chapter);
 }
 
+function openDeckActions(): void {
+  uni.showActionSheet({
+    itemList: ['新增章节', sortMode.value ? '完成排序' : '排序', '删除牌组'],
+    success: (result) => {
+      if (result.tapIndex === 0) openAddChapter();
+      else if (result.tapIndex === 1) sortMode.value = !sortMode.value;
+      else if (result.tapIndex === 2) void removeDeckAction();
+    },
+  });
+}
+
+function askDeleteCard(item: CardWithState): Promise<boolean> {
+  return new Promise((resolve) => {
+    uni.showModal({
+      title: '删除卡片',
+      content: `「${item.card.front}」会被删除，复习历史保留。`,
+      confirmText: '删除',
+      success: (result) => resolve(Boolean(result.confirm)),
+      fail: () => resolve(false),
+    });
+  });
+}
+
+async function removeCardAction(item: CardWithState): Promise<void> {
+  const confirmed = await askDeleteCard(item);
+  if (!confirmed) return;
+  try {
+    const db = await getDatabase();
+    await deleteCard(db, makeCommandContext(), item.card.id);
+    if (deck.value) await skill.loadDeck(deck.value.id);
+    await skill.loadDecks();
+  } catch (errorValue) {
+    error.value = messageOf(errorValue);
+  }
+}
+
+function openCardActions(item: CardWithState): void {
+  uni.showActionSheet({
+    itemList: [
+      '编辑卡片',
+      '移动分支',
+      item.card.is_favorite ? '取消收藏' : '收藏卡片',
+      '删除卡片',
+    ],
+    success: (result) => {
+      if (result.tapIndex === 0 || result.tapIndex === 1) {
+        openCard(item.card.id);
+      } else if (result.tapIndex === 2) {
+        void skill.toggleFavorite(item.card.id);
+      } else if (result.tapIndex === 3) {
+        void removeCardAction(item);
+      }
+    },
+  });
+}
+
 async function submitCard(): Promise<void> {
   const ok = await skill.addCard(
     front.value,
@@ -255,6 +344,7 @@ function goBack(): void {
 onLoad((options) => {
   const id = typeof options?.id === 'string' ? options.id : '';
   deckId.value = id;
+  openChapters.value = {};
 });
 
 onShow(() => {
@@ -269,40 +359,32 @@ onShow(() => {
   <view class="ld-page deck-page" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
-      <text class="ld-eyebrow"
-        >{{ filteredCards.length }} / {{ cards.length }} 张卡</text
-      >
+      <text class="new-card-link" @click="openAdd">＋ 新建卡片</text>
     </view>
 
-    <view class="title-line">
+    <view class="title-row">
       <text class="ld-title">{{ deck?.name ?? '技能系' }}</text>
       <text v-if="deckLevel" class="deck-level">Lv.{{ deckLevel.level }}</text>
-    </view>
-    <text class="ld-sub">先回忆，再看答案；诚实评分比全对更重要。</text>
-
-    <view class="deck-actions">
-      <text class="deck-action" @click="openRename">编辑名称</text>
-      <text class="deck-action" @click="openAddChapter">新增章节</text>
-      <text class="deck-action" @click="sortMode = !sortMode">
-        {{ sortMode ? '完成排序' : '排序' }}
-      </text>
-      <text class="deck-action is-danger" @click="removeDeckAction"
-        >删除牌组</text
-      >
+      <text class="pen" @click="openRename">✎</text>
+      <text class="title-menu" @click="openDeckActions">⋯</text>
     </view>
 
     <view class="stats">
       <view class="stat">
-        <text class="stat-num">{{ dueCount }}</text>
+        <text class="stat-num is-danger">{{ dueCount }}</text>
         <text class="stat-label">到期</text>
       </view>
       <view class="stat">
         <text class="stat-num">{{ newCount }}</text>
-        <text class="stat-label">新卡</text>
+        <text class="stat-label">未学</text>
       </view>
       <view class="stat">
         <text class="stat-num">{{ masteredCount }}</text>
         <text class="stat-label">掌握</text>
+      </view>
+      <view class="stat">
+        <text class="stat-num">{{ cards.length }}</text>
+        <text class="stat-label">总卡</text>
       </view>
     </view>
 
@@ -334,10 +416,6 @@ onShow(() => {
       >
     </view>
 
-    <PixelButton :disabled="busy" block @click="startReview">
-      开始训练
-    </PixelButton>
-
     <view v-if="loading && cards.length === 0" class="empty">
       正在加载卡片…
     </view>
@@ -348,7 +426,10 @@ onShow(() => {
         :key="section.key"
         class="chapter-section"
       >
-        <view class="chapter-head">
+        <view class="chapter-head" @click="toggleChapter(section.key)">
+          <text class="caret">{{
+            isChapterOpen(section.key) ? '⌄' : '›'
+          }}</text>
           <text class="chapter-name">{{ section.name }}</text>
           <text class="chapter-count">{{ section.cards.length }}</text>
           <text
@@ -360,55 +441,59 @@ onShow(() => {
           </text>
         </view>
 
-        <view
-          v-for="item in section.cards"
-          :key="item.card.id"
-          class="card-row"
-          @click="openCard(item.card.id)"
-        >
-          <view class="card-main">
-            <text class="card-front">{{ item.card.front }}</text>
-            <text class="card-back">{{ item.card.back }}</text>
-          </view>
-          <view class="card-side">
-            <view class="card-side-top">
-              <text
-                class="card-star"
-                :class="{ 'is-on': item.card.is_favorite === 1 }"
-                @click.stop="skill.toggleFavorite(item.card.id)"
-              >
-                {{ item.card.is_favorite ? '★' : '☆' }}
+        <template v-if="isChapterOpen(section.key)">
+          <view
+            v-for="item in section.cards"
+            :key="item.card.id"
+            class="card-row"
+            @click="openCard(item.card.id)"
+          >
+            <view class="card-main">
+              <text class="card-front">{{ item.card.front }}</text>
+              <text class="card-back">{{ item.card.back }}</text>
+              <text class="card-meta" :class="dueClass(item)">
+                {{
+                  item.state.in_study_pool === 0
+                    ? '未加入学习'
+                    : formatDueLabel(item.state, now)
+                }}
               </text>
-              <view v-if="sortMode" class="sort-controls">
+            </view>
+
+            <view class="card-side">
+              <view class="card-side-top">
                 <text
-                  class="sort-btn"
-                  @click.stop="skill.moveCardItem(item.card.id, 'up')"
+                  class="card-star"
+                  :class="{ 'is-on': item.card.is_favorite === 1 }"
+                  @click.stop="skill.toggleFavorite(item.card.id)"
                 >
-                  ↑
+                  {{ item.card.is_favorite ? '★' : '☆' }}
                 </text>
-                <text
-                  class="sort-btn"
-                  @click.stop="skill.moveCardItem(item.card.id, 'down')"
-                >
-                  ↓
+                <view v-if="sortMode" class="sort-controls">
+                  <text
+                    class="sort-arrow"
+                    @click.stop="skill.moveCardItem(item.card.id, 'up')"
+                  >
+                    ↑
+                  </text>
+                  <text
+                    class="sort-arrow"
+                    @click.stop="skill.moveCardItem(item.card.id, 'down')"
+                  >
+                    ↓
+                  </text>
+                </view>
+                <text v-else class="dots" @click.stop="openCardActions(item)">
+                  ⋯
                 </text>
               </view>
             </view>
-            <text
-              class="card-due"
-              :class="{ 'is-out': item.state.in_study_pool === 0 }"
-              >{{
-                item.state.in_study_pool === 0
-                  ? '未加入学习'
-                  : formatDueLabel(item.state, now)
-              }}</text
-            >
           </view>
-        </view>
 
-        <view v-if="section.cards.length === 0" class="empty-small">
-          这个分支还没有卡片。
-        </view>
+          <view v-if="section.cards.length === 0" class="empty-small">
+            这个分支还没有卡片。
+          </view>
+        </template>
       </view>
 
       <view v-if="cards.length === 0" class="empty-small">
@@ -420,10 +505,10 @@ onShow(() => {
       </view>
     </view>
 
-    <text class="ld-footer">认识 / 模糊 / 忘记，都是有效反馈</text>
-
     <view class="bottom-bar">
-      <PixelButton block @click="openAdd">＋ 新增技能卡</PixelButton>
+      <PixelButton block @click="startReview">
+        {{ dueCount > 0 ? `开始训练 · ${dueCount} 张到期` : '开始训练' }}
+      </PixelButton>
     </view>
 
     <PixelModal
@@ -526,16 +611,18 @@ onShow(() => {
 
 <style scoped>
 .deck-page {
-  padding-bottom: 120px;
+  padding-bottom: 110px;
 }
 
-.title-line {
+.title-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 8px;
 }
 
 .deck-level {
+  flex-shrink: 0;
   padding: 1px 6px;
   font-size: 10px;
   font-weight: 700;
@@ -544,50 +631,80 @@ onShow(() => {
   border: 1px solid var(--ld-accent);
 }
 
-.deck-actions {
-  display: flex;
-  margin-top: 8px;
+.pen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  color: var(--ld-text-soft);
+  border: 1px solid var(--ld-line);
 }
 
-.deck-action {
-  margin-right: 16px;
-  font-size: 11px;
-  color: var(--ld-accent);
-}
-
-.deck-action.is-danger {
-  color: var(--ld-danger-text);
-}
-
-.card-star {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 16px;
+.title-menu {
+  margin-left: auto;
+  padding: 0 4px;
+  font-size: 18px;
   line-height: 1;
-  color: var(--ld-faint);
+  color: var(--ld-text-soft);
 }
 
-.card-star.is-on {
-  color: var(--ld-warn);
+.new-card-link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ld-accent-deep);
 }
 
 .stats {
   display: flex;
-  margin-top: 16px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.stat {
+  flex: 1;
+  padding: 7px 0 6px;
+  text-align: center;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  box-shadow:
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
+}
+
+.stat-num {
+  display: block;
+  font-size: 18px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+}
+
+.stat-num.is-danger {
+  color: var(--ld-danger-text);
+}
+
+.stat-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--ld-muted);
 }
 
 .search-row {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .search-input {
-  min-height: 44px;
-  padding: 8px 12px;
+  height: 40px;
+  padding: 0 11px;
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--ld-ink);
   box-sizing: border-box;
 }
@@ -595,7 +712,7 @@ onShow(() => {
 .search-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -607,69 +724,77 @@ onShow(() => {
 }
 
 .filter-chip {
-  padding: 6px 10px;
+  padding: 4px 9px;
   margin: 0 6px 6px 0;
   background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border: 1px solid var(--ld-line);
   border-radius: var(--ld-radius);
 }
 
 .filter-chip.is-active {
+  color: var(--ld-accent-deep);
+  font-weight: 600;
   background-color: var(--ld-accent-soft);
-  box-shadow: inset 0 0 0 2px var(--ld-accent);
+  border-color: var(--ld-accent);
+  box-shadow: inset 0 0 0 1px var(--ld-accent);
 }
 
 .filter-label {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ld-ink);
 }
 
 .card-list {
-  margin-top: 14px;
+  margin-top: 4px;
 }
 
 .chapter-section {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .chapter-head {
   display: flex;
   align-items: center;
-  padding: 6px 0;
+  gap: 6px;
+  height: 32px;
   border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
+}
+
+.caret {
+  width: 12px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ld-muted);
 }
 
 .chapter-name {
   flex: 1;
-  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ld-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .chapter-count {
-  margin-right: 10px;
   font-size: 10px;
   color: var(--ld-muted);
 }
 
 .chapter-menu {
   padding: 0 4px;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
   color: var(--ld-accent);
-}
-
-.field-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 12px;
-  color: var(--ld-text-soft);
 }
 
 .card-row {
   display: flex;
   align-items: flex-start;
-  padding: 12px 0;
+  gap: 10px;
+  padding: 10px 0 9px;
   border-bottom: 1px dashed var(--ld-line);
 }
 
@@ -680,8 +805,9 @@ onShow(() => {
 
 .card-front {
   display: block;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
   color: var(--ld-ink);
   word-break: break-word;
   overflow-wrap: anywhere;
@@ -689,56 +815,78 @@ onShow(() => {
 
 .card-back {
   display: -webkit-box;
-  margin-top: 4px;
-  font-size: 12px;
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 10.5px;
   line-height: 1.5;
   color: var(--ld-muted);
   word-break: break-word;
   overflow-wrap: anywhere;
-  overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 
+.card-meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--ld-muted);
+}
+
+.card-meta.is-today {
+  font-weight: 600;
+  color: var(--ld-danger-text);
+}
+
+.card-meta.is-out {
+  color: var(--ld-faint);
+}
+
 .card-side {
   flex-shrink: 0;
-  margin-left: 10px;
-  text-align: right;
+  margin-left: 2px;
 }
 
 .card-side-top {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+}
+
+.card-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ld-faint);
+}
+
+.card-star.is-on {
+  color: var(--ld-warn);
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ld-muted);
 }
 
 .sort-controls {
   display: flex;
-  margin-left: 6px;
 }
 
-.sort-btn {
+.sort-arrow {
   padding: 0 3px;
   font-size: 12px;
   color: var(--ld-danger-text);
-}
-
-.card-level {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ld-accent);
-}
-
-.card-due {
-  display: block;
-  margin-top: 3px;
-  font-size: 10px;
-  color: var(--ld-muted);
-}
-
-.card-due.is-out {
-  color: var(--ld-faint);
 }
 
 .empty,
@@ -756,12 +904,53 @@ onShow(() => {
   color: var(--ld-accent);
 }
 
-.error-box {
-  margin: 14px 0;
-  padding: 12px;
-  background-color: var(--ld-danger-soft);
-  border: 2px solid var(--ld-danger);
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--ld-text-soft);
+}
+
+.chapter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chapter-chip {
+  padding: 5px 9px;
+  margin: 0 6px 6px 0;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
+}
+
+.chapter-chip.is-active {
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
+}
+
+.chapter-chip-label {
+  font-size: 11px;
+  color: var(--ld-ink);
+}
+
+.pixel-input {
+  height: 44px;
+  padding: 0 12px;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  font-size: 14px;
+  color: var(--ld-ink);
+}
+
+.pixel-input :deep(input) {
+  width: 100%;
+  height: 100%;
+  font-size: 14px;
+  color: var(--ld-ink);
+  background-color: transparent;
 }
 
 .pixel-textarea {
@@ -785,5 +974,9 @@ onShow(() => {
   line-height: 1.5;
   color: var(--ld-ink);
   background-color: transparent;
+}
+
+.modal-actions {
+  display: flex;
 }
 </style>

@@ -3,11 +3,13 @@ import { createTask, reorderTasks } from '../src/data/commands/taskCommands';
 import {
   createCard,
   createDeck,
+  moveDeck,
   reorderFavorites,
   toggleCardFavorite,
 } from '../src/data/commands/skillCommands';
 import { listTaskItems } from '../src/data/services/taskService';
 import { listFavorites } from '../src/data/services/favoriteService';
+import { listDeckSummaries } from '../src/data/services/skillService';
 import { T0, ctxAt, openTestDb } from './helpers/testDb';
 
 describe('manual ordering', () => {
@@ -25,6 +27,39 @@ describe('manual ordering', () => {
 
     const items = await listTaskItems(db, 'open');
     expect(items.map((task) => task.id)).toEqual([
+      third.id,
+      first.id,
+      second.id,
+    ]);
+  });
+
+  it('moves a deck up and down in the skill list', async () => {
+    const { db } = await openTestDb();
+    const first = await createDeck(db, ctxAt(), { name: '英语词汇' });
+    const second = await createDeck(db, ctxAt(T0 + 1_000), {
+      name: '产品设计',
+    });
+    const third = await createDeck(db, ctxAt(T0 + 2_000), { name: '世界史' });
+
+    await moveDeck(db, ctxAt(T0 + 3_000), {
+      deckId: third.id,
+      direction: 'up',
+    });
+
+    let summaries = await listDeckSummaries(db, T0);
+    expect(summaries.map((item) => item.deck.id)).toEqual([
+      first.id,
+      third.id,
+      second.id,
+    ]);
+
+    await moveDeck(db, ctxAt(T0 + 4_000), {
+      deckId: first.id,
+      direction: 'down',
+    });
+
+    summaries = await listDeckSummaries(db, T0);
+    expect(summaries.map((item) => item.deck.id)).toEqual([
       third.id,
       first.id,
       second.id,

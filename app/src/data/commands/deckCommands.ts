@@ -298,6 +298,51 @@ export async function moveCard(
   });
 }
 
+/** 在技能系之间上移或下移。 */
+export async function moveDeck(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: { deckId: string; direction: MoveDirection },
+): Promise<boolean> {
+  return db.write(async (tx) => {
+    const deck = await tx.get<DeckRow>(
+      `SELECT * FROM deck
+       WHERE id = ? AND parent_id IS NULL AND deleted_at IS NULL`,
+      [input.deckId],
+    );
+    if (!deck) return false;
+
+    const siblings = await tx.all<{ id: string; sort_order: number }>(
+      `SELECT id, sort_order FROM deck
+       WHERE parent_id IS NULL AND deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+    );
+
+    const index = siblings.findIndex((item) => item.id === deck.id);
+    const target = input.direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= siblings.length) return false;
+
+    const ordered = siblings.map((item) => ({ ...item }));
+    const [moved] = ordered.splice(index, 1);
+    if (!moved) return false;
+    ordered.splice(target, 0, moved);
+
+    for (let position = 0; position < ordered.length; position += 1) {
+      const item = ordered[position];
+      if (!item || item.sort_order === position) continue;
+      await tx.exec(
+        `UPDATE deck
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ?`,
+        [position, ctx.now, ctx.deviceId, item.id],
+      );
+      await enqueue(tx, 'entity', `deck:${item.id}`, ctx.now);
+    }
+
+    return true;
+  });
+}
+
 /** 在同一层级的技能分支之间上移或下移。 */
 export async function moveChapter(
   db: AppDatabase,

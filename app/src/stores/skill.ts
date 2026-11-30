@@ -7,6 +7,7 @@ import {
   deleteDeck,
   moveCard,
   moveChapter,
+  moveDeck,
   toggleCardFavorite,
   updateDeck,
   type MoveDirection,
@@ -172,6 +173,77 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
+  async function renameDeckById(
+    deckId: string,
+    name: string,
+  ): Promise<boolean> {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await updateDeck(database, makeCommandContext(), {
+        deckId,
+        name: trimmed,
+      });
+      await loadDecks();
+      if (deck.value?.id === deckId) await loadDeck(deckId);
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function removeDeckById(deckId: string): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const removedCards = await deleteDeck(
+        database,
+        makeCommandContext(),
+        deckId,
+      );
+      if (deck.value?.id === deckId) {
+        deck.value = null;
+        cards.value = [];
+      }
+      await loadDecks();
+      return removedCards >= 0;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function moveDeckItem(
+    deckId: string,
+    direction: MoveDirection,
+  ): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const moved = await moveDeck(database, makeCommandContext(), {
+        deckId,
+        direction,
+      });
+      if (moved) await loadDecks();
+      return moved;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function toggleFavorite(cardId: string): Promise<boolean> {
     busy.value = true;
     error.value = '';
@@ -313,6 +385,9 @@ export const useSkillStore = defineStore('skill', () => {
     addChapter,
     renameDeck,
     removeDeck,
+    renameDeckById,
+    removeDeckById,
+    moveDeckItem,
     renameChapter,
     removeChapter,
     toggleFavorite,
