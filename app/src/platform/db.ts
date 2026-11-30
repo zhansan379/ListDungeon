@@ -1,5 +1,6 @@
 import type { SqlDriver } from '../data/driver';
 import { AppDatabase } from '../data/sqlite/appDatabase';
+import { MOCK_DATABASE_NAME, maybeSeedMockData } from '../mock';
 import { getDeviceId } from './device';
 
 // #ifdef APP-PLUS
@@ -12,13 +13,13 @@ import { createSqlJsDriver } from './db-h5';
 
 let opening: Promise<AppDatabase> | null = null;
 
-async function createDriver(): Promise<SqlDriver> {
+async function createDriver(name: string): Promise<SqlDriver> {
   // #ifdef APP-PLUS
-  return createPlusDriver('listdungeon');
+  return createPlusDriver(name);
   // #endif
 
   // #ifdef H5
-  return createSqlJsDriver('listdungeon');
+  return createSqlJsDriver(name);
   // #endif
 
   // #ifndef APP-PLUS || H5
@@ -27,11 +28,13 @@ async function createDriver(): Promise<SqlDriver> {
 }
 
 async function openDatabase(): Promise<AppDatabase> {
-  const driver = await createDriver();
-  return AppDatabase.open(driver, {
+  const driver = await createDriver(MOCK_DATABASE_NAME);
+  const db = await AppDatabase.open(driver, {
     deviceId: getDeviceId(),
     appVersion: '0.1.0',
   });
+  await maybeSeedMockData(db);
+  return db;
 }
 
 /**

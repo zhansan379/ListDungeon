@@ -4,7 +4,14 @@ import type { SqlDriver } from '../data/driver';
 
 type SqlValue = number | string | Uint8Array | null;
 
-const STORAGE_KEY = 'listdungeon.h5.sqlite';
+const DEFAULT_STORAGE_KEY = 'listdungeon.h5.sqlite';
+
+/** 默认库沿用旧 key，额外的库（例如 mock）使用独立 key，避免覆盖真实数据。 */
+function storageKey(name: string): string {
+  return name === 'listdungeon'
+    ? DEFAULT_STORAGE_KEY
+    : `${DEFAULT_STORAGE_KEY}.${name}`;
+}
 
 function toSqlValues(params: readonly unknown[]): SqlValue[] {
   return params.map((param) => {
@@ -34,11 +41,11 @@ function base64ToBytes(value: string): Uint8Array {
   return bytes;
 }
 
-function readStored(): Uint8Array | null {
+function readStored(key: string): Uint8Array | null {
   try {
     const value = (
       globalThis as { localStorage?: Storage }
-    ).localStorage?.getItem(STORAGE_KEY);
+    ).localStorage?.getItem(key);
     if (!value) return null;
     return base64ToBytes(value);
   } catch {
@@ -51,10 +58,11 @@ function readStored(): Uint8Array | null {
  * 只用于浏览器预览与手动验收，正式持久化仍以 App 端 plus.sqlite 为准。
  */
 export async function createSqlJsDriver(
-  _name = 'listdungeon',
+  name = 'listdungeon',
 ): Promise<SqlDriver> {
+  const key = storageKey(name);
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-  const stored = readStored();
+  const stored = readStored(key);
   const db = stored ? new SQL.Database(stored) : new SQL.Database();
   db.run('PRAGMA foreign_keys = ON');
 
@@ -63,7 +71,7 @@ export async function createSqlJsDriver(
       const localStorageRef = (globalThis as { localStorage?: Storage })
         .localStorage;
       if (!localStorageRef) return;
-      localStorageRef.setItem(STORAGE_KEY, bytesToBase64(db.export()));
+      localStorageRef.setItem(key, bytesToBase64(db.export()));
       // export() 会关闭并重开数据库连接，PRAGMA 需要重新设置
       db.run('PRAGMA foreign_keys = ON');
     } catch (error) {

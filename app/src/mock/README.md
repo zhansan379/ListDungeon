@@ -1,0 +1,39 @@
+# 临时 Mock 数据
+
+开发时用来看页面效果和边界情况（长标题、长备注、URL、emoji、空状态、长章节名等）。
+
+## 行为
+
+- 只在开发模式（`import.meta.env.DEV`）启用；生产构建自动关闭。
+- 使用独立的数据库：
+  - H5：`localStorage['listdungeon.h5.sqlite.listdungeon-mock']`
+  - App：`_doc/listdungeon-mock.db`
+- 不会碰真实库 `listdungeon`。
+- 第一次打开会写入一次；之后由 `meta.mock_seed_version` 判断是否已经写过。
+- 数据 ID 全部以 `mock-` 开头，方便整体删除。
+
+## 文件
+
+- `config.ts`：开关、数据库名、种子版本。
+- `seed.ts`：任务 / 技能系 / 章节 / 卡片 / 记忆状态 / 复习记录 / 30 天事件 / 每日统计。
+- `index.ts`：对外导出。
+
+## 强制重灌
+
+把 `config.ts` 里的 `MOCK_SEED_VERSION` +1，重新进入页面即可。
+
+或者在浏览器控制台删掉 mock 库：
+
+```js
+localStorage.removeItem('listdungeon.h5.sqlite.listdungeon-mock');
+```
+
+## 删除 Mock
+
+1. 删除整个 `src/mock` 目录。
+2. 打开 `src/platform/db.ts`：
+   - 删掉 `import { MOCK_DATABASE_NAME, maybeSeedMockData } from '../mock';`
+   - 把 `createDriver(MOCK_DATABASE_NAME)` 改回 `createDriver('listdungeon')`
+   - 删掉 `await maybeSeedMockData(db);`
+3. 可选：把 `src/platform/db-h5.ts` 的 `storageKey()` 恢复成固定 `DEFAULT_STORAGE_KEY`（保留也不影响真实库）。
+4. 清掉 mock 库的 localStorage key（见上）。
