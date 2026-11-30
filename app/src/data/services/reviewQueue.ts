@@ -39,6 +39,7 @@ export async function getReviewQueue(
        FROM memory_state m
        JOIN card c ON c.id = m.card_id
        WHERE c.deleted_at IS NULL
+         AND m.in_study_pool = 1
          AND m.due_at IS NOT NULL
          AND m.due_at <= ?
          ${deckClause}
@@ -68,6 +69,7 @@ export async function getReviewQueue(
              FROM memory_state m
              JOIN card c ON c.id = m.card_id
              WHERE c.deleted_at IS NULL
+               AND m.in_study_pool = 1
                AND m.review_count = 0
                AND m.due_at IS NULL
                ${deckClause}

@@ -71,7 +71,10 @@ onShow(() => {
         @click="openDeck(item.deck.id)"
       >
         <view class="deck-main">
-          <text class="deck-name">{{ item.deck.name }}</text>
+          <view class="deck-title-line">
+            <text class="deck-name">{{ item.deck.name }}</text>
+            <text class="deck-level">Lv.{{ item.deckLevel.level }}</text>
+          </view>
           <text class="deck-meta">
             {{ item.cardCount }} 张 · 新 {{ item.newCount }} · 到期
             {{ item.dueCount }}
@@ -149,6 +152,22 @@ onShow(() => {
 
 .deck-main {
   flex: 1;
+}
+
+.deck-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.deck-level {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
+  border: 1px solid var(--ld-accent);
 }
 
 .deck-name {

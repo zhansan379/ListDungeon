@@ -22,7 +22,6 @@ export interface LevelInfo {
 }
 
 export interface MemorySnapshot {
-  skillLevel: number;
   lastIntervalDays: number;
   lastRating: Rating | null;
   scheduleId: string | null;

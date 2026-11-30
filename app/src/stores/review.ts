@@ -5,7 +5,7 @@ import {
   getReviewQueue,
   type ReviewQueueItem,
 } from '@/data/services/reviewQueue';
-import { getDeck } from '@/data/services/skillService';
+import { getDeck, getDeckProgress } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { mvpScheduler } from '@/domain/scheduler';
 import { localDate } from '@/domain/time';
@@ -69,6 +69,7 @@ export const useReviewStore = defineStore('review', () => {
   const error = ref('');
   const deckId = ref<string | undefined>(undefined);
   const deckName = ref('');
+  const deckLevel = ref<LevelInfo | null>(null);
   const stats = ref<ReviewSummary>(emptySummary());
   const toast = ref<{ text: string } | null>(null);
   const levelUp = ref<{
@@ -91,7 +92,6 @@ export const useReviewStore = defineStore('review', () => {
     if (!item) return [];
 
     const snapshot: MemorySnapshot = {
-      skillLevel: item.state.skill_level,
       lastIntervalDays: item.state.last_interval_days,
       lastRating: (item.state.last_rating as Rating | null) ?? null,
       scheduleId: item.state.schedule_id,
@@ -141,13 +141,18 @@ export const useReviewStore = defineStore('review', () => {
     levelUp.value = null;
     deckId.value = nextDeckId;
     deckName.value = nextDeckName;
+    deckLevel.value = null;
 
     try {
       const database = await ensureDb();
 
-      if (!deckName.value && nextDeckId) {
-        const deck = await getDeck(database, nextDeckId);
-        deckName.value = deck?.name ?? '';
+      if (nextDeckId) {
+        if (!deckName.value) {
+          const deck = await getDeck(database, nextDeckId);
+          deckName.value = deck?.name ?? '';
+        }
+        const progress = await getDeckProgress(database, nextDeckId);
+        deckLevel.value = progress.deckLevel;
       }
 
       queue.value = await getReviewQueue(database, {
@@ -238,6 +243,7 @@ export const useReviewStore = defineStore('review', () => {
     error,
     deckId,
     deckName,
+    deckLevel,
     stats,
     toast,
     levelUp,

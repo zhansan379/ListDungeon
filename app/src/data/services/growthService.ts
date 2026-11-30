@@ -59,9 +59,20 @@ export async function readGrowth(
       `SELECT source_type, COALESCE(SUM(xp), 0) AS xp
        FROM action_event GROUP BY source_type`,
     );
-    const masteryRows = await tx.all<{ skill_level: number; n: number }>(
-      `SELECT skill_level, COUNT(*) AS n
-       FROM memory_state GROUP BY skill_level`,
+    const masteryRows = await tx.all<{ bucket: number; n: number }>(
+      `SELECT
+         CASE
+           WHEN review_count = 0 THEN 0
+           WHEN last_interval_days < 3 THEN 1
+           WHEN last_interval_days < 7 THEN 2
+           WHEN last_interval_days < 14 THEN 3
+           WHEN last_interval_days < 30 THEN 4
+           ELSE 5
+         END AS bucket,
+         COUNT(*) AS n
+       FROM memory_state
+       WHERE in_study_pool = 1
+       GROUP BY bucket`,
     );
     const due = await tx.get<{ due_now: number; due_7: number }>(
       `SELECT
@@ -100,8 +111,8 @@ export async function readGrowth(
 
     const mastery = [0, 0, 0, 0, 0, 0];
     for (const row of masteryRows) {
-      const level = Math.min(5, Math.max(0, Number(row.skill_level)));
-      mastery[level] = (mastery[level] ?? 0) + Number(row.n);
+      const bucket = Math.min(5, Math.max(0, Number(row.bucket)));
+      mastery[bucket] = (mastery[bucket] ?? 0) + Number(row.n);
     }
 
     return {

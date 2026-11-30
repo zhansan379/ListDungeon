@@ -153,6 +153,7 @@ describe('getReviewQueue', () => {
         type: 'server_reconcile',
         source_type: 'server',
         source_id: reward.event_id,
+        deck_id: null,
         dedupe_key: `reconcile:${reward.event_id}`,
         xp: -reward.xp,
         occurred_at: T0 + 1_000,

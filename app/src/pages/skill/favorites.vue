@@ -109,7 +109,11 @@ onShow(() => {
           >
             ★
           </text>
-          <text class="favorite-level">Lv.{{ item.state.skill_level }}</text>
+          <text class="favorite-level">{{
+            item.state.review_count === 0
+              ? '未学习'
+              : `${item.state.review_count} 次复习`
+          }}</text>
         </view>
       </view>
 

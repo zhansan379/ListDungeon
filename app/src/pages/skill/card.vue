@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
@@ -19,6 +19,12 @@ import { messageOf } from '@/utils/error';
 const cardId = ref('');
 const theme = usePageTheme();
 const detail = ref<CardDetail | null>(null);
+const cardStatus = computed(() => {
+  if (!detail.value) return '卡片';
+  return detail.value.state.review_count === 0
+    ? '未学习'
+    : `已复习 ${detail.value.state.review_count} 次`;
+});
 const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
@@ -166,9 +172,7 @@ onShow(() => {
   <view class="ld-page card-page" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 返回</text>
-      <text class="ld-eyebrow">
-        {{ detail ? `Lv.${detail.state.skill_level}` : '卡片' }}
-      </text>
+      <text class="ld-eyebrow">{{ cardStatus }}</text>
     </view>
 
     <text class="ld-title">卡片</text>

@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -181,6 +181,30 @@ export async function migrate(raw: RawSql): Promise<void> {
     // v7：任务自定义标签；标签以 JSON 数组保存。
     await addColumnIfMissing(raw, 'task', 'tags', "TEXT NOT NULL DEFAULT '[]'");
     await writeVersion(raw, 7);
+  }
+
+  if (current < 8) {
+    // v8：卡片学习卡池状态；复习 XP 归属到技能系（牌组）。
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'in_study_pool',
+      'INTEGER NOT NULL DEFAULT 1',
+    );
+    await addColumnIfMissing(raw, 'action_event', 'deck_id', 'TEXT');
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_event_deck ON action_event(deck_id)`,
+    );
+    await raw.exec(
+      `UPDATE action_event
+       SET deck_id = (
+         SELECT c.deck_id
+         FROM review r JOIN card c ON c.id = r.card_id
+         WHERE r.id = action_event.source_id
+       )
+       WHERE source_type = 'review' AND deck_id IS NULL`,
+    );
+    await writeVersion(raw, 8);
   }
 }
 

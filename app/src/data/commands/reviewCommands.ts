@@ -38,7 +38,6 @@ export interface RecordReviewResult {
   reviewId: string;
   gradedScheduleId: string;
   nextScheduleId: string;
-  skillLevel: number;
   intervalDays: number;
   dueAt: number;
   levelBefore: LevelInfo;
@@ -65,7 +64,6 @@ export async function recordReview(
     );
 
     const snapshot: MemorySnapshot = {
-      skillLevel: stateRow?.skill_level ?? 0,
       lastIntervalDays: stateRow?.last_interval_days ?? 0,
       lastRating: (stateRow?.last_rating as Rating | null) ?? null,
       scheduleId: stateRow?.schedule_id ?? null,
@@ -122,8 +120,8 @@ export async function recordReview(
       elapsed_days: elapsedDays,
       scheduled_interval_days: schedule.intervalDays,
       review_duration_ms: input.durationMs ?? null,
-      level_before: schedule.skillLevelBefore,
-      level_after: schedule.skillLevelAfter,
+      level_before: null,
+      level_after: null,
       stability_before: null,
       stability_after: null,
       difficulty_before: null,
@@ -173,6 +171,7 @@ export async function recordReview(
         type: 'review_recorded',
         source_type: 'review',
         source_id: review.id,
+        deck_id: card.deck_id,
         dedupe_key: dedupeKey,
         xp,
         occurred_at: ctx.now,
@@ -199,12 +198,11 @@ export async function recordReview(
 
     await tx.exec(
       `INSERT INTO memory_state (
-         card_id, skill_level, last_interval_days, due_at, schedule_id,
+         card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability, updated_at,
-         first_reviewed_at, first_review_local_date
-       ) VALUES (?,?,?,?,?,?,1,NULL,NULL,NULL,?,?,?)
+         first_reviewed_at, first_review_local_date, in_study_pool
+       ) VALUES (?,?,?,?,?,1,NULL,NULL,NULL,?,?,?,1)
        ON CONFLICT(card_id) DO UPDATE SET
-         skill_level = excluded.skill_level,
          last_interval_days = excluded.last_interval_days,
          due_at = excluded.due_at,
          schedule_id = excluded.schedule_id,
@@ -215,7 +213,6 @@ export async function recordReview(
          first_review_local_date = COALESCE(memory_state.first_review_local_date, excluded.first_review_local_date)`,
       [
         card.id,
-        schedule.skillLevelAfter,
         schedule.intervalDays,
         schedule.dueAt,
         schedule.nextScheduleId,
@@ -235,7 +232,6 @@ export async function recordReview(
       reviewId,
       gradedScheduleId: schedule.gradedScheduleId,
       nextScheduleId: schedule.nextScheduleId,
-      skillLevel: schedule.skillLevelAfter,
       intervalDays: schedule.intervalDays,
       dueAt: schedule.dueAt,
       levelBefore: levelFromTotalXP(beforeXP),

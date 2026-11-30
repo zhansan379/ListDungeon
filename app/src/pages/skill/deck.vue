@@ -13,7 +13,8 @@ import { formatDueLabel } from '@/utils/cardFormat';
 
 const skill = useSkillStore();
 const theme = usePageTheme();
-const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
+const { deck, deckLevel, chapters, cards, loading, busy, error } =
+  storeToRefs(skill);
 
 const deckId = ref('');
 const now = ref(Date.now());
@@ -106,7 +107,8 @@ const newCount = computed(
 );
 
 const masteredCount = computed(
-  () => cards.value.filter((item) => item.state.skill_level >= 3).length,
+  () =>
+    cards.value.filter((item) => item.state.last_interval_days >= 30).length,
 );
 
 function openAdd(): void {
@@ -272,7 +274,10 @@ onShow(() => {
       >
     </view>
 
-    <text class="ld-title">{{ deck?.name ?? '技能系' }}</text>
+    <view class="title-line">
+      <text class="ld-title">{{ deck?.name ?? '技能系' }}</text>
+      <text v-if="deckLevel" class="deck-level">Lv.{{ deckLevel.level }}</text>
+    </view>
     <text class="ld-sub">先回忆，再看答案；诚实评分比全对更重要。</text>
 
     <view class="deck-actions">
@@ -297,7 +302,7 @@ onShow(() => {
       </view>
       <view class="stat">
         <text class="stat-num">{{ masteredCount }}</text>
-        <text class="stat-label">Lv.3+</text>
+        <text class="stat-label">掌握</text>
       </view>
     </view>
 
@@ -389,7 +394,6 @@ onShow(() => {
                 </text>
               </view>
             </view>
-            <text class="card-level">Lv.{{ item.state.skill_level }}</text>
             <text class="card-due">{{ formatDueLabel(item.state, now) }}</text>
           </view>
         </view>
@@ -515,6 +519,21 @@ onShow(() => {
 <style scoped>
 .deck-page {
   padding-bottom: 120px;
+}
+
+.title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-level {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
+  border: 1px solid var(--ld-accent);
 }
 
 .deck-actions {

@@ -78,7 +78,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(7);
+    expect(version?.user_version).toBe(8);
     await db.close();
 
     const second = new NodeSqlDriver(file);
@@ -96,7 +96,7 @@ describe('AppDatabase', () => {
     const schema = await reopened.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(schema?.user_version).toBe(7);
+    expect(schema?.user_version).toBe(8);
 
     await reopened.close();
     rmSync(file, { force: true });
@@ -146,7 +146,7 @@ describe('AppDatabase', () => {
         `SELECT value FROM meta WHERE key = 'schema_version'`,
       ),
     );
-    expect(version?.value).toBe('7');
+    expect(version?.value).toBe('8');
 
     const table = await db.read((tx) =>
       tx.get<{ name: string }>(
@@ -166,9 +166,9 @@ describe('AppDatabase', () => {
 
     await driver.exec(
       `INSERT INTO memory_state (
-         card_id, skill_level, last_interval_days, due_at, schedule_id,
+         card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability, updated_at
-       ) VALUES ('c1',1,1,2000,'s1','good',1,NULL,NULL,NULL,1000)`,
+       ) VALUES ('c1',1,2000,'s1','good',1,NULL,NULL,NULL,1000)`,
     );
     await driver.exec(
       `INSERT INTO review (
@@ -189,7 +189,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(7);
+    expect(version?.user_version).toBe(8);
 
     const reviewColumns = await db.read((tx) =>
       tx.all<{ name: string }>('PRAGMA table_info(review)'),

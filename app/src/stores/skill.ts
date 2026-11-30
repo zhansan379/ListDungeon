@@ -12,6 +12,7 @@ import {
   type MoveDirection,
 } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
+import type { LevelInfo } from '@/domain/types';
 import {
   getDeckDetail,
   listDeckSummaries,
@@ -27,6 +28,8 @@ export const useSkillStore = defineStore('skill', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const decks = ref<DeckSummary[]>([]);
   const deck = ref<DeckRow | null>(null);
+  const deckXP = ref(0);
+  const deckLevel = ref<LevelInfo | null>(null);
   const chapters = ref<DeckRow[]>([]);
   const cards = ref<CardWithState[]>([]);
   const loading = ref(false);
@@ -59,6 +62,8 @@ export const useSkillStore = defineStore('skill', () => {
       const detail = await getDeckDetail(database, deckId);
       if (!detail) throw new Error('DECK_NOT_FOUND');
       deck.value = detail.deck;
+      deckXP.value = detail.deckXP;
+      deckLevel.value = detail.deckLevel;
       chapters.value = detail.chapters;
       cards.value = detail.cards;
     } catch (errorValue) {
@@ -154,6 +159,8 @@ export const useSkillStore = defineStore('skill', () => {
         deck.value.id,
       );
       deck.value = null;
+      deckXP.value = 0;
+      deckLevel.value = null;
       cards.value = [];
       await loadDecks();
       return removedCards >= 0;
@@ -292,6 +299,8 @@ export const useSkillStore = defineStore('skill', () => {
   return {
     decks,
     deck,
+    deckXP,
+    deckLevel,
     chapters,
     cards,
     loading,

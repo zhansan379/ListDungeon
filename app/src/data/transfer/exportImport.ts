@@ -171,15 +171,16 @@ async function importEvents(
       'event_id',
       event.event_id,
       `INSERT INTO action_event (
-         event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,
-         local_date, tz, reverses_event_id, algo_version, app_version, device_id,
-         seq, payload, synced_at
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         event_id, type, source_type, source_id, deck_id, dedupe_key, xp,
+         occurred_at, local_date, tz, reverses_event_id, algo_version,
+         app_version, device_id, seq, payload, synced_at
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         event.event_id,
         event.type,
         event.source_type,
         event.source_id,
+        event.deck_id ?? null,
         event.dedupe_key,
         event.xp,
         event.occurred_at,
@@ -419,13 +420,12 @@ async function importMemoryStates(
 
     await tx.exec(
       `INSERT OR REPLACE INTO memory_state (
-         card_id, skill_level, last_interval_days, due_at, schedule_id,
-         last_rating, review_count, stability, difficulty, retrievability, updated_at,
-         first_reviewed_at, first_review_local_date
+         card_id, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability,
+         updated_at, first_reviewed_at, first_review_local_date, in_study_pool
        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         state.card_id,
-        state.skill_level,
         state.last_interval_days,
         state.due_at,
         state.schedule_id,
@@ -437,6 +437,7 @@ async function importMemoryStates(
         state.updated_at,
         state.first_reviewed_at ?? null,
         state.first_review_local_date ?? null,
+        state.in_study_pool ?? 1,
       ],
     );
   }
@@ -476,6 +477,15 @@ export async function importBundle(
 
     const events = await importEvents(tx, bundle.data.actionEvent ?? []);
     const reviews = await importReviews(tx, bundle.data.review ?? []);
+    await tx.exec(
+      `UPDATE action_event
+       SET deck_id = (
+         SELECT c.deck_id
+         FROM review r JOIN card c ON c.id = r.card_id
+         WHERE r.id = action_event.source_id
+       )
+       WHERE source_type = 'review' AND deck_id IS NULL`,
+    );
     const completions = await importCompletions(
       tx,
       bundle.data.taskCompletion ?? [],
@@ -516,12 +526,11 @@ export async function rebuildMemoryStates(tx: RawSql): Promise<void> {
     const firstReview = first.get(cardId) ?? review;
     await tx.exec(
       `INSERT INTO memory_state (
-         card_id, skill_level, last_interval_days, due_at, schedule_id,
-         last_rating, review_count, stability, difficulty, retrievability, updated_at,
-         first_reviewed_at, first_review_local_date
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+         card_id, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability,
+         updated_at, first_reviewed_at, first_review_local_date, in_study_pool
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)
        ON CONFLICT(card_id) DO UPDATE SET
-         skill_level = excluded.skill_level,
          last_interval_days = excluded.last_interval_days,
          due_at = excluded.due_at,
          schedule_id = excluded.schedule_id,
@@ -529,10 +538,10 @@ export async function rebuildMemoryStates(tx: RawSql): Promise<void> {
          review_count = excluded.review_count,
          updated_at = excluded.updated_at,
          first_reviewed_at = excluded.first_reviewed_at,
-         first_review_local_date = excluded.first_review_local_date`,
+         first_review_local_date = excluded.first_review_local_date,
+         in_study_pool = memory_state.in_study_pool`,
       [
         cardId,
-        review.level_after ?? 0,
         review.scheduled_interval_days ?? 0,
         review.next_due_at,
         review.next_schedule_id ?? review.schedule_id,

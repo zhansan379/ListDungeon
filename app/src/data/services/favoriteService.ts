@@ -11,7 +11,6 @@ export interface FavoriteCard {
 function emptyState(card: CardRow): MemoryStateRow {
   return {
     card_id: card.id,
-    skill_level: 0,
     last_interval_days: 0,
     due_at: null,
     schedule_id: null,
@@ -23,6 +22,7 @@ function emptyState(card: CardRow): MemoryStateRow {
     updated_at: card.updated_at,
     first_reviewed_at: null,
     first_review_local_date: null,
+    in_study_pool: 1,
   };
 }
 

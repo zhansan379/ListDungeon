@@ -29,14 +29,12 @@ describe('review → XP → memory state', () => {
 
     expect(result.eligible).toBe(true);
     expect(result.xp).toBe(4);
-    expect(result.skillLevel).toBe(1);
     expect(result.intervalDays).toBe(1);
     expect(result.dueAt).toBe(T0 + DAY);
     expect(result.level).toMatchObject({ level: 1, currentLevelXP: 4 });
 
     const state = await getMemoryState(db, card.id);
     expect(state).toMatchObject({
-      skill_level: 1,
       review_count: 1,
       due_at: T0 + DAY,
       schedule_id: result.nextScheduleId,
@@ -64,8 +62,6 @@ describe('review → XP → memory state', () => {
     expect(good.xp).toBe(4);
     expect(hard.xp).toBe(0); // 提前复习不发经验
     expect(again.xp).toBe(0);
-    expect(hard.skillLevel).toBe(1); // 模糊不改变技能等级
-    expect(again.skillLevel).toBe(0); // 忘记降一级
   });
 
   it('AC-03: 忘记同样获得 4 XP，10 分钟内重试不重复', async () => {
@@ -77,7 +73,6 @@ describe('review → XP → memory state', () => {
     });
     expect(first.eligible).toBe(true);
     expect(first.xp).toBe(4);
-    expect(first.skillLevel).toBe(0);
     expect(first.intervalDays).toBe(0);
     expect(first.dueAt).toBe(T0 + 10 * MINUTE);
     expect(first.gradedScheduleId).toBe(first.nextScheduleId);
@@ -96,7 +91,6 @@ describe('review → XP → memory state', () => {
     });
     expect(good.eligible).toBe(false);
     expect(good.xp).toBe(0);
-    expect(good.skillLevel).toBe(1);
     expect(good.intervalDays).toBe(1);
 
     const total = await db.read((tx) =>

@@ -8,7 +8,12 @@ const items: FilterableCard[] = [
       back: '分散复习更容易形成长期记忆。',
       is_favorite: 0,
     },
-    state: { review_count: 0, due_at: null, skill_level: 0 },
+    state: {
+      review_count: 0,
+      due_at: null,
+      last_interval_days: 0,
+      last_rating: null,
+    },
   },
   {
     card: {
@@ -16,7 +21,12 @@ const items: FilterableCard[] = [
       back: '先提取，再查看答案。',
       is_favorite: 1,
     },
-    state: { review_count: 2, due_at: 1_000, skill_level: 2 },
+    state: {
+      review_count: 2,
+      due_at: 1_000,
+      last_interval_days: 1,
+      last_rating: 'again',
+    },
   },
   {
     card: {
@@ -24,7 +34,12 @@ const items: FilterableCard[] = [
       back: '混合不同类型的问题。',
       is_favorite: 0,
     },
-    state: { review_count: 5, due_at: 5_000, skill_level: 4 },
+    state: {
+      review_count: 5,
+      due_at: 5_000,
+      last_interval_days: 30,
+      last_rating: 'good',
+    },
   },
 ];
 

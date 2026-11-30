@@ -45,7 +45,9 @@ describe('card edit / delete', () => {
 
     const after = await getCardDetail(db, card.id);
     expect(after?.card.front).toBe('间隔效应是什么？');
-    expect(after?.state.skill_level).toBe(before?.state.skill_level);
+    expect(after?.state.last_interval_days).toBe(
+      before?.state.last_interval_days,
+    );
     expect(after?.state.review_count).toBe(before?.state.review_count);
     expect(after?.state.due_at).toBe(before?.state.due_at);
     expect(after?.lastReview?.id).toBe(before?.lastReview?.id);

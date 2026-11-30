@@ -52,7 +52,6 @@ interface DeckSeed {
 
 interface StateSeed {
   reviewCount: number;
-  skillLevel: number;
   /** 相对当前时间；正数表示未来到期，负数表示已经到期。 */
   dueDeltaMs?: number;
   lastRating?: Rating;
@@ -78,6 +77,7 @@ interface EventSeed {
   type: string;
   sourceType: string;
   sourceId: string;
+  deckId?: string | null;
   dedupeKey: string;
   xp: number;
   occurredAt: number;
@@ -313,7 +313,7 @@ const CARDS: CardSeed[] = [
       'Describe a time when you had to adapt to a significant change in your study or work environment. What was the change, how did you respond, and what did you learn from it?',
     back: 'A strong answer usually follows a simple structure: (1) name the change clearly, (2) describe your initial reaction and the concrete actions you took, (3) explain the result, and (4) reflect on what you would do differently next time. Useful phrases: “I had to rethink my approach”, “I broke the problem into smaller steps”, “Looking back, I would have asked for feedback earlier.”',
     created: { offset: -40, hour: 9 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-1-2',
@@ -325,7 +325,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -38, hour: 9 },
     state: {
       reviewCount: 3,
-      skillLevel: 2,
       dueDeltaMs: -3 * HOUR_MS,
       lastRating: 'hard',
       intervalDays: 1,
@@ -343,7 +342,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -36, hour: 9 },
     state: {
       reviewCount: 4,
-      skillLevel: 3,
       dueDeltaMs: DAY_MS,
       lastRating: 'good',
       intervalDays: 3,
@@ -361,7 +359,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -34, hour: 9 },
     state: {
       reviewCount: 6,
-      skillLevel: 5,
       dueDeltaMs: 30 * DAY_MS,
       lastRating: 'good',
       intervalDays: 30,
@@ -378,7 +375,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -32, hour: 9 },
     state: {
       reviewCount: 2,
-      skillLevel: 1,
       dueDeltaMs: -2 * DAY_MS,
       lastRating: 'again',
       intervalDays: 0,
@@ -393,7 +389,7 @@ const CARDS: CardSeed[] = [
     front: 'a double-edged sword',
     back: '双刃剑：既有好处也有坏处的事物。例句：Social media is a double-edged sword — it connects people, but it can also amplify misinformation. 同义表达：a mixed blessing。',
     created: { offset: -30, hour: 9 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-1-7',
@@ -406,7 +402,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -28, hour: 9 },
     state: {
       reviewCount: 3,
-      skillLevel: 2,
       dueDeltaMs: -1 * HOUR_MS,
       lastRating: 'hard',
       intervalDays: 1,
@@ -424,7 +419,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -26, hour: 9 },
     state: {
       reviewCount: 5,
-      skillLevel: 4,
       dueDeltaMs: 7 * DAY_MS,
       lastRating: 'good',
       intervalDays: 7,
@@ -439,7 +433,7 @@ const CARDS: CardSeed[] = [
     front: 'stakeholder',
     back: 'n. 利益相关者；有权参与或受影响的人。例句：We need to consult all stakeholders before changing the policy. 注意和 shareholder（股东）区分。',
     created: { offset: -24, hour: 9 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-1-10',
@@ -450,7 +444,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -22, hour: 9 },
     state: {
       reviewCount: 4,
-      skillLevel: 3,
       dueDeltaMs: 2 * DAY_MS,
       lastRating: 'good',
       intervalDays: 3,
@@ -467,7 +460,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -20, hour: 9 },
     state: {
       reviewCount: 2,
-      skillLevel: 2,
       dueDeltaMs: -30 * MINUTE_MS,
       lastRating: 'good',
       intervalDays: 1,
@@ -482,7 +474,7 @@ const CARDS: CardSeed[] = [
     front: 'serendipity',
     back: 'n. 意外发现美好事物的运气；机缘巧合。例句：Finding that little bookshop was pure serendipity. 注意：它强调“意外且美好”，不是普通的“巧合”。',
     created: { offset: -18, hour: 9 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-2-1',
@@ -491,7 +483,7 @@ const CARDS: CardSeed[] = [
     front: '实现 `DeepReadonly<T>`，要求递归只读，并且保留数组和元组的结构。',
     back: '一个常见写法是：type DeepReadonly<T> = T extends (...args: any[]) => any ? T : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T。注意函数类型通常直接返回，否则会把函数也变成只读对象；元组会沿着 keyof 递归，数组也会被映射成只读数组。',
     created: { offset: -20, hour: 10 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-2-2',
@@ -503,7 +495,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -18, hour: 10 },
     state: {
       reviewCount: 3,
-      skillLevel: 2,
       dueDeltaMs: -2 * HOUR_MS,
       lastRating: 'hard',
       intervalDays: 1,
@@ -518,7 +509,7 @@ const CARDS: CardSeed[] = [
     front: '用类型体操实现 `TupleToUnion<T>`。',
     back: 'type TupleToUnion<T extends readonly unknown[]> = T[number]。如果要求更严格，可以写成 T extends readonly (infer U)[] ? U : never。前者更短，后者在条件类型里更直观。',
     created: { offset: -16, hour: 10 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-2-4',
@@ -531,7 +522,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -14, hour: 10 },
     state: {
       reviewCount: 5,
-      skillLevel: 3,
       dueDeltaMs: 3 * DAY_MS,
       lastRating: 'good',
       intervalDays: 3,
@@ -546,7 +536,7 @@ const CARDS: CardSeed[] = [
     front: 'unknown 与 any 的区别？',
     back: 'any 会关闭类型检查，unknown 会保留检查：你可以把任何值赋给 unknown，但在使用前必须先收窄类型。工程里优先用 unknown 表示“暂时不知道的类型”，把 any 留给迁移旧代码的极少数场景。',
     created: { offset: -12, hour: 10 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-4-1',
@@ -557,7 +547,7 @@ const CARDS: CardSeed[] = [
     back: '间隔重复把复习分散到多个时间点，让每次回忆都发生在“有点费力但还能想起来”的区间。测试效应说明主动回忆比被动重读更有效；desirable difficulty 则提醒我们，难度太低没有收益，难度太高会挫败。三者结合，就是“在合适的时间，做一次需要努力的主动回忆”。',
     favoriteOrder: 4,
     created: { offset: -9, hour: 12 },
-    state: { reviewCount: 0, skillLevel: 0 },
+    state: { reviewCount: 0 },
   },
   {
     id: 'mock-card-4-2',
@@ -568,7 +558,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -8, hour: 12 },
     state: {
       reviewCount: 2,
-      skillLevel: 2,
       dueDeltaMs: -4 * HOUR_MS,
       lastRating: 'again',
       intervalDays: 0,
@@ -585,7 +574,6 @@ const CARDS: CardSeed[] = [
     created: { offset: -7, hour: 12 },
     state: {
       reviewCount: 4,
-      skillLevel: 4,
       dueDeltaMs: 14 * DAY_MS,
       lastRating: 'good',
       intervalDays: 14,
@@ -671,15 +659,16 @@ async function seedMockData(db: AppDatabase): Promise<void> {
       seq += 1;
       await tx.exec(
         `INSERT INTO action_event (
-           event_id, type, source_type, source_id, dedupe_key, xp,
+           event_id, type, source_type, source_id, deck_id, dedupe_key, xp,
            occurred_at, local_date, tz, reverses_event_id, algo_version,
            app_version, device_id, seq, payload, synced_at
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
         [
           event.eventId,
           event.type,
           event.sourceType,
           event.sourceId,
+          event.deckId ?? null,
           event.dedupeKey,
           event.xp,
           event.occurredAt,
@@ -830,7 +819,6 @@ async function seedMockData(db: AppDatabase): Promise<void> {
       deckOrder.set(card.deckId, order + 1);
 
       const reviewCount = card.state.reviewCount;
-      const skillLevel = card.state.skillLevel;
       const dueAt =
         reviewCount === 0 ? null : now + (card.state.dueDeltaMs ?? DAY_MS);
       const scheduleId =
@@ -874,20 +862,19 @@ async function seedMockData(db: AppDatabase): Promise<void> {
 
       await tx.exec(
         `INSERT INTO memory_state (
-           card_id, skill_level, last_interval_days, due_at, schedule_id,
+           card_id, last_interval_days, due_at, schedule_id,
            last_rating, review_count, stability, difficulty, retrievability,
-           updated_at, first_reviewed_at, first_review_local_date
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           updated_at, first_reviewed_at, first_review_local_date, in_study_pool
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
         [
           card.id,
-          skillLevel,
           intervalDays,
           dueAt,
           scheduleId,
           lastRating,
           reviewCount,
           reviewCount === 0 ? null : Math.max(0.8, reviewCount * 1.2),
-          reviewCount === 0 ? null : Math.max(1, 6 - skillLevel),
+          reviewCount === 0 ? null : 4,
           reviewCount === 0 ? null : 0.9,
           now - DAY_MS,
           firstReviewAt,
@@ -917,8 +904,7 @@ async function seedMockData(db: AppDatabase): Promise<void> {
             intervalDays,
             intervalDays,
             null,
-            Math.max(0, skillLevel - 1),
-            skillLevel,
+            null,
             null,
             null,
             null,
@@ -936,6 +922,7 @@ async function seedMockData(db: AppDatabase): Promise<void> {
             type: 'review_recorded',
             sourceType: 'review',
             sourceId: reviewId,
+            deckId: card.deckId,
             dedupeKey: `review:${card.id}:${scheduleId}`,
             xp: 4,
             occurredAt: lastReviewAt,

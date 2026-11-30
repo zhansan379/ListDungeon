@@ -83,9 +83,10 @@ export async function createCard(
 
     await tx.exec(
       `INSERT INTO memory_state (
-         card_id, skill_level, last_interval_days, due_at, schedule_id,
-         last_rating, review_count, stability, difficulty, retrievability, updated_at
-       ) VALUES (?,0,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?)`,
+         card_id, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability,
+         updated_at, in_study_pool
+       ) VALUES (?,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?,1)`,
       [row.id, ctx.now],
     );
 

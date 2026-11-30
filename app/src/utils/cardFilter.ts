@@ -15,7 +15,8 @@ export interface FilterableCard {
   state: {
     review_count: number;
     due_at: number | null;
-    skill_level: number;
+    last_interval_days: number;
+    last_rating: string | null;
   };
 }
 
@@ -45,9 +46,13 @@ export function filterCards<T extends FilterableCard>(
           item.state.due_at <= options.now
         );
       case 'weak':
-        return item.state.skill_level <= 1;
+        return (
+          item.state.review_count > 0 &&
+          (item.state.last_rating === 'again' ||
+            item.state.last_interval_days < 3)
+        );
       case 'mastered':
-        return item.state.skill_level >= 3;
+        return item.state.last_interval_days >= 30;
       case 'favorite':
         return item.card.is_favorite === 1;
       default:

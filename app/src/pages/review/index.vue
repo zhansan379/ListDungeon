@@ -20,6 +20,7 @@ const {
   empty,
   error,
   deckName,
+  deckLevel,
   stats,
   toast,
   levelUp,
@@ -59,7 +60,10 @@ onLoad((options) => {
   >
     <view class="top-line">
       <text class="back" @click="goBack">← 返回</text>
-      <text class="ld-eyebrow">{{ deckName || '今日训练' }}</text>
+      <text class="ld-eyebrow"
+        >{{ deckName || '今日训练'
+        }}{{ deckLevel ? ` · Lv.${deckLevel.level}` : '' }}</text
+      >
     </view>
 
     <view v-if="loading" class="empty">正在准备复习队列…</view>
@@ -116,7 +120,11 @@ onLoad((options) => {
       <view class="progress-line">
         <text class="progress-text">{{ progressLabel }}</text>
         <text class="progress-tag">
-          {{ current.isNew ? '新卡' : `技能 Lv.${current.state.skill_level}` }}
+          {{
+            current.isNew
+              ? '新卡'
+              : `第 ${current.state.review_count + 1} 次复习`
+          }}
         </text>
       </view>
 

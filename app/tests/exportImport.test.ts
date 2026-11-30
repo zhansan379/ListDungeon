@@ -67,11 +67,12 @@ describe('export / import', () => {
 
     const state = await getMemoryState(target, card.id);
     expect(state).toMatchObject({
-      skill_level: review.skillLevel,
+      last_interval_days: review.intervalDays,
       review_count: 1,
       due_at: review.dueAt,
       schedule_id: review.nextScheduleId,
       last_rating: 'good',
+      in_study_pool: 1,
     });
 
     const importedCard = await target.read((tx) =>

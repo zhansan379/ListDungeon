@@ -54,15 +54,16 @@ export async function insertEvent(
 ): Promise<void> {
   await tx.exec(
     `INSERT INTO action_event (
-       event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,
-       local_date, tz, reverses_event_id, algo_version, app_version, device_id,
-       seq, payload, synced_at
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       event_id, type, source_type, source_id, deck_id, dedupe_key, xp,
+       occurred_at, local_date, tz, reverses_event_id, algo_version,
+       app_version, device_id, seq, payload, synced_at
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       event.event_id,
       event.type,
       event.source_type,
       event.source_id,
+      event.deck_id,
       event.dedupe_key,
       event.xp,
       event.occurred_at,

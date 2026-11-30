@@ -64,6 +64,8 @@ const trendMax = computed(() =>
 
 const masteryMax = computed(() => Math.max(1, ...(data.value?.mastery ?? [0])));
 
+const masteryLabels = ['新卡', '≤3 天', '≤7 天', '≤14 天', '≤30 天', '30 天+'];
+
 const isNewUser = computed(
   () =>
     (data.value?.level.totalValidXP ?? 0) === 0 &&
@@ -227,7 +229,7 @@ onShow(() => {
           :key="level"
           class="mastery-row"
         >
-          <text class="mastery-label">Lv.{{ level }}</text>
+          <text class="mastery-label">{{ masteryLabels[level] }}</text>
           <view class="mastery-track">
             <view
               class="mastery-fill"
@@ -431,8 +433,8 @@ onShow(() => {
 }
 
 .mastery-label {
-  width: 38px;
-  font-size: 11px;
+  width: 46px;
+  font-size: 10px;
   color: var(--ld-text-soft);
 }
 

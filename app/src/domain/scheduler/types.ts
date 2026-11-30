@@ -13,8 +13,6 @@ export interface ScheduleResult {
   gradedScheduleId: string;
   /** 下一次到期时使用的新周期标识 */
   nextScheduleId: string;
-  skillLevelBefore: number;
-  skillLevelAfter: number;
   intervalDays: number;
   dueAt: number;
   nextState: MemorySnapshot;

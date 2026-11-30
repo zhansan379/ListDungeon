@@ -1,28 +1,31 @@
 import { addDays, addMinutes } from '../time';
 import type { Scheduler, ScheduleInput, ScheduleResult } from './types';
 
-const GOOD_INTERVAL_DAYS = [1, 3, 7, 14, 30] as const;
+/**
+ * 认识时按当前间隔推进下一档，不再依赖卡片等级：
+ * 0 → 1 → 3 → 7 → 14 → 30 天，之后翻倍，封顶 180 天。
+ */
+function nextGoodInterval(lastIntervalDays: number): number {
+  if (lastIntervalDays <= 0) return 1;
+  if (lastIntervalDays < 3) return 3;
+  if (lastIntervalDays < 7) return 7;
+  if (lastIntervalDays < 14) return 14;
+  if (lastIntervalDays < 30) return 30;
+  return Math.min(180, Math.round(lastIntervalDays * 2));
+}
 
 /**
  * MVP 透明简化调度（PRD 9.4）。
- * - 认识：按升级后的技能等级取 1/3/7/14/30 天；Lv.5 且上次间隔 ≥30 天时翻倍，最高 180 天。
- * - 模糊：间隔减半，最少 1 天；等级不变。
- * - 忘记：10 分钟后重试，等级 -1，沿用同一 scheduleId，不重复发经验。
+ * - 认识：按当前间隔推进 1/3/7/14/30 天，之后翻倍，最长 180 天。
+ * - 模糊：间隔减半，最少 1 天。
+ * - 忘记：10 分钟后重试，间隔归零，沿用同一 scheduleId，不重复发经验。
  */
 export const mvpScheduler: Scheduler = {
-  version: 'mvp/v1',
+  version: 'mvp/v2',
 
   schedule(input: ScheduleInput): ScheduleResult {
     const { rating, state, now, newScheduleId } = input;
     const gradedScheduleId = state.scheduleId ?? newScheduleId();
-    const skillLevelBefore = state.skillLevel;
-
-    let skillLevelAfter = skillLevelBefore;
-    if (rating === 'good') {
-      skillLevelAfter = Math.min(5, skillLevelBefore + 1);
-    } else if (rating === 'again') {
-      skillLevelAfter = Math.max(0, skillLevelBefore - 1);
-    }
 
     let intervalDays: number;
     let dueAt: number;
@@ -40,12 +43,7 @@ export const mvpScheduler: Scheduler = {
       dueAt = addDays(now, intervalDays);
       nextScheduleId = newScheduleId();
     } else {
-      if (skillLevelAfter >= 5 && state.lastIntervalDays >= 30) {
-        intervalDays = Math.min(180, state.lastIntervalDays * 2);
-      } else {
-        intervalDays =
-          GOOD_INTERVAL_DAYS[Math.max(0, skillLevelAfter - 1)] ?? 1;
-      }
+      intervalDays = nextGoodInterval(state.lastIntervalDays);
       dueAt = addDays(now, intervalDays);
       nextScheduleId = newScheduleId();
     }
@@ -53,12 +51,9 @@ export const mvpScheduler: Scheduler = {
     return {
       gradedScheduleId,
       nextScheduleId,
-      skillLevelBefore,
-      skillLevelAfter,
       intervalDays,
       dueAt,
       nextState: {
-        skillLevel: skillLevelAfter,
         lastIntervalDays: intervalDays,
         lastRating: rating,
         scheduleId: nextScheduleId,

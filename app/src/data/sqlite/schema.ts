@@ -65,7 +65,6 @@ CREATE INDEX IF NOT EXISTS ix_card_deck ON card(deck_id, deleted_at);
 
 CREATE TABLE IF NOT EXISTS memory_state (
   card_id            TEXT PRIMARY KEY,
-  skill_level        INTEGER NOT NULL DEFAULT 0,
   last_interval_days REAL NOT NULL DEFAULT 0,
   due_at             INTEGER,
   schedule_id        TEXT,
@@ -74,7 +73,8 @@ CREATE TABLE IF NOT EXISTS memory_state (
   stability          REAL,
   difficulty         REAL,
   retrievability     REAL,
-  updated_at         INTEGER NOT NULL
+  updated_at         INTEGER NOT NULL,
+  in_study_pool      INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS ix_memory_due ON memory_state(due_at);
 
@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS action_event (
   type              TEXT NOT NULL,
   source_type       TEXT NOT NULL,
   source_id         TEXT NOT NULL,
+  deck_id           TEXT,
   dedupe_key        TEXT NOT NULL,
   xp                INTEGER NOT NULL,
   occurred_at       INTEGER NOT NULL,

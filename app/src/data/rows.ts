@@ -72,7 +72,6 @@ export interface CardRow {
 
 export interface MemoryStateRow {
   card_id: string;
-  skill_level: number;
   last_interval_days: number;
   due_at: number | null;
   schedule_id: string | null;
@@ -84,6 +83,8 @@ export interface MemoryStateRow {
   updated_at: number;
   first_reviewed_at: number | null;
   first_review_local_date: string | null;
+  /** 1 = 在学习卡池；0 = 已移出学习，但仍在原技能系 */
+  in_study_pool: number;
 }
 
 export interface ReviewRow {
@@ -114,6 +115,8 @@ export interface ActionEventRow {
   type: string;
   source_type: string;
   source_id: string;
+  /** 复习事件归属的技能系，用于按技能系累计 XP */
+  deck_id: string | null;
   dedupe_key: string;
   xp: number;
   occurred_at: number;
