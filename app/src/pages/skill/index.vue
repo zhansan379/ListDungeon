@@ -22,6 +22,8 @@ const { settings: appSettings } = storeToRefs(settings);
 const query = ref('');
 const showCreate = ref(false);
 const showRename = ref(false);
+const showDeckActions = ref(false);
+const actionDeck = ref<DeckSummary | null>(null);
 const renameId = ref('');
 const renameName = ref('');
 
@@ -65,6 +67,8 @@ const displayDecks = computed(() => {
     .filter((item): item is DeckSummary => Boolean(item));
 });
 
+function noop(): void {}
+
 function masteryPercent(item: DeckSummary): number {
   if (item.cardCount <= 0) return 0;
   return Math.round((item.masteredCount / item.cardCount) * 100);
@@ -95,18 +99,24 @@ function openFavorites(): void {
 }
 
 function openDeckActions(item: DeckSummary): void {
-  uni.showActionSheet({
-    itemList: ['重命名', '删除技能系'],
-    success: (result) => {
-      if (result.tapIndex === 0) {
-        renameId.value = item.deck.id;
-        renameName.value = item.deck.name;
-        showRename.value = true;
-      } else if (result.tapIndex === 1) {
-        askDelete(item);
-      }
-    },
-  });
+  actionDeck.value = item;
+  showDeckActions.value = true;
+}
+
+function renameAction(): void {
+  const item = actionDeck.value;
+  if (!item) return;
+  showDeckActions.value = false;
+  renameId.value = item.deck.id;
+  renameName.value = item.deck.name;
+  showRename.value = true;
+}
+
+function deleteAction(): void {
+  const item = actionDeck.value;
+  if (!item) return;
+  showDeckActions.value = false;
+  askDelete(item);
 }
 
 function askDelete(item: DeckSummary): void {
@@ -198,7 +208,14 @@ onShow(() => {
             >到期 <b>{{ item.dueCount }}</b></text
           >
           <text v-else class="due is-done">✓ 今日已清</text>
-          <text class="dots" @click.stop="openDeckActions(item)">⋯</text>
+          <text
+            class="dots"
+            @click.stop="openDeckActions(item)"
+            @longpress.stop.prevent="noop"
+            @touchstart.stop="noop"
+            @mousedown.stop="noop"
+            >⋯</text
+          >
         </view>
 
         <view class="deck-bottom">
@@ -247,6 +264,26 @@ onShow(() => {
         >
       </view>
     </PixelModal>
+
+    <view
+      v-if="showDeckActions"
+      class="sheet-mask"
+      @click="showDeckActions = false"
+    />
+    <view v-if="showDeckActions" class="sheet">
+      <view class="sheet-item" @click="renameAction">
+        <view class="sheet-icon">✎</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">重命名</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="deleteAction">
+        <view class="sheet-icon is-danger">⌫</view>
+        <view class="sheet-copy">
+          <text class="sheet-title is-danger">删除技能系</text>
+        </view>
+      </view>
+    </view>
 
     <view v-if="showCreate" class="sheet-mask" @click="showCreate = false" />
     <view v-if="showCreate" class="sheet">
@@ -560,6 +597,16 @@ onShow(() => {
   margin-top: 3px;
   font-size: 10px;
   color: var(--ld-muted);
+}
+
+.sheet-icon.is-danger {
+  color: var(--ld-danger-text);
+  background-color: var(--ld-danger-soft);
+  border-color: var(--ld-danger);
+}
+
+.sheet-title.is-danger {
+  color: var(--ld-danger-text);
 }
 
 .deck-bottom {

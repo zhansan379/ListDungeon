@@ -36,6 +36,7 @@ const chapterMode = ref<'create' | 'rename'>('create');
 const editingChapterId = ref('');
 const chapterInput = ref('');
 const openChapters = ref<Record<string, boolean>>({});
+const showDeckSheet = ref(false);
 
 const filterOptions: Array<{ key: CardFilterKey; label: string }> = [
   { key: 'all', label: '全部' },
@@ -258,14 +259,27 @@ function openSectionActions(chapter: DeckRow | null): void {
 }
 
 function openDeckActions(): void {
-  uni.showActionSheet({
-    itemList: ['新增章节', sortMode.value ? '完成排序' : '排序', '删除牌组'],
-    success: (result) => {
-      if (result.tapIndex === 0) openAddChapter();
-      else if (result.tapIndex === 1) sortMode.value = !sortMode.value;
-      else if (result.tapIndex === 2) void removeDeckAction();
-    },
-  });
+  showDeckSheet.value = true;
+}
+
+function sheetRename(): void {
+  showDeckSheet.value = false;
+  openRename();
+}
+
+function sheetAddChapter(): void {
+  showDeckSheet.value = false;
+  openAddChapter();
+}
+
+function sheetToggleSort(): void {
+  showDeckSheet.value = false;
+  sortMode.value = !sortMode.value;
+}
+
+function sheetDeleteDeck(): void {
+  showDeckSheet.value = false;
+  void removeDeckAction();
 }
 
 function askDeleteCard(item: CardWithState): Promise<boolean> {
@@ -508,6 +522,38 @@ onShow(() => {
       <PixelButton block @click="startReview">
         {{ dueCount > 0 ? `开始训练 · ${dueCount} 张到期` : '开始训练' }}
       </PixelButton>
+    </view>
+
+    <view
+      v-if="showDeckSheet"
+      class="sheet-mask"
+      @click="showDeckSheet = false"
+    />
+    <view v-if="showDeckSheet" class="sheet">
+      <view class="sheet-item" @click="sheetRename">
+        <view class="sheet-icon">✎</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">重命名</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetAddChapter">
+        <view class="sheet-icon">＋</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">新增章节</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetToggleSort">
+        <view class="sheet-icon">⇅</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">{{ sortMode ? '完成排序' : '排序' }}</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetDeleteDeck">
+        <view class="sheet-icon is-danger">⌫</view>
+        <view class="sheet-copy">
+          <text class="sheet-title is-danger">删除牌组</text>
+        </view>
+      </view>
     </view>
 
     <PixelModal
@@ -942,6 +988,76 @@ onShow(() => {
 .chapter-chip-label {
   font-size: 11px;
   color: var(--ld-ink);
+}
+
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: var(--ld-mask);
+}
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  width: 100%;
+  max-width: 560px;
+  margin-right: auto;
+  margin-left: auto;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  background-color: var(--ld-panel);
+  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
+  box-shadow: 0 -8px 24px var(--ld-shadow);
+}
+
+.sheet-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px dashed var(--ld-line);
+}
+
+.sheet-item:last-child {
+  border-bottom: 0;
+}
+
+.sheet-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-right: 12px;
+  font-size: 20px;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
+  border: 1px solid var(--ld-accent);
+}
+
+.sheet-icon.is-danger {
+  color: var(--ld-danger-text);
+  background-color: var(--ld-danger-soft);
+  border-color: var(--ld-danger);
+}
+
+.sheet-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ld-ink);
+}
+
+.sheet-title.is-danger {
+  color: var(--ld-danger-text);
 }
 
 .pixel-input {
