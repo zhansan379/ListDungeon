@@ -8,8 +8,10 @@ uni-app（Vue3 + TypeScript + Vite）工程，当前处于 **M2：讨伐 + 技�
 
 ```bash
 npm install
-npm test          # Vitest：95 个用例，领域规则 + SQLite 数据层
+npm test          # Vitest：97 个用例，领域规则 + SQLite 数据层
 npm run typecheck # tsc 类型检查
+npm run format    # Prettier 格式化 src/tests
+npm run format:check # 校验格式（CI 用）
 npm run dev:h5    # H5 预览（sql.js + localStorage）
 npm run build:h5  # H5 构建
 npm run dev:app   # 生成 App 资源，用 HBuilderX 运行到真机
