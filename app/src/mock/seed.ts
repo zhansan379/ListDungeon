@@ -909,6 +909,7 @@ async function seedMockData(db: AppDatabase): Promise<void> {
             null,
             null,
             null,
+            null,
             dueAt,
             card.state.rewarded ? 1 : 0,
             'mvp/v1',

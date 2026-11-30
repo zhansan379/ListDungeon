@@ -42,7 +42,6 @@ const filterOptions: Array<{ key: CardFilterKey; label: string }> = [
   { key: 'new', label: '新卡' },
   { key: 'due', label: '到期' },
   { key: 'weak', label: '薄弱' },
-  { key: 'mastered', label: '掌握' },
   { key: 'favorite', label: '收藏' },
 ];
 
@@ -621,6 +620,14 @@ onShow(() => {
   margin-top: 8px;
 }
 
+.title-row .ld-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .deck-level {
   flex-shrink: 0;
   padding: 1px 6px;
@@ -633,6 +640,7 @@ onShow(() => {
 
 .pen {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   width: 24px;
@@ -643,6 +651,7 @@ onShow(() => {
 }
 
 .title-menu {
+  flex-shrink: 0;
   margin-left: auto;
   padding: 0 4px;
   font-size: 18px;
