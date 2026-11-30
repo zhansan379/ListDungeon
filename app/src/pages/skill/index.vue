@@ -4,8 +4,13 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import TabBar from '@/components/TabBar.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import { useSkillStore } from '@/stores/skill';
+import { useTabNavStore } from '@/stores/tabNav';
 
+const theme = usePageTheme();
+const tabNav = useTabNavStore();
 const skill = useSkillStore();
 const { decks, loading, error } = storeToRefs(skill);
 
@@ -38,12 +43,13 @@ function openFavorites(): void {
 }
 
 onShow(() => {
+  tabNav.show('skill');
   void skill.loadDecks();
 });
 </script>
 
 <template>
-  <view class="ld-page skill-page">
+  <view class="ld-page skill-page has-tabbar" :class="theme.themeClass">
     <text class="ld-eyebrow">SKILLS / {{ decks.length }} 个技能系</text>
     <text class="ld-title">技能</text>
     <text class="ld-sub">把知识拆成卡片，按到期时间训练。</text>
@@ -114,12 +120,14 @@ onShow(() => {
         >
       </view>
     </PixelModal>
+
+    <TabBar />
   </view>
 </template>
 
 <style scoped>
 .skill-page {
-  padding-bottom: 120px;
+  padding-bottom: 190px;
 }
 
 .deck-list {
@@ -131,11 +139,12 @@ onShow(() => {
   align-items: center;
   margin-bottom: 10px;
   padding: 14px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .deck-main {
@@ -146,42 +155,43 @@ onShow(() => {
   display: block;
   font-size: 16px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .deck-meta {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .deck-arrow {
   margin-left: 10px;
   font-size: 22px;
   line-height: 1;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .today-action {
   margin-top: 16px;
   padding: 14px;
-  background-color: #e6eadf;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-accent-soft);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .today-text {
   display: block;
   font-size: 14px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .today-hint {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .favorite-entry {
@@ -189,8 +199,9 @@ onShow(() => {
   align-items: center;
   margin-top: 10px;
   padding: 14px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .favorite-copy {
@@ -201,21 +212,21 @@ onShow(() => {
   display: block;
   font-size: 14px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .favorite-hint {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .favorite-arrow {
   margin-left: 10px;
   font-size: 22px;
   line-height: 1;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .empty,
@@ -223,23 +234,24 @@ onShow(() => {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .pixel-input {
   height: 44px;
   padding: 0 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 14px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .pixel-input :deep(input) {
   width: 100%;
   height: 100%;
   font-size: 14px;
-  color: #3b3a36;
+  color: var(--ld-ink);
   background-color: transparent;
 }
 

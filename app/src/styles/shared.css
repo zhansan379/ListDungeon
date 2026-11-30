@@ -1,14 +1,16 @@
 /**
  * 跨页面共享的像素风基础样式。
  * 只在 App.vue 中引入一次，页面 scoped 样式只保留页面特有规则。
+ * 颜色一律使用 styles/theme.css 的 --ld-* 变量，不要写死色值。
  * 注意：这里不要写 :deep()，原生输入框内部样式仍由页面 scoped 规则负责。
  */
 
 .error-box {
   margin-top: 16px;
   padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
+  background-color: var(--ld-danger-soft);
+  border: 2px solid var(--ld-danger);
+  border-radius: var(--ld-radius);
 }
 
 .error-text {
@@ -16,21 +18,21 @@
   margin-bottom: 10px;
   font-size: 12px;
   line-height: 1.5;
-  color: #7a3f34;
+  color: var(--ld-danger-deep);
 }
 
 .empty {
   padding: 24px 0;
   text-align: center;
   font-size: 12px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .empty-small {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .top-line {
@@ -42,7 +44,7 @@
 
 .back {
   font-size: 12px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .bottom-bar {
@@ -56,8 +58,8 @@
   margin-right: auto;
   margin-left: auto;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
+  background-color: var(--ld-bg);
+  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .modal-actions {
@@ -77,21 +79,22 @@
   height: 18px;
   margin-right: 10px;
   flex-shrink: 0;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .step-check.is-done {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .step-mark {
   font-size: 11px;
   line-height: 1;
-  color: #fbf7ed;
+  color: var(--ld-on-accent);
 }
 
 .levelup {
@@ -103,21 +106,14 @@
   display: block;
   font-size: 26px;
   font-weight: 700;
-  color: #6b7f63;
-}
-
-.levelup-sub {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-  color: #3b3a36;
+  color: var(--ld-accent);
 }
 
 .levelup-source {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .toast {
@@ -126,8 +122,9 @@
   left: 50%;
   z-index: 200;
   padding: 8px 16px;
-  background-color: #3b3a36;
-  border: 2px solid #fbf7ed;
+  background-color: var(--ld-ink);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   transform: translateX(-50%);
 }
 
@@ -135,7 +132,7 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: #fbf7ed;
+  color: var(--ld-on-ink);
 }
 
 .chapter-chips {
@@ -147,18 +144,19 @@
 .chapter-chip {
   padding: 5px 9px;
   margin: 0 6px 6px 0;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .chapter-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
 }
 
 .chapter-chip-label {
   font-size: 11px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .stat {
@@ -166,8 +164,9 @@
   margin-right: 8px;
   padding: 10px 0;
   text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .stat:last-child {
@@ -178,24 +177,25 @@
   display: block;
   font-size: 22px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .stat-label {
   display: block;
   margin-top: 2px;
   font-size: 10px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .hud {
   margin-top: 16px;
   padding: 14px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .hud-line {
@@ -207,20 +207,20 @@
 
 .hud-xp {
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .section-title {
   font-size: 15px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .card-label {
   display: block;
   font-size: 10px;
   letter-spacing: 2px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .card-front {
@@ -228,13 +228,13 @@
   margin-top: 10px;
   font-size: 20px;
   line-height: 1.6;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .answer {
   margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px dashed #d8cfc0;
+  border-top: 1px dashed var(--ld-line);
 }
 
 .card-back {
@@ -242,10 +242,75 @@
   margin-top: 10px;
   font-size: 15px;
   line-height: 1.7;
-  color: #4a463f;
+  color: var(--ld-text);
 }
 
 .stepper {
   display: flex;
   align-items: center;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.chip {
+  padding: 1px 7px;
+  margin: 0 6px 6px 0;
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--ld-text-soft);
+  background-color: var(--ld-bg-alt);
+  border: 1px solid var(--ld-line);
+  border-radius: var(--ld-radius);
+}
+
+.chip.is-overdue {
+  color: var(--ld-danger-text);
+  border-color: var(--ld-danger);
+}
+
+/* 悬浮自定义底栏：页面留出空间，固定底栏上移到胶囊上方 */
+.ld-page.has-tabbar {
+  padding-bottom: 112px;
+}
+
+.ld-page.has-tabbar .bottom-bar {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  background-color: transparent;
+  border-top: none;
+}
+
+/* 页面进入的轻量反馈；只用 opacity，不做 transform，避免祖先变成 fixed 的包含块 */
+@keyframes ld-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ld-page {
+  animation: ld-page-in 0.26s ease both;
+}
+
+.pixel-btn {
+  transition: transform 0.12s ease;
+}
+
+.pixel-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-page {
+    animation: none;
+  }
+
+  .pixel-btn {
+    transition: none;
+  }
 }

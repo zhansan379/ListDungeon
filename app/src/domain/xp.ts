@@ -13,6 +13,11 @@ export function xpForTask(difficulty: Difficulty): number {
   return TASK_XP[difficulty];
 }
 
+/** 处理数据库里的字符串难度，未知值按标准任务。 */
+export function xpForDifficultyValue(value: string): number {
+  return xpForTask(value === 'easy' || value === 'hard' ? value : 'normal');
+}
+
 export function xpForReview(): number {
   return REVIEW_XP;
 }

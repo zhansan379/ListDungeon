@@ -36,28 +36,29 @@ function handleClick(): void {
   justify-content: center;
   min-height: 44px;
   padding: 0 16px;
-  border: 2px solid #3b3a36;
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 rgba(59, 58, 54, 0.22),
-    inset 2px 2px 0 rgba(255, 253, 247, 0.5);
+    inset -2px -2px 0 var(--ld-btn-shade),
+    inset 2px 2px 0 var(--ld-btn-gloss);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 1px;
 }
 
 .is-primary {
-  background-color: #6b7f63;
-  color: #fbf7ed;
+  background-color: var(--ld-accent);
+  color: var(--ld-on-accent);
 }
 
 .is-ghost {
-  background-color: #fbf7ed;
-  color: #3b3a36;
+  background-color: var(--ld-panel);
+  color: var(--ld-ink);
 }
 
 .is-danger {
-  background-color: #b96a5b;
-  color: #fbf7ed;
+  background-color: var(--ld-danger);
+  color: var(--ld-on-danger);
 }
 
 .is-block {

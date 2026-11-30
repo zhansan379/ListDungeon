@@ -4,6 +4,7 @@ import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import { useSkillStore } from '@/stores/skill';
 import type { DeckRow } from '@/data/rows';
 import type { CardWithState } from '@/data/services/skillService';
@@ -11,6 +12,7 @@ import { filterCards, type CardFilterKey } from '@/utils/cardFilter';
 import { formatDueLabel } from '@/utils/cardFormat';
 
 const skill = useSkillStore();
+const theme = usePageTheme();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -262,7 +264,7 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page deck-page">
+  <view class="ld-page deck-page" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="ld-eyebrow"
@@ -523,11 +525,11 @@ onShow(() => {
 .deck-action {
   margin-right: 16px;
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .deck-action.is-danger {
-  color: #a65d4e;
+  color: var(--ld-danger-text);
 }
 
 .card-star {
@@ -535,11 +537,11 @@ onShow(() => {
   margin-bottom: 2px;
   font-size: 16px;
   line-height: 1;
-  color: #b9b0a2;
+  color: var(--ld-faint);
 }
 
 .card-star.is-on {
-  color: #c98f4e;
+  color: var(--ld-warn);
 }
 
 .stats {
@@ -555,10 +557,11 @@ onShow(() => {
 .search-input {
   min-height: 44px;
   padding: 8px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 13px;
-  color: #3b3a36;
+  color: var(--ld-ink);
   box-sizing: border-box;
 }
 
@@ -566,7 +569,7 @@ onShow(() => {
   width: 100%;
   height: 100%;
   font-size: 13px;
-  color: #3b3a36;
+  color: var(--ld-ink);
   background-color: transparent;
 }
 
@@ -579,18 +582,19 @@ onShow(() => {
 .filter-chip {
   padding: 6px 10px;
   margin: 0 6px 6px 0;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .filter-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
 }
 
 .filter-label {
   font-size: 11px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .card-list {
@@ -605,41 +609,41 @@ onShow(() => {
   display: flex;
   align-items: center;
   padding: 6px 0;
-  border-bottom: 2px solid #3b3a36;
+  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .chapter-name {
   flex: 1;
   font-size: 13px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .chapter-count {
   margin-right: 10px;
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .chapter-menu {
   padding: 0 4px;
   font-size: 16px;
   line-height: 1;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .field-label {
   display: block;
   margin-bottom: 8px;
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .card-row {
   display: flex;
   align-items: flex-start;
   padding: 12px 0;
-  border-bottom: 1px dashed #d8cfc0;
+  border-bottom: 1px dashed var(--ld-line);
 }
 
 .card-main {
@@ -651,7 +655,7 @@ onShow(() => {
   display: block;
   font-size: 14px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -661,7 +665,7 @@ onShow(() => {
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.5;
-  color: #8a8175;
+  color: var(--ld-muted);
   word-break: break-word;
   overflow-wrap: anywhere;
   overflow: hidden;
@@ -689,21 +693,21 @@ onShow(() => {
 .sort-btn {
   padding: 0 3px;
   font-size: 12px;
-  color: #a65d4e;
+  color: var(--ld-danger-text);
 }
 
 .card-level {
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .card-due {
   display: block;
   margin-top: 3px;
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .empty,
@@ -711,21 +715,22 @@ onShow(() => {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .clear-filter {
   display: block;
   margin-top: 6px;
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .error-box {
   margin: 14px 0;
   padding: 12px;
-  background-color: #f3e3dc;
-  border: 2px solid #b96a5b;
+  background-color: var(--ld-danger-soft);
+  border: 2px solid var(--ld-danger);
+  border-radius: var(--ld-radius);
 }
 
 .pixel-textarea {
@@ -733,11 +738,12 @@ onShow(() => {
   min-height: 84px;
   margin-bottom: 10px;
   padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 13px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
   box-sizing: border-box;
 }
 
@@ -746,7 +752,7 @@ onShow(() => {
   height: 100%;
   font-size: 13px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
   background-color: transparent;
 }
 </style>

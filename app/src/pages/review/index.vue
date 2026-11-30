@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { watch } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
+import { fireLevelUpConfetti } from '@/platform/confetti';
 import { useReviewStore } from '@/stores/review';
 
+const theme = usePageTheme();
 const review = useReviewStore();
 const {
   current,
@@ -22,6 +26,10 @@ const {
   progressLabel,
   previews,
 } = storeToRefs(review);
+
+watch(levelUp, (value) => {
+  if (value) fireLevelUpConfetti(theme.theme);
+});
 
 function goBack(): void {
   uni.navigateBack({
@@ -47,7 +55,7 @@ onLoad((options) => {
 <template>
   <view
     class="ld-page review-page"
-    :class="{ 'has-rating': revealed && current }"
+    :class="[theme.themeClass, { 'has-rating': revealed && current }]"
   >
     <view class="top-line">
       <text class="back" @click="goBack">← 返回</text>
@@ -154,7 +162,6 @@ onLoad((options) => {
         <text class="levelup-title">
           Lv.{{ levelUp?.from }} → Lv.{{ levelUp?.to }}
         </text>
-        <text class="levelup-sub">这次复习带来 +{{ levelUp?.xp }} XP</text>
         <text v-if="levelUp?.source" class="levelup-source">
           {{ levelUp?.source }}
         </text>
@@ -180,18 +187,19 @@ onLoad((options) => {
 .panel {
   margin-top: 20px;
   padding: 18px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .panel-title {
   display: block;
   font-size: 16px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .panel-text {
@@ -199,7 +207,7 @@ onLoad((options) => {
   margin: 8px 0 16px;
   font-size: 12px;
   line-height: 1.6;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .progress-line {
@@ -213,22 +221,23 @@ onLoad((options) => {
 .progress-text {
   font-size: 13px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .progress-tag {
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .card-panel {
   margin-bottom: 14px;
   padding: 18px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .retry-note {
@@ -236,7 +245,7 @@ onLoad((options) => {
   margin-top: 10px;
   text-align: center;
   font-size: 11px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .rating-bar {
@@ -251,8 +260,8 @@ onLoad((options) => {
   margin-right: auto;
   margin-left: auto;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background-color: #f5f0e6;
-  border-top: 2px solid #3b3a36;
+  background-color: var(--ld-bg);
+  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .rating-item {
@@ -260,7 +269,8 @@ onLoad((options) => {
   margin-right: 6px;
   padding: 8px 0;
   text-align: center;
-  border: 2px solid #3b3a36;
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .rating-item:last-child {
@@ -272,36 +282,49 @@ onLoad((options) => {
 }
 
 .rating-again {
-  background-color: #b96a5b;
+  background-color: var(--ld-danger);
 }
 
 .rating-hard {
-  background-color: #c98f4e;
+  background-color: var(--ld-warn);
 }
 
 .rating-good {
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .rating-label {
   display: block;
   font-size: 14px;
   font-weight: 700;
-  color: #fbf7ed;
+  color: var(--ld-on-accent);
 }
 
 .rating-interval {
   display: block;
   margin-top: 3px;
   font-size: 10px;
-  color: #fbf7ed;
+  color: var(--ld-on-accent);
 }
 
 .rating-xp {
   display: block;
   margin-top: 2px;
   font-size: 9px;
-  color: #fbf7ed;
+  color: var(--ld-on-accent);
+}
+
+/* 评分按钮底色各不同，文字色跟随各自底色 */
+.rating-again .rating-label,
+.rating-again .rating-interval,
+.rating-again .rating-xp {
+  color: var(--ld-on-danger);
+}
+
+.rating-hard .rating-label,
+.rating-hard .rating-interval,
+.rating-hard .rating-xp {
+  color: var(--ld-on-warn);
 }
 
 .summary {
@@ -313,7 +336,7 @@ onLoad((options) => {
   margin-top: 6px;
   font-size: 28px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .summary-grid {
@@ -326,8 +349,9 @@ onLoad((options) => {
   margin-right: 8px;
   padding: 12px 0;
   text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .summary-item:last-child {
@@ -338,14 +362,14 @@ onLoad((options) => {
   display: block;
   font-size: 22px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .summary-label {
   display: block;
   margin-top: 2px;
   font-size: 10px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .rating-counts {
@@ -356,15 +380,15 @@ onLoad((options) => {
 }
 
 .count-good {
-  color: #5d7355;
+  color: var(--ld-success);
 }
 
 .count-hard {
-  color: #a8703a;
+  color: var(--ld-warn-deep);
 }
 
 .count-again {
-  color: #a65446;
+  color: var(--ld-danger-strong);
 }
 
 .summary-actions > * {

@@ -20,6 +20,7 @@ async function seed(db: Awaited<ReturnType<typeof openTestDb>>['db']) {
   const task = await createTask(db, ctxAt(), {
     title: '提交周报',
     difficulty: 'hard',
+    tags: ['收尾阶段'],
   });
   await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
 
@@ -41,7 +42,7 @@ async function seed(db: Awaited<ReturnType<typeof openTestDb>>['db']) {
 describe('export / import', () => {
   it('round-trips events, level, tasks and memory state', async () => {
     const { db: source } = await openTestDb('dev-a');
-    const { card, review } = await seed(source);
+    const { card, review, task } = await seed(source);
 
     const bundle = await exportBundle(source, ctxAt(T0 + DAY));
     expect(bundle.format).toBe('listdungeon.export');
@@ -80,6 +81,11 @@ describe('export / import', () => {
       ),
     );
     expect(importedCard?.is_favorite).toBe(1);
+
+    const importedTask = await target.read((tx) =>
+      tx.get<{ tags: string }>('SELECT tags FROM task WHERE id = ?', [task.id]),
+    );
+    expect(importedTask?.tags).toBe('["收尾阶段"]');
 
     const today = await readTodaySummary(target, '2026-11-29');
     expect(today).toMatchObject({

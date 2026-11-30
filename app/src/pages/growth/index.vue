@@ -4,9 +4,14 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
+import TabBar from '@/components/TabBar.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import { useGrowthStore } from '@/stores/growth';
+import { useTabNavStore } from '@/stores/tabNav';
 import type { DailyStat } from '@/domain/types';
 
+const theme = usePageTheme();
+const tabNav = useTabNavStore();
 const growth = useGrowthStore();
 const { data, loading, error } = storeToRefs(growth);
 
@@ -88,12 +93,13 @@ function goQuest(): void {
 }
 
 onShow(() => {
+  tabNav.show('growth');
   void growth.load();
 });
 </script>
 
 <template>
-  <view class="ld-page growth-page">
+  <view class="ld-page growth-page has-tabbar" :class="theme.themeClass">
     <text class="ld-eyebrow">GROWTH / 最近 30 天</text>
     <text class="ld-title">成长</text>
     <text class="ld-sub">等级是积累刻度，不提供数值加成。</text>
@@ -234,6 +240,8 @@ onShow(() => {
 
       <text class="ld-footer">做完有经验，记住有成长</text>
     </template>
+
+    <TabBar />
   </view>
 </template>
 
@@ -245,7 +253,7 @@ onShow(() => {
 .hud-level {
   font-size: 24px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .hud-meta {
@@ -256,7 +264,7 @@ onShow(() => {
 
 .hud-meta-text {
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .stat-grid {
@@ -267,18 +275,19 @@ onShow(() => {
 .panel {
   margin-top: 16px;
   padding: 16px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .panel-title {
   display: block;
   font-size: 15px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .panel-text {
@@ -286,7 +295,7 @@ onShow(() => {
   margin: 8px 0 14px;
   font-size: 12px;
   line-height: 1.6;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .section {
@@ -298,12 +307,12 @@ onShow(() => {
   align-items: baseline;
   justify-content: space-between;
   padding-bottom: 6px;
-  border-bottom: 2px solid #3b3a36;
+  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .section-hint {
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .source-row {
@@ -318,18 +327,18 @@ onShow(() => {
 
 .source-label {
   font-size: 12px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .source-xp {
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .bar {
   height: 10px;
-  background-color: #e3dccd;
-  border: 1px solid #d8cfc0;
+  background-color: var(--ld-track);
+  border: 1px solid var(--ld-line);
 }
 
 .bar-fill {
@@ -337,15 +346,15 @@ onShow(() => {
 }
 
 .is-task {
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .is-review {
-  background-color: #6b8a8a;
+  background-color: var(--ld-accent-2);
 }
 
 .is-other {
-  background-color: #a65d4e;
+  background-color: var(--ld-danger-text);
 }
 
 .heatmap {
@@ -358,25 +367,25 @@ onShow(() => {
   width: 15%;
   height: 24px;
   margin: 0 0.8% 5px;
-  background-color: #e3dccd;
-  border: 1px solid #d8cfc0;
+  background-color: var(--ld-track);
+  border: 1px solid var(--ld-line);
 }
 
 .heat-cell.is-active {
-  background-color: #9aae8f;
-  border-color: #6b7f63;
+  background-color: var(--ld-accent-strong);
+  border-color: var(--ld-accent);
 }
 
 .heat-cell.is-strong {
-  background-color: #5f7355;
-  border-color: #4f6149;
+  background-color: var(--ld-accent-dark);
+  border-color: var(--ld-accent-deep);
 }
 
 .heat-caption {
   display: block;
   margin-top: 4px;
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .trend {
@@ -402,17 +411,17 @@ onShow(() => {
 
 .trend-bar {
   width: 58%;
-  background-color: #d8cfc0;
+  background-color: var(--ld-line);
 }
 
 .trend-bar.is-active {
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .trend-label {
   margin-top: 4px;
   font-size: 9px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .mastery-row {
@@ -424,25 +433,25 @@ onShow(() => {
 .mastery-label {
   width: 38px;
   font-size: 11px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .mastery-track {
   flex: 1;
   height: 10px;
-  background-color: #e3dccd;
-  border: 1px solid #d8cfc0;
+  background-color: var(--ld-track);
+  border: 1px solid var(--ld-line);
 }
 
 .mastery-fill {
   height: 100%;
-  background-color: #6b8a8a;
+  background-color: var(--ld-accent-2);
 }
 
 .mastery-count {
   width: 32px;
   text-align: right;
   font-size: 11px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 </style>

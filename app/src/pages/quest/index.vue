@@ -1,18 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
 import TaskSteps from '@/components/TaskSteps.vue';
+import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
+import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestStore } from '@/stores/quest';
-import { xpForTask } from '@/domain/xp';
+import { useTabNavStore } from '@/stores/tabNav';
+import { parseTaskTags } from '@/domain/taskMeta';
+import { xpForDifficultyValue } from '@/domain/xp';
+import { fireLevelUpConfetti } from '@/platform/confetti';
 import type { TaskListItem } from '@/data/services/taskService';
 
+const theme = usePageTheme();
 const quest = useQuestStore();
+const tabNav = useTabNavStore();
 const { tasks, openTasks, doneTasks, character, loading, busy, error, toast } =
   storeToRefs(quest);
+
+watch(
+  () => quest.levelUp,
+  (value) => {
+    if (value) fireLevelUpConfetti(theme.theme);
+  },
+);
+
+/** 每次进入讨伐页随机换一句，避免连续两句重复。 */
+const MOTTOS = [
+  '今天先完成一件小事。',
+  '先做五分钟，剩下的会自己动起来。',
+  '进度不是速度，是别停下。',
+  '一次只讨伐一个目标。',
+  '完成得丑，也比半途而废强。',
+  '把大目标拆成今天能做的一步。',
+  '现在开始，永远比等会儿早。',
+  '不用等状态好，先开始就好。',
+  '积累不是加法，是复利。',
+  '今天的一小步，是明天的底气。',
+  '别和昨天比情绪，和昨天比行动。',
+  '能完成的小事，胜过计划中的大事。',
+];
+
+const mottoIndex = ref(Math.floor(Math.random() * MOTTOS.length));
+const motto = computed(() => MOTTOS[mottoIndex.value] ?? MOTTOS[0]);
+
+function rollMotto(): void {
+  if (MOTTOS.length <= 1) return;
+  let next = mottoIndex.value;
+  while (next === mottoIndex.value) {
+    next = Math.floor(Math.random() * MOTTOS.length);
+  }
+  mottoIndex.value = next;
+}
 
 const {
   order: dragOrder,
@@ -39,24 +81,35 @@ const displayOpenTasks = computed(() => {
     .filter((task): task is TaskListItem => Boolean(task));
 });
 
-function onOpenRowClick(task: TaskListItem): void {
+function onRowClick(task: TaskListItem): void {
   if (suppressClick()) return;
   void quest.toggleTask(task);
+}
+
+interface RowChip {
+  key: string;
+  text: string;
+}
+
+/** 主页行只带标签，截止、备注和子步骤仍按原有方式展示。 */
+function rowChips(task: TaskListItem): RowChip[] {
+  return parseTaskTags(task.tags)
+    .slice(0, 3)
+    .map((tag) => ({ key: `tag-${tag}`, text: tag }));
 }
 
 function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
 }
 
+function taskXp(task: TaskListItem): number {
+  return xpForDifficultyValue(task.difficulty);
+}
+
 function openEdit(task: TaskListItem): void {
   uni.navigateTo({
     url: `/pages/quest/editor?mode=edit&id=${task.id}`,
   });
-}
-
-function taskXp(task: TaskListItem): number {
-  const value = task.difficulty;
-  return xpForTask(value === 'easy' || value === 'hard' ? value : 'normal');
 }
 
 function openTaskActions(task: TaskListItem): void {
@@ -88,18 +141,32 @@ async function removeTask(task: TaskListItem): Promise<void> {
 }
 
 onShow(() => {
+  tabNav.show('quest');
+  rollMotto();
   void quest.init();
 });
 </script>
 
 <template>
-  <view class="ld-page quest-page" :class="{ 'drag-active': draggingId }">
+  <view
+    class="ld-page quest-page has-tabbar"
+    :class="[theme.themeClass, { 'drag-active': draggingId }]"
+  >
     <view class="hero">
-      <text class="ld-eyebrow"
-        >LV.{{ character.level.level }} / 连续 {{ character.streak }} 天</text
-      >
-      <text class="ld-title">讨伐</text>
-      <text class="ld-sub">今天先完成一件小事。</text>
+      <view class="quest-head">
+        <view class="quest-head-copy">
+          <text class="ld-eyebrow"
+            >QUESTS / 待讨伐 {{ openTasks.length }} · 已讨伐
+            {{ doneTasks.length }}</text
+          >
+          <text class="ld-title">讨伐</text>
+          <text class="ld-sub">{{ motto }}</text>
+        </view>
+        <view class="quest-add" @click="openAddDialog">
+          <view class="quest-add-icon">+</view>
+          <text class="quest-add-text">发起讨伐</text>
+        </view>
+      </view>
 
       <view class="hud">
         <view class="hud-line">
@@ -121,6 +188,9 @@ onShow(() => {
             今日 {{ character.today.taskCount }} 项 ·
             {{ character.today.xpGained }} XP
           </text>
+          <text v-if="character.streak > 0" class="hud-streak"
+            >连续 {{ character.streak }} 天</text
+          >
         </view>
       </view>
     </view>
@@ -153,7 +223,7 @@ onShow(() => {
             'is-dragging': draggingId === task.id,
           }"
           :style="rowStyle(task.id)"
-          @click="onOpenRowClick(task)"
+          @click="onRowClick(task)"
           @longpress="onLongPress(task.id, $event)"
           @touchmove="onTouchMove($event)"
           @touchend="onTouchEnd"
@@ -165,6 +235,15 @@ onShow(() => {
             <view class="task-title-line">
               <text class="task-title">{{ task.title }}</text>
               <text class="task-xp">+{{ taskXp(task) }}</text>
+            </view>
+
+            <view v-if="rowChips(task).length" class="chip-row">
+              <text
+                v-for="chip in rowChips(task)"
+                :key="chip.key"
+                class="chip"
+                >{{ chip.text }}</text
+              >
             </view>
 
             <text v-if="task.note" class="task-note">{{ task.note }}</text>
@@ -179,7 +258,7 @@ onShow(() => {
         </view>
 
         <view v-if="openTasks.length === 0" class="empty-small">
-          没有待办。点下面「＋ 新增讨伐」，写下第一件事。
+          没有待办。点下面「＋ 发起讨伐」，写下第一件事。
         </view>
       </view>
 
@@ -193,7 +272,7 @@ onShow(() => {
           v-for="task in doneTasks"
           :key="task.id"
           class="task-row is-done"
-          @click="quest.toggleTask(task)"
+          @click="onRowClick(task)"
         >
           <view class="check is-checked">
             <text class="check-mark">✓</text>
@@ -201,6 +280,15 @@ onShow(() => {
           <view class="task-body">
             <view class="task-title-line">
               <text class="task-title">{{ task.title }}</text>
+            </view>
+
+            <view v-if="rowChips(task).length" class="chip-row">
+              <text
+                v-for="chip in rowChips(task)"
+                :key="chip.key"
+                class="chip"
+                >{{ chip.text }}</text
+              >
             </view>
 
             <text v-if="task.note" class="task-note">{{ task.note }}</text>
@@ -211,16 +299,9 @@ onShow(() => {
               @toggle="quest.toggleStep"
             />
           </view>
-          <text class="task-undo">撤销</text>
           <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
         </view>
       </view>
-    </view>
-
-    <text class="ld-footer">待办即讨伐，闪卡即技能</text>
-
-    <view class="bottom-bar">
-      <PixelButton block @click="openAddDialog">＋ 新增讨伐</PixelButton>
     </view>
 
     <view
@@ -237,14 +318,8 @@ onShow(() => {
           <text class="levelup-title">
             Lv.{{ quest.levelUp.from }} → Lv.{{ quest.levelUp.to }}
           </text>
-          <text class="levelup-sub">
-            这次行动带来 +{{ quest.levelUp.xp }} XP
-          </text>
           <text v-if="quest.levelUp.source" class="levelup-source">
             {{ quest.levelUp.source }}
-          </text>
-          <text class="levelup-note">
-            等级只记录长期积累，不提供数值加成。
           </text>
         </view>
         <PixelButton block @click="quest.dismissLevelUp()"
@@ -256,6 +331,8 @@ onShow(() => {
     <view v-if="toast" class="toast">
       <text class="toast-text">{{ toast.text }}</text>
     </view>
+
+    <TabBar />
   </view>
 </template>
 
@@ -268,19 +345,69 @@ onShow(() => {
   margin-bottom: 4px;
 }
 
+.quest-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.quest-head-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-add {
+  display: flex;
+  align-items: center;
+  margin: 22px 0 0 12px;
+  padding: 4px 14px 4px 4px;
+  background-color: var(--ld-add-bg);
+  border-radius: 999px;
+}
+
+.quest-add-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ld-add-ink);
+  background-color: var(--ld-add-circle);
+  border-radius: 999px;
+}
+
+.quest-add-text {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ld-add-ink);
+  white-space: nowrap;
+}
+
 .hud-level {
   font-size: 22px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .hud-today {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   margin-top: 8px;
 }
 
 .hud-today-text {
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
+}
+
+.hud-streak {
+  font-size: 12px;
+  color: var(--ld-accent);
 }
 
 .sections {
@@ -298,12 +425,12 @@ onShow(() => {
   justify-content: space-between;
   gap: 4px 8px;
   padding-bottom: 6px;
-  border-bottom: 2px solid #3b3a36;
+  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .section-count {
   font-size: 11px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .section-hint {
@@ -311,22 +438,22 @@ onShow(() => {
   padding-left: 10px;
   font-size: 10px;
   letter-spacing: 1px;
-  color: #a8a094;
+  color: var(--ld-disabled);
 }
 
 .task-row {
   display: flex;
   align-items: flex-start;
   padding: 12px 2px;
-  border-bottom: 1px dashed #d8cfc0;
+  border-bottom: 1px dashed var(--ld-line);
 }
 
 .task-row.is-dragging {
   position: relative;
   z-index: 20;
-  background-color: #fbf7ed;
+  background-color: var(--ld-panel);
   border-bottom-color: transparent;
-  box-shadow: 0 4px 0 rgba(59, 58, 54, 0.12);
+  box-shadow: 0 4px 0 var(--ld-shadow);
   opacity: 0.96;
 }
 
@@ -348,45 +475,41 @@ onShow(() => {
   height: 18px;
   margin-right: 10px;
   flex-shrink: 0;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .check.is-checked {
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .check-mark {
   font-size: 11px;
   line-height: 1;
-  color: #fbf7ed;
+  color: var(--ld-on-accent);
 }
 
 .task-title {
   flex: 1;
   font-size: 14px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .is-done .task-title {
-  color: #8a8175;
+  color: var(--ld-muted);
   text-decoration: line-through;
 }
 
 .task-xp {
   margin-left: 8px;
+  flex-shrink: 0;
   font-size: 12px;
-  color: #6f6a60;
-}
-
-.task-undo {
-  margin-left: 8px;
-  font-size: 11px;
-  color: #a65d4e;
+  color: var(--ld-text-soft);
 }
 
 .task-menu {
@@ -394,7 +517,7 @@ onShow(() => {
   padding: 0 4px;
   font-size: 14px;
   line-height: 1;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .task-body {
@@ -412,9 +535,13 @@ onShow(() => {
   margin-top: 3px;
   font-size: 11px;
   line-height: 1.4;
-  color: #8a8175;
+  color: var(--ld-muted);
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+
+.task-body .chip-row {
+  margin-top: 4px;
 }
 
 .empty,
@@ -422,7 +549,7 @@ onShow(() => {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .levelup-overlay {
@@ -436,18 +563,19 @@ onShow(() => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background-color: rgba(59, 58, 54, 0.55);
+  background-color: var(--ld-mask);
 }
 
 .levelup-card {
   width: 100%;
   max-width: 360px;
   padding: 16px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .levelup-head {
@@ -455,27 +583,19 @@ onShow(() => {
   align-items: center;
   justify-content: space-between;
   padding-bottom: 10px;
-  border-bottom: 2px solid #3b3a36;
+  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .levelup-card-title {
   font-size: 16px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .levelup-close {
   padding: 0 4px;
   font-size: 20px;
   line-height: 1;
-  color: #8a8175;
-}
-
-.levelup-note {
-  display: block;
-  margin-top: 10px;
-  font-size: 11px;
-  line-height: 1.6;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 </style>

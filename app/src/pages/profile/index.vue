@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { onShow } from '@dcloudio/uni-app';
 import { onMounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import TabBar from '@/components/TabBar.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import { useSettingsStore } from '@/stores/settings';
+import { THEME_OPTIONS } from '@/stores/theme';
+import { useTabNavStore } from '@/stores/tabNav';
 import {
   probeNativeReminder,
   reminderSupportText,
@@ -31,6 +36,9 @@ const showImport = ref(false);
 const importText = ref('');
 
 const settingsStore = useSettingsStore();
+const theme = usePageTheme();
+const tabNav = useTabNavStore();
+const themeOptions = THEME_OPTIONS;
 const {
   settings,
   saving: settingsSaving,
@@ -234,10 +242,14 @@ onMounted(() => {
   void refreshStatus();
   void settingsStore.load();
 });
+
+onShow(() => {
+  tabNav.show('profile');
+});
 </script>
 
 <template>
-  <view class="ld-page">
+  <view class="ld-page has-tabbar" :class="theme.themeClass">
     <text class="ld-eyebrow">LISTDUNGEON / M2</text>
     <text class="ld-title">我的</text>
     <text class="ld-sub">本地优先：未登录也能完整使用，云同步放到 P1。</text>
@@ -249,6 +261,33 @@ onMounted(() => {
         <text class="status-text">{{ status }}</text>
       </view>
       <text class="status-detail">{{ detail }}</text>
+    </view>
+
+    <view class="ld-panel">
+      <text class="ld-panel-title">外观配色</text>
+      <view class="theme-row">
+        <view
+          v-for="item in themeOptions"
+          :key="item.id"
+          class="theme-card"
+          :class="{ 'is-active': theme.theme === item.id }"
+          @click="theme.setTheme(item.id)"
+        >
+          <view class="theme-swatches">
+            <view
+              v-for="(color, index) in item.swatches"
+              :key="`${item.id}-${index}`"
+              class="theme-swatch"
+              :style="{ backgroundColor: color }"
+            />
+          </view>
+          <text class="theme-name">{{ item.name }}</text>
+          <text class="theme-hint">{{ item.hint }}</text>
+        </view>
+      </view>
+      <text class="setting-note">
+        只改变界面配色，不影响任务、卡片与等级数据。
+      </text>
     </view>
 
     <view class="ld-panel">
@@ -382,6 +421,8 @@ onMounted(() => {
         </PixelButton>
       </view>
     </PixelModal>
+
+    <TabBar />
   </view>
 </template>
 
@@ -395,21 +436,22 @@ onMounted(() => {
   width: 10px;
   height: 10px;
   margin-right: 10px;
-  border: 2px solid #3b3a36;
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .status-ok {
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 
 .status-off {
-  background-color: #b96a5b;
+  background-color: var(--ld-danger);
 }
 
 .status-text {
   font-size: 14px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .status-detail {
@@ -417,7 +459,7 @@ onMounted(() => {
   margin-top: 8px;
   font-size: 12px;
   line-height: 1.6;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .panel-head {
@@ -426,9 +468,61 @@ onMounted(() => {
   justify-content: space-between;
 }
 
+.theme-row {
+  display: flex;
+}
+
+.theme-card {
+  flex: 1;
+  margin-right: 8px;
+  padding: 8px;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.theme-card:last-child {
+  margin-right: 0;
+}
+
+.theme-card.is-active {
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
+}
+
+.theme-swatches {
+  display: flex;
+}
+
+.theme-swatch {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  border: 1px solid var(--ld-ink);
+}
+
+.theme-swatch:last-child {
+  margin-right: 0;
+}
+
+.theme-name {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ld-ink);
+}
+
+.theme-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  line-height: 1.4;
+  color: var(--ld-muted);
+}
+
 .saved-hint {
   font-size: 10px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .setting-row {
@@ -436,7 +530,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 10px 0;
-  border-top: 1px dashed #d8cfc0;
+  border-top: 1px dashed var(--ld-line);
 }
 
 .panel-head + .setting-row {
@@ -450,19 +544,19 @@ onMounted(() => {
 .setting-label {
   display: block;
   font-size: 13px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .setting-hint {
   display: block;
   margin-top: 2px;
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .reminder-test {
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .step-btn {
@@ -471,8 +565,9 @@ onMounted(() => {
   text-align: center;
   line-height: 24px;
   font-size: 16px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .step-value {
@@ -480,12 +575,12 @@ onMounted(() => {
   text-align: center;
   font-size: 14px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .setting-block {
   padding-top: 10px;
-  border-top: 1px dashed #d8cfc0;
+  border-top: 1px dashed var(--ld-line);
 }
 
 .retention-row {
@@ -498,8 +593,9 @@ onMounted(() => {
   margin-right: 6px;
   padding: 7px 0;
   text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .retention-chip:last-child {
@@ -507,13 +603,13 @@ onMounted(() => {
 }
 
 .retention-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
 }
 
 .retention-label {
   font-size: 10px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .setting-note {
@@ -521,14 +617,14 @@ onMounted(() => {
   margin-top: 8px;
   font-size: 10px;
   line-height: 1.5;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .setting-error {
   display: block;
   margin-top: 8px;
   font-size: 11px;
-  color: #a65d4e;
+  color: var(--ld-danger-text);
 }
 
 .data-note {
@@ -536,7 +632,7 @@ onMounted(() => {
   margin-bottom: 12px;
   font-size: 12px;
   line-height: 1.6;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .data-actions > * {
@@ -548,7 +644,7 @@ onMounted(() => {
   margin-top: 2px;
   font-size: 11px;
   line-height: 1.5;
-  color: #5d7355;
+  color: var(--ld-success);
 }
 
 .data-meta {
@@ -559,18 +655,19 @@ onMounted(() => {
 
 .data-meta-text {
   font-size: 10px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .backup-textarea {
   width: 100%;
   height: 180px;
   padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 11px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .backup-textarea :deep(textarea) {
@@ -578,7 +675,7 @@ onMounted(() => {
   height: 100%;
   font-size: 11px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
   background-color: transparent;
 }
 
@@ -587,7 +684,7 @@ onMounted(() => {
   margin-top: 8px;
   font-size: 11px;
   line-height: 1.5;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .backup-actions {

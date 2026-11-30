@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -175,6 +175,12 @@ export async function migrate(raw: RawSql): Promise<void> {
          ON card(is_favorite, favorite_order)`,
     );
     await writeVersion(raw, 6);
+  }
+
+  if (current < 7) {
+    // v7：任务自定义标签；标签以 JSON 数组保存。
+    await addColumnIfMissing(raw, 'task', 'tags', "TEXT NOT NULL DEFAULT '[]'");
+    await writeVersion(raw, 7);
   }
 }
 

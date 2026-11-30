@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import {
   createTask,
   updateTask,
   type TaskStepInput,
 } from '@/data/commands/taskCommands';
 import { getTaskDetail, type TaskListItem } from '@/data/services/taskService';
+import {
+  MAX_TASK_TAG_LENGTH,
+  MAX_TASK_TAGS,
+  parseTaskTags,
+} from '@/domain/taskMeta';
 import type { Difficulty } from '@/domain/types';
 import {
   REPEAT_LABELS,
@@ -29,6 +35,7 @@ interface StepDraft {
 }
 
 const mode = ref<'create' | 'edit'>('create');
+const theme = usePageTheme();
 const taskId = ref('');
 const loading = ref(true);
 const busy = ref(false);
@@ -36,6 +43,8 @@ const error = ref('');
 
 const title = ref('');
 const difficulty = ref<Difficulty>('normal');
+const tags = ref<string[]>([]);
+const tagDraft = ref('');
 const dueDate = ref('');
 const remindAt = ref<number | null>(null);
 const repeatRule = ref('none');
@@ -57,6 +66,13 @@ const difficultyOptions: Array<{
   { value: 'normal', label: '标准', xp: 20 },
   { value: 'hard', label: '困难', xp: 40 },
 ];
+
+const difficultyIndex = computed(() =>
+  Math.max(
+    0,
+    difficultyOptions.findIndex((option) => option.value === difficulty.value),
+  ),
+);
 
 const repeatRules: RepeatRule[] = [
   'none',
@@ -107,6 +123,8 @@ function fillForm(task: TaskListItem | null): void {
     task?.difficulty === 'easy' || task?.difficulty === 'hard'
       ? task.difficulty
       : 'normal';
+  tags.value = parseTaskTags(task?.tags);
+  tagDraft.value = '';
   dueDate.value = task?.due_at ? localDate(task.due_at, getTimeZone()) : '';
   remindAt.value = task?.remind_at ?? null;
   repeatRule.value = task?.repeat_rule ?? 'none';
@@ -138,6 +156,7 @@ async function loadTask(): Promise<void> {
     error.value = messageOf(errorValue);
   } finally {
     loading.value = false;
+    void setupReveal();
   }
 }
 
@@ -270,6 +289,18 @@ function addStep(): void {
   stepDraft.value = '';
 }
 
+function addTag(): void {
+  const tag = tagDraft.value.trim();
+  if (!tag) return;
+  if (tags.value.length >= MAX_TASK_TAGS) return;
+  if (!tags.value.includes(tag)) tags.value.push(tag);
+  tagDraft.value = '';
+}
+
+function removeTag(index: number): void {
+  tags.value.splice(index, 1);
+}
+
 function removeStep(index: number): void {
   steps.value.splice(index, 1);
 }
@@ -300,6 +331,7 @@ async function submit(): Promise<void> {
       await createTask(db, makeCommandContext(), {
         title: trimmedTitle,
         difficulty: difficulty.value,
+        tags: tags.value,
         dueAt,
         remindAt: remindAt.value,
         repeatRule: repeatRule.value,
@@ -311,6 +343,7 @@ async function submit(): Promise<void> {
         taskId: taskId.value,
         title: trimmedTitle,
         difficulty: difficulty.value,
+        tags: tags.value,
         dueAt,
         remindAt: remindAt.value,
         repeatRule: repeatRule.value,
@@ -345,21 +378,65 @@ onLoad((options) => {
     loading.value = false;
   }
 });
+
+let revealObserver: IntersectionObserver | null = null;
+
+/** 表单字段进入视口时淡入上移；无 IntersectionObserver 或减少动态时不处理。 */
+async function setupReveal(): Promise<void> {
+  revealObserver?.disconnect();
+  revealObserver = null;
+
+  if (
+    typeof window === 'undefined' ||
+    typeof IntersectionObserver === 'undefined'
+  ) {
+    return;
+  }
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    return;
+  }
+
+  await nextTick();
+  const sections = document.querySelectorAll('.editor-page .form-section');
+  if (sections.length === 0) return;
+
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-visible');
+        revealObserver?.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.1, rootMargin: '0px 0px -6% 0px' },
+  );
+  sections.forEach((section) => revealObserver?.observe(section));
+}
+
+onMounted(() => {
+  void setupReveal();
+});
+
+onUnmounted(() => {
+  revealObserver?.disconnect();
+  revealObserver = null;
+});
 </script>
 
 <template>
-  <view class="ld-page editor-page">
-    <view class="top-line">
-      <text class="back" @click="goBack">← 返回</text>
-      <text class="ld-eyebrow">
-        {{ mode === 'create' ? 'NEW QUEST' : 'EDIT QUEST' }}
-      </text>
+  <view class="ld-page editor-page" :class="theme.themeClass">
+    <view class="editor-head">
+      <text class="head-action" @click="goBack">取消</text>
+      <text class="head-title">{{
+        mode === 'create' ? '新增讨伐' : '编辑任务'
+      }}</text>
+      <text
+        class="head-action is-strong"
+        :class="{ 'is-disabled': !title.trim() || busy || loading }"
+        @click="submit"
+        >{{ mode === 'create' ? '完成' : '保存' }}</text
+      >
     </view>
-
-    <text class="ld-title">
-      {{ mode === 'create' ? '新增讨伐' : '编辑任务' }}
-    </text>
-    <text class="ld-sub">标题必填，其余都可以晚点补。</text>
 
     <view v-if="loading" class="empty">正在加载任务…</view>
 
@@ -369,273 +446,473 @@ onLoad((options) => {
     </view>
 
     <view v-else class="form-body">
-      <input
-        v-model="title"
-        class="pixel-input"
-        placeholder="要讨伐什么？"
-        :maxlength="60"
-      />
+      <view class="form-section">
+        <text class="field-label">标题</text>
+        <input
+          v-model="title"
+          class="form-input"
+          placeholder="要讨伐什么？"
+          :maxlength="60"
+        />
+      </view>
 
-      <text class="field-label">难度与经验</text>
-      <view class="seg">
-        <view
-          v-for="option in difficultyOptions"
-          :key="option.value"
-          class="seg-item"
-          :class="{ 'is-active': difficulty === option.value }"
-          @click="difficulty = option.value"
-        >
-          <text class="seg-label">{{ option.label }}</text>
-          <text class="seg-xp">+{{ option.xp }} XP</text>
+      <view class="form-section">
+        <text class="field-label">描述</text>
+        <textarea
+          v-model="note"
+          class="form-textarea"
+          placeholder="补充目标、材料或背景（可选）"
+          :maxlength="300"
+        />
+      </view>
+
+      <view class="form-section section-subtasks">
+        <view class="field-head">
+          <text class="field-label is-inline">子讨伐</text>
+          <text v-if="steps.length" class="field-count"
+            >{{ steps.length }} 步</text
+          >
+        </view>
+        <view class="form-card">
+          <view
+            v-for="(step, index) in steps"
+            :key="step.id ?? index"
+            class="step-row"
+          >
+            <view
+              class="step-check"
+              :class="{ 'is-done': step.done }"
+              @click="toggleStep(step)"
+            >
+              <text v-if="step.done" class="step-mark">✓</text>
+            </view>
+            <input v-model="step.title" class="step-input" :maxlength="60" />
+            <text class="step-remove" @click="removeStep(index)">×</text>
+          </view>
+          <view class="add-row">
+            <view class="add-icon" @click="addStep">+</view>
+            <input
+              v-model="stepDraft"
+              class="add-input"
+              placeholder="添加子任务"
+              :maxlength="60"
+              confirm-type="done"
+              @confirm="addStep"
+            />
+          </view>
         </view>
       </view>
 
-      <view class="meta-row" @click="chooseReminder">
-        <text class="meta-label">提醒我</text>
-        <text class="meta-value">{{ reminderText(remindAt) }}</text>
-        <text class="meta-arrow">›</text>
-      </view>
-
-      <view v-if="showCustomRemind" class="custom-remind">
-        <picker mode="date" :value="remindDate" @change="onRemindDate">
-          <view class="date-chip">{{ remindDate }}</view>
-        </picker>
-        <picker mode="time" :value="remindTime" @change="onRemindTime">
-          <view class="date-chip">{{ remindTime }}</view>
-        </picker>
-        <text class="custom-confirm" @click="applyCustomReminder">确定</text>
-      </view>
-
-      <view class="meta-row">
-        <text class="meta-label">截止日期</text>
-        <picker
-          class="meta-picker"
-          mode="date"
-          :value="dueDate"
-          @change="onDueChange"
-        >
-          <text class="meta-value">{{ dueDate || '添加截止日期' }}</text>
-        </picker>
-        <text v-if="dueDate" class="meta-clear" @click.stop="dueDate = ''">
-          清除
-        </text>
-      </view>
-
-      <view class="meta-row" @click="chooseRepeat">
-        <text class="meta-label">重复</text>
-        <text class="meta-value">{{ repeatText() }}</text>
-        <text class="meta-arrow">›</text>
-      </view>
-
-      <view v-if="repeatRule.startsWith('custom:')" class="custom-repeat">
-        <view class="custom-repeat-row">
-          <text class="custom-label">每</text>
-          <view class="stepper">
-            <text class="step-btn" @click="adjustCustomInterval(-1)">−</text>
-            <text class="step-value">{{ customInterval }}</text>
-            <text class="step-btn" @click="adjustCustomInterval(1)">＋</text>
-          </view>
-          <view class="unit-row">
-            <view
-              v-for="unit in customUnits"
-              :key="unit.value"
-              class="unit-chip"
-              :class="{ 'is-active': customUnit === unit.value }"
-              @click="setCustomUnit(unit.value)"
+      <view class="form-section">
+        <view class="field-grid">
+          <view class="field-col">
+            <text class="field-label">截止日期</text>
+            <picker
+              class="field-picker"
+              mode="date"
+              :value="dueDate"
+              @change="onDueChange"
             >
-              <text class="unit-label">{{ unit.label }}</text>
+              <view class="form-pill" :class="{ 'is-empty': !dueDate }">
+                <text class="pill-text">{{ dueDate || '未设置' }}</text>
+                <text class="pill-arrow">›</text>
+              </view>
+            </picker>
+            <text v-if="dueDate" class="field-clear" @click="dueDate = ''"
+              >清除</text
+            >
+          </view>
+          <view class="field-col">
+            <text class="field-label">提醒</text>
+            <view
+              class="form-pill"
+              :class="{ 'is-empty': remindAt === null }"
+              @click="chooseReminder"
+            >
+              <text class="pill-text">{{ reminderText(remindAt) }}</text>
+              <text class="pill-arrow">›</text>
             </view>
           </view>
         </view>
-        <text class="form-hint">
-          每 {{ customInterval }} {{ unitLabel(customUnit) }}生成下期任务
-        </text>
-      </view>
-
-      <textarea
-        v-model="note"
-        class="pixel-textarea"
-        placeholder="备注（可选）"
-        :maxlength="300"
-      />
-
-      <view class="step-head">
-        <text class="field-label">多步骤（可选）</text>
-        <text v-if="steps.length" class="step-count"
-          >{{ steps.length }} 步</text
-        >
-      </view>
-
-      <view class="step-list">
-        <view
-          v-for="(step, index) in steps"
-          :key="step.id ?? index"
-          class="step-row"
-        >
-          <view
-            class="step-check"
-            :class="{ 'is-done': step.done }"
-            @click="toggleStep(step)"
-          >
-            <text v-if="step.done" class="step-mark">✓</text>
-          </view>
-          <input v-model="step.title" class="step-input" :maxlength="60" />
-          <text class="step-remove" @click="removeStep(index)">×</text>
+        <view v-if="showCustomRemind" class="custom-remind">
+          <picker mode="date" :value="remindDate" @change="onRemindDate">
+            <view class="date-chip">{{ remindDate }}</view>
+          </picker>
+          <picker mode="time" :value="remindTime" @change="onRemindTime">
+            <view class="date-chip">{{ remindTime }}</view>
+          </picker>
+          <text class="custom-confirm" @click="applyCustomReminder">确定</text>
         </view>
       </view>
 
-      <view class="step-add-row">
-        <input
-          v-model="stepDraft"
-          class="step-add-input"
-          placeholder="添加一个步骤"
-          :maxlength="60"
-          confirm-type="done"
-          @confirm="addStep"
-        />
-        <text class="step-add-btn" @click="addStep">添加</text>
+      <view class="form-section">
+        <text class="field-label">重复</text>
+        <view
+          class="form-pill"
+          :class="{ 'is-empty': repeatRule === 'none' }"
+          @click="chooseRepeat"
+        >
+          <text class="pill-text">{{ repeatText() }}</text>
+          <text class="pill-arrow">›</text>
+        </view>
+
+        <view v-if="repeatRule.startsWith('custom:')" class="custom-repeat">
+          <view class="custom-repeat-row">
+            <text class="custom-label">每</text>
+            <view class="stepper">
+              <text class="step-btn" @click="adjustCustomInterval(-1)">−</text>
+              <text class="step-value">{{ customInterval }}</text>
+              <text class="step-btn" @click="adjustCustomInterval(1)">＋</text>
+            </view>
+            <view class="unit-row">
+              <view
+                v-for="unit in customUnits"
+                :key="unit.value"
+                class="unit-chip"
+                :class="{ 'is-active': customUnit === unit.value }"
+                @click="setCustomUnit(unit.value)"
+              >
+                <text class="unit-label">{{ unit.label }}</text>
+              </view>
+            </view>
+          </view>
+          <text class="form-hint">
+            每 {{ customInterval }} {{ unitLabel(customUnit) }}生成下期任务
+          </text>
+        </view>
+      </view>
+
+      <view class="form-section">
+        <text class="field-label">难度与经验</text>
+        <view class="seg-track">
+          <view
+            class="seg-indicator"
+            :style="{ transform: `translateX(${difficultyIndex * 100}%)` }"
+          />
+          <view
+            v-for="option in difficultyOptions"
+            :key="option.value"
+            class="seg-item"
+            :class="{ 'is-active': difficulty === option.value }"
+            @click="difficulty = option.value"
+          >
+            <text class="seg-label">{{ option.label }}</text>
+            <text class="seg-xp">+{{ option.xp }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="form-section section-tags">
+        <text class="field-label">标签</text>
+        <view class="form-card tag-card">
+          <view v-if="tags.length" class="tag-list">
+            <text v-for="(tag, index) in tags" :key="tag" class="tag-chip">
+              {{ tag }}
+              <text class="tag-remove" @click="removeTag(index)">×</text>
+            </text>
+          </view>
+          <view class="add-row">
+            <view class="add-icon" @click="addTag">+</view>
+            <input
+              v-model="tagDraft"
+              class="add-input"
+              placeholder="添加标签"
+              :maxlength="MAX_TASK_TAG_LENGTH"
+              confirm-type="done"
+              @confirm="addTag"
+            />
+          </view>
+        </view>
+        <text class="form-hint">
+          最多 {{ MAX_TASK_TAGS }} 个，每个 {{ MAX_TASK_TAG_LENGTH }}
+          字；标签只影响展示，不改变经验。
+        </text>
       </view>
 
       <text v-if="error" class="form-error">{{ error }}</text>
-    </view>
-
-    <view class="bottom-bar">
-      <PixelButton
-        block
-        :disabled="!title.trim() || busy || loading"
-        @click="submit"
-      >
-        {{ mode === 'create' ? '加入今日' : '保存修改' }}
-      </PixelButton>
     </view>
   </view>
 </template>
 
 <style scoped>
 .editor-page {
-  padding-bottom: 110px;
+  padding-bottom: 28px;
 }
 
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 14px;
-  color: #3b3a36;
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
 }
 
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: #3b3a36;
-  background-color: transparent;
+.head-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ld-ink);
+}
+
+.head-action {
+  font-size: 15px;
+  color: var(--ld-accent);
+}
+
+.head-action.is-strong {
+  font-weight: 600;
+}
+
+.head-action.is-disabled {
+  color: var(--ld-muted);
+  opacity: 0.55;
 }
 
 .field-label {
   display: block;
-  margin: 14px 0 8px;
+  margin: 16px 0 8px;
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
-.seg {
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.field-head .field-label {
+  margin-bottom: 8px;
+}
+
+.field-count {
+  font-size: 10px;
+  color: var(--ld-muted);
+}
+
+.form-input {
+  height: 44px;
+  padding: 0 12px;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  font-size: 14px;
+  color: var(--ld-ink);
+}
+
+.form-input :deep(input) {
+  width: 100%;
+  height: 100%;
+  font-size: 14px;
+  color: var(--ld-ink);
+  background-color: transparent;
+}
+
+.form-textarea {
+  width: 100%;
+  height: 104px;
+  padding: 10px 12px;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ld-ink);
+}
+
+.form-textarea :deep(textarea) {
+  width: 100%;
+  height: 100%;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ld-ink);
+  background-color: transparent;
+}
+
+.form-card {
+  padding: 2px 12px 10px;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.field-grid {
   display: flex;
 }
 
-.seg-item {
+.field-col {
   flex: 1;
-  margin-right: 6px;
+  min-width: 0;
+}
+
+.field-col + .field-col {
+  margin-left: 10px;
+}
+
+.field-picker {
+  display: block;
+}
+
+.form-pill {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  font-size: 13px;
+  color: var(--ld-ink);
+}
+
+.form-pill.is-empty .pill-text {
+  color: var(--ld-muted);
+}
+
+.pill-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pill-arrow {
+  margin-left: 6px;
+  font-size: 16px;
+  color: var(--ld-muted);
+}
+
+.field-clear {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--ld-danger-text);
+}
+
+.seg-track {
+  position: relative;
+  display: flex;
+  padding: 4px;
+  background-color: var(--ld-bg-alt);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.seg-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 3);
+  background-color: var(--ld-accent-soft);
+  border-radius: var(--ld-radius);
+  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.seg-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex: 1;
   padding: 8px 0;
   text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
-}
-
-.seg-item:last-child {
-  margin-right: 0;
-}
-
-.seg-item.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
+  border-radius: var(--ld-radius);
 }
 
 .seg-label {
   display: block;
   font-size: 13px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .seg-xp {
-  display: block;
-  margin-top: 2px;
+  display: inline;
+  margin: 0 0 0 4px;
   font-size: 10px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
-.meta-row {
+.tag-card {
+  padding-bottom: 12px;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tag-chip {
+  padding: 2px 8px;
+  margin: 6px 6px 0 0;
+  font-size: 10px;
+  color: var(--ld-ink);
+  background-color: var(--ld-bg-alt);
+  border: 1px solid var(--ld-line);
+  border-radius: var(--ld-radius);
+}
+
+.tag-remove {
+  margin-left: 6px;
+  color: var(--ld-muted);
+}
+
+.add-row {
   display: flex;
   align-items: center;
-  padding: 11px 0;
-  border-top: 1px dashed #d8cfc0;
+  padding: 10px 0;
 }
 
-.meta-label {
-  width: 72px;
-  font-size: 12px;
-  color: #6f6a60;
-}
-
-.meta-value {
-  flex: 1;
-  font-size: 13px;
-  color: #3b3a36;
-}
-
-.meta-picker {
-  flex: 1;
-}
-
-.meta-arrow {
-  margin-left: 6px;
+.add-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 10px;
+  flex-shrink: 0;
   font-size: 16px;
-  color: #8a8175;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ld-panel);
+  background-color: var(--ld-ink);
+  border-radius: 999px;
 }
 
-.meta-clear {
-  margin-left: 8px;
-  font-size: 10px;
-  color: #a65d4e;
+.add-input {
+  flex: 1;
+  height: 34px;
+  font-size: 13px;
+  color: var(--ld-ink);
 }
 
 .custom-remind {
   display: flex;
   align-items: center;
-  margin: -2px 0 8px;
+  margin-top: 10px;
 }
 
 .date-chip {
   margin-right: 8px;
   padding: 8px 10px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 12px;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .custom-confirm {
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .custom-repeat {
-  margin: 8px 0 4px;
+  margin-top: 10px;
   padding: 10px;
-  background-color: #f6f1e5;
-  border: 2px solid #d8cfc0;
+  background-color: var(--ld-bg-alt);
+  border: var(--ld-stroke-w) solid var(--ld-line);
+  border-radius: var(--ld-radius);
 }
 
 .custom-repeat-row {
@@ -646,7 +923,7 @@ onLoad((options) => {
 .custom-label {
   margin-right: 6px;
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .step-btn {
@@ -655,8 +932,9 @@ onLoad((options) => {
   text-align: center;
   line-height: 22px;
   font-size: 15px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .step-value {
@@ -664,7 +942,7 @@ onLoad((options) => {
   text-align: center;
   font-size: 13px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .unit-row {
@@ -675,18 +953,43 @@ onLoad((options) => {
 .unit-chip {
   margin-right: 4px;
   padding: 3px 8px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .unit-chip.is-active {
-  background-color: #e6eadf;
-  box-shadow: inset 0 0 0 2px #6b7f63;
+  background-color: var(--ld-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ld-accent);
 }
 
 .unit-label {
   font-size: 11px;
-  color: #3b3a36;
+  color: var(--ld-ink);
+}
+
+.step-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--ld-line);
+}
+
+.step-row:first-child {
+  padding-top: 0;
+}
+
+.step-input {
+  flex: 1;
+  height: 30px;
+  font-size: 14px;
+  color: var(--ld-ink);
+}
+
+.step-remove {
+  padding: 0 4px;
+  font-size: 15px;
+  color: var(--ld-danger-text);
 }
 
 .form-hint {
@@ -694,94 +997,13 @@ onLoad((options) => {
   margin-top: 6px;
   font-size: 10px;
   line-height: 1.5;
-  color: #8a8175;
-}
-
-.pixel-textarea {
-  width: 100%;
-  height: 76px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #3b3a36;
-}
-
-.pixel-textarea :deep(textarea) {
-  width: 100%;
-  height: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #3b3a36;
-  background-color: transparent;
-}
-
-.step-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.step-count {
-  font-size: 10px;
-  color: #8a8175;
-}
-
-.step-list {
-  margin-bottom: 6px;
-}
-
-.step-row {
-  display: flex;
-  align-items: center;
-  padding: 6px 0;
-  border-bottom: 1px dashed #d8cfc0;
-}
-
-.step-input {
-  flex: 1;
-  height: 30px;
-  font-size: 14px;
-  color: #3b3a36;
-}
-
-.step-remove {
-  padding: 0 4px;
-  font-size: 15px;
-  color: #a65d4e;
-}
-
-.step-add-row {
-  display: flex;
-  align-items: center;
-  margin-top: 6px;
-}
-
-.step-add-input {
-  flex: 1;
-  height: 36px;
-  padding: 0 10px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
-  font-size: 12px;
-  color: #3b3a36;
-}
-
-.step-add-btn {
-  margin-left: 8px;
-  padding: 6px 10px;
-  font-size: 11px;
-  color: #fbf7ed;
-  background-color: #6b7f63;
-  border: 2px solid #3b3a36;
+  color: var(--ld-muted);
 }
 
 .form-error {
   display: block;
   margin-top: 8px;
   font-size: 11px;
-  color: #a65d4e;
+  color: var(--ld-danger-text);
 }
 </style>

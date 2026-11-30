@@ -21,12 +21,14 @@ const percent = computed(() => {
 <style scoped>
 .track {
   height: 12px;
-  background-color: #e3dccd;
-  border: 2px solid #3b3a36;
+  overflow: hidden;
+  background-color: var(--ld-track);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .fill {
   height: 100%;
-  background-color: #6b7f63;
+  background-color: var(--ld-accent);
 }
 </style>

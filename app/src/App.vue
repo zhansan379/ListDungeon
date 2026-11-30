@@ -8,6 +8,10 @@ import {
   probeNativeReminder,
   syncReminders,
 } from '@/platform/reminder';
+import { useThemeStore } from '@/stores/theme';
+
+const themeStore = useThemeStore();
+themeStore.syncChrome();
 
 function currentPlus():
   | { sqlite?: unknown; push?: any; android?: any }
@@ -65,7 +69,17 @@ function appReady(): void {
   setTimeout(consumeNativeReminderIntent, 600);
 }
 
+/** 隐藏原生 tabBar，底部改用 components/TabBar.vue 的悬浮胶囊。 */
+function hideNativeTabBar(): void {
+  try {
+    uni.hideTabBar({ animation: false, fail: () => undefined });
+  } catch {
+    // 非 tab 页或平台不支持时忽略
+  }
+}
+
 onLaunch(() => {
+  hideNativeTabBar();
   const plus = currentPlus();
   console.log('[ListDungeon] launch', {
     plus: Boolean(plus),
@@ -91,6 +105,7 @@ onLaunch(() => {
 });
 
 onShow(() => {
+  hideNativeTabBar();
   if (currentPlus()) {
     startReminderSync();
     setTimeout(consumeNativeReminderIntent, 300);
@@ -103,12 +118,40 @@ onShow(() => {
 </script>
 
 <style>
+@import './styles/theme.css';
 @import './styles/shared.css';
 
+/* #ifdef H5 */
+/* H5 的隐藏由 hideTabBar 负责，这里兜底避免首帧闪现 */
+uni-tabbar {
+  display: none !important;
+}
+/* #endif */
+
+/* 英文/数字用 Inter，中文用 Noto Sans SC 子集（GB2312 一级字 + 项目文案），
+   避免各平台落到雅黑/思源后字重差异过大。 */
+@font-face {
+  font-family: 'Inter';
+  src: url('./static/fonts/Inter-subset.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('./static/fonts/NotoSansSC-subset.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 page {
-  background-color: #f5f0e6;
-  color: #3b3a36;
-  font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif;
+  background-color: var(--ld-bg);
+  color: var(--ld-ink);
+  font-family:
+    'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
   overflow-x: hidden;
 }
 
@@ -136,13 +179,13 @@ button {
   margin-right: auto;
   margin-left: auto;
   padding: 52px 16px 28px;
-  background-color: #f5f0e6;
+  background-color: var(--ld-bg);
 }
 
 .ld-eyebrow {
   font-size: 11px;
   letter-spacing: 2px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .ld-title {
@@ -150,7 +193,7 @@ button {
   margin-top: 6px;
   font-size: 28px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .ld-sub {
@@ -158,17 +201,18 @@ button {
   margin-top: 6px;
   font-size: 13px;
   line-height: 1.6;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .ld-panel {
   margin-top: 18px;
   padding: 16px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .ld-panel-title {
@@ -176,12 +220,12 @@ button {
   margin-bottom: 10px;
   font-size: 15px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .ld-row {
   padding: 9px 0;
-  border-top: 1px dashed #d8cfc0;
+  border-top: 1px dashed var(--ld-line);
 }
 
 .ld-row:first-of-type {
@@ -191,7 +235,7 @@ button {
 .ld-row-text {
   font-size: 13px;
   line-height: 1.55;
-  color: #4a463f;
+  color: var(--ld-text);
 }
 
 .ld-footer {
@@ -199,6 +243,6 @@ button {
   text-align: center;
   font-size: 11px;
   letter-spacing: 1px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 </style>

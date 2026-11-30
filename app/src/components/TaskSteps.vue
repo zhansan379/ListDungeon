@@ -42,11 +42,11 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
   flex: 1;
   font-size: 14px;
   line-height: 1.5;
-  color: #4a463f;
+  color: var(--ld-text);
 }
 
 .step-title.is-done {
-  color: #8a8175;
+  color: var(--ld-muted);
   text-decoration: line-through;
 }
 
@@ -54,6 +54,6 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 </style>

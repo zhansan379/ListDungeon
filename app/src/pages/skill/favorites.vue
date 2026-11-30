@@ -4,9 +4,11 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
+import { usePageTheme } from '@/composables/usePageTheme';
 import type { FavoriteCard } from '@/data/services/favoriteService';
 import { useFavoriteStore } from '@/stores/favorite';
 
+const theme = usePageTheme();
 const favorite = useFavoriteStore();
 const { items, loading, busy, error } = storeToRefs(favorite);
 
@@ -55,7 +57,10 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page favorite-page" :class="{ 'drag-active': draggingId }">
+  <view
+    class="ld-page favorite-page"
+    :class="[theme.themeClass, { 'drag-active': draggingId }]"
+  >
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
@@ -130,14 +135,14 @@ onShow(() => {
   margin-top: 6px;
   font-size: 10px;
   letter-spacing: 1px;
-  color: #a8a094;
+  color: var(--ld-disabled);
 }
 
 .favorite-row {
   display: flex;
   align-items: flex-start;
   padding: 12px 0;
-  border-bottom: 1px dashed #d8cfc0;
+  border-bottom: 1px dashed var(--ld-line);
 }
 
 .favorite-row.is-dragging {
@@ -145,9 +150,9 @@ onShow(() => {
   z-index: 20;
   padding-right: 6px;
   padding-left: 6px;
-  background-color: #fbf7ed;
+  background-color: var(--ld-panel);
   border-bottom-color: transparent;
-  box-shadow: 0 4px 0 rgba(59, 58, 54, 0.12);
+  box-shadow: 0 4px 0 var(--ld-shadow);
   opacity: 0.96;
 }
 
@@ -164,7 +169,7 @@ onShow(() => {
 .favorite-deck {
   display: block;
   font-size: 10px;
-  color: #6b8a8a;
+  color: var(--ld-accent-2);
 }
 
 .favorite-front {
@@ -172,7 +177,7 @@ onShow(() => {
   margin-top: 4px;
   font-size: 15px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .favorite-back {
@@ -180,7 +185,7 @@ onShow(() => {
   margin-top: 3px;
   font-size: 12px;
   line-height: 1.5;
-  color: #8a8175;
+  color: var(--ld-muted);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -195,7 +200,7 @@ onShow(() => {
   display: block;
   font-size: 18px;
   line-height: 1;
-  color: #c98f4e;
+  color: var(--ld-warn);
 }
 
 .favorite-star.is-busy {
@@ -206,12 +211,12 @@ onShow(() => {
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 
 .empty-action {
   display: block;
   margin-top: 8px;
-  color: #6b7f63;
+  color: var(--ld-accent);
 }
 </style>

@@ -3,6 +3,7 @@ export interface TaskRow {
   title: string;
   note: string | null;
   difficulty: string;
+  tags: string;
   due_at: number | null;
   remind_at: number | null;
   repeat_rule: string;

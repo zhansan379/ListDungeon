@@ -1,5 +1,6 @@
 import { levelFromTotalXP } from '../../domain/level';
 import { nextOccurrence } from '../../domain/repeat';
+import { serializeTaskTags } from '../../domain/taskMeta';
 import { localDate } from '../../domain/time';
 import type { Difficulty, LevelInfo } from '../../domain/types';
 import { xpForTask } from '../../domain/xp';
@@ -33,6 +34,7 @@ export interface CreateTaskInput {
   title: string;
   note?: string | null;
   difficulty?: Difficulty;
+  tags?: string[];
   dueAt?: number | null;
   remindAt?: number | null;
   repeatRule?: string;
@@ -48,14 +50,15 @@ export interface TaskStepInput {
 async function insertTaskRow(tx: RawSql, row: TaskRow): Promise<void> {
   await tx.exec(
     `INSERT INTO task (
-       id, title, note, difficulty, due_at, remind_at, repeat_rule,
+       id, title, note, difficulty, tags, due_at, remind_at, repeat_rule,
        status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       row.id,
       row.title,
       row.note,
       row.difficulty,
+      row.tags,
       row.due_at,
       row.remind_at,
       row.repeat_rule,
@@ -206,6 +209,7 @@ export async function createTask(
     title,
     note: input.note ?? null,
     difficulty: input.difficulty ?? 'normal',
+    tags: serializeTaskTags(input.tags ?? []),
     due_at: input.dueAt ?? null,
     remind_at: input.remindAt ?? null,
     repeat_rule: input.repeatRule ?? 'none',
@@ -246,6 +250,7 @@ export interface UpdateTaskInput {
   title: string;
   note?: string | null;
   difficulty?: Difficulty;
+  tags?: string[];
   dueAt?: number | null;
   remindAt?: number | null;
   repeatRule?: string;
@@ -268,6 +273,8 @@ export async function updateTask(
     if (!task) throw new Error('TASK_NOT_FOUND');
 
     const difficulty = input.difficulty ?? asDifficulty(task.difficulty);
+    const tags =
+      input.tags !== undefined ? serializeTaskTags(input.tags) : task.tags;
     const note = input.note !== undefined ? input.note : task.note;
     const dueAt = input.dueAt !== undefined ? input.dueAt : task.due_at;
     const remindAt =
@@ -276,7 +283,7 @@ export async function updateTask(
 
     await tx.exec(
       `UPDATE task
-       SET title = ?, note = ?, difficulty = ?, due_at = ?,
+       SET title = ?, note = ?, difficulty = ?, tags = ?, due_at = ?,
            remind_at = ?, repeat_rule = ?,
            updated_at = ?, updated_by = ?, rev = rev + 1
        WHERE id = ?`,
@@ -284,6 +291,7 @@ export async function updateTask(
         title,
         note,
         difficulty,
+        tags,
         dueAt,
         remindAt,
         repeatRule,
@@ -304,6 +312,7 @@ export async function updateTask(
       title,
       note,
       difficulty,
+      tags,
       due_at: dueAt,
       remind_at: remindAt,
       repeat_rule: repeatRule,

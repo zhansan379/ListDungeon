@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
 import {
   deleteCard,
   moveCardToChapter,
@@ -16,6 +17,7 @@ import { formatDueLabel, formatRating } from '@/utils/cardFormat';
 import { messageOf } from '@/utils/error';
 
 const cardId = ref('');
+const theme = usePageTheme();
 const detail = ref<CardDetail | null>(null);
 const loading = ref(false);
 const busy = ref(false);
@@ -161,7 +163,7 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page card-page">
+  <view class="ld-page card-page" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 返回</text>
       <text class="ld-eyebrow">
@@ -303,11 +305,12 @@ onShow(() => {
 .card-panel {
   margin-top: 18px;
   padding: 18px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .meta-grid {
@@ -320,8 +323,9 @@ onShow(() => {
   margin-right: 8px;
   padding: 10px 0;
   text-align: center;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
 }
 
 .meta-item:last-child {
@@ -332,14 +336,14 @@ onShow(() => {
   display: block;
   font-size: 18px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .meta-label {
   display: block;
   margin-top: 2px;
   font-size: 10px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .meta-line {
@@ -350,7 +354,7 @@ onShow(() => {
   display: block;
   margin-top: 4px;
   font-size: 12px;
-  color: #6f6a60;
+  color: var(--ld-text-soft);
 }
 
 .actions {
@@ -366,11 +370,12 @@ onShow(() => {
   height: 84px;
   margin-bottom: 10px;
   padding: 10px 12px;
-  background-color: #fffdf7;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   font-size: 13px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .edit-textarea :deep(textarea) {
@@ -378,7 +383,7 @@ onShow(() => {
   height: 100%;
   font-size: 13px;
   line-height: 1.5;
-  color: #3b3a36;
+  color: var(--ld-ink);
   background-color: transparent;
 }
 </style>

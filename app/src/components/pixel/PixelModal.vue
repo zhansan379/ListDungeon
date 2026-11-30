@@ -33,18 +33,19 @@ const emit = defineEmits<{ close: [] }>();
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background-color: rgba(59, 58, 54, 0.55);
+  background-color: var(--ld-mask);
 }
 
 .modal {
   width: 100%;
   max-width: 360px;
   padding: 16px;
-  background-color: #fbf7ed;
-  border: 2px solid #3b3a36;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
   box-shadow:
-    inset -2px -2px 0 #d8cfc0,
-    inset 2px 2px 0 #fffdf7;
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .head {
@@ -52,20 +53,20 @@ const emit = defineEmits<{ close: [] }>();
   align-items: center;
   justify-content: space-between;
   padding-bottom: 10px;
-  border-bottom: 2px solid #3b3a36;
+  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .title {
   font-size: 16px;
   font-weight: 700;
-  color: #3b3a36;
+  color: var(--ld-ink);
 }
 
 .close {
   padding: 0 4px;
   font-size: 20px;
   line-height: 1;
-  color: #8a8175;
+  color: var(--ld-muted);
 }
 
 .body {

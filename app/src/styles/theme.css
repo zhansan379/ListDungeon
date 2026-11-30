@@ -1,0 +1,442 @@
+/**
+ * 主题色板：界面只引用语义变量，换肤只改这里。
+ * 默认「纸页」写在 body / .ld-page 上，body 或页面根节点加 .theme-* 覆盖。
+ * 注意：原生 tabBar 与页面底色由 stores/theme.ts 在运行时同步。
+ */
+
+body,
+.ld-page {
+  /* 底与面 */
+  --ld-bg: #f5f0e6;
+  --ld-bg-alt: #f6f1e5;
+  --ld-panel: #fbf7ed;
+  --ld-surface: #fffdf7;
+  /* 文字与描边 */
+  --ld-ink: #3b3a36;
+  --ld-text: #4a463f;
+  --ld-text-soft: #6f6a60;
+  --ld-muted: #8a8175;
+  --ld-faint: #b9b0a2;
+  --ld-disabled: #a8a094;
+  --ld-line: #d8cfc0;
+  --ld-track: #e3dccd;
+  --ld-bevel-dark: #d8cfc0;
+  /* 主色 */
+  --ld-accent: #6b7f63;
+  --ld-accent-strong: #9aae8f;
+  --ld-accent-dark: #5f7355;
+  --ld-accent-deep: #4f6149;
+  --ld-accent-soft: #e6eadf;
+  --ld-accent-2: #6b8a8a;
+  --ld-on-accent: #fbf7ed;
+  --ld-on-ink: #fbf7ed;
+  /* 状态色 */
+  --ld-success: #5d7355;
+  --ld-warn: #c98f4e;
+  --ld-warn-deep: #a8703a;
+  --ld-on-warn: #fbf7ed;
+  --ld-danger: #b96a5b;
+  --ld-danger-strong: #a65446;
+  --ld-danger-text: #a65d4e;
+  --ld-danger-deep: #7a3f34;
+  --ld-danger-soft: #f3e3dc;
+  --ld-on-danger: #fbf7ed;
+  /* 阴影 */
+  --ld-mask: rgba(59, 58, 54, 0.55);
+  --ld-shadow: rgba(59, 58, 54, 0.12);
+  --ld-btn-shade: rgba(59, 58, 54, 0.22);
+  --ld-btn-gloss: rgba(255, 253, 247, 0.5);
+  /* 悬浮底栏 */
+  --ld-nav-bg: #fbf7ed;
+  --ld-nav-icon: #6f6a60;
+  --ld-nav-border: #3b3a36;
+  --ld-nav-item-bg: transparent;
+  --ld-nav-active-bg: #6b7f63;
+  --ld-nav-active-icon: #fbf7ed;
+  /* 发起按钮 */
+  --ld-add-bg: #f6f1e5;
+  --ld-add-circle: #fbf7ed;
+  --ld-add-ink: #3b3a36;
+  /* 形态：纸页与霓虹夜保持像素直角和深描边 */
+  --ld-stroke-w: 2px;
+  --ld-stroke: var(--ld-ink);
+  --ld-radius: 0px;
+  --ld-bevel-light: #fffdf7;
+}
+
+/* 亮蓝：白底 + 淡紫卡片 + 亮蓝主卡 + 荧光绿小标签（参考 Adaptly） */
+.theme-adaptly {
+  --ld-bg: #f5f8f7;
+  --ld-bg-alt: #f2f1fc;
+  --ld-panel: #ffffff;
+  --ld-surface: #f7f7fc;
+  --ld-ink: #12142e;
+  --ld-text: #24264f;
+  --ld-text-soft: #5b5f8c;
+  --ld-muted: #7e82ab;
+  --ld-faint: #a7aac9;
+  --ld-disabled: #b7bad8;
+  --ld-line: #e3e0f6;
+  --ld-track: #eceafc;
+  --ld-bevel-dark: transparent;
+  --ld-bevel-light: transparent;
+  --ld-accent: #4357f8;
+  --ld-accent-strong: #7c8bff;
+  --ld-accent-dark: #2f3fd8;
+  --ld-accent-deep: #1f2ca8;
+  --ld-accent-soft: #ddff49;
+  --ld-accent-2: #8b7cff;
+  --ld-on-accent: #ffffff;
+  --ld-on-ink: #ffffff;
+  --ld-success: #1f8a5b;
+  --ld-warn: #e0a232;
+  --ld-warn-deep: #b47a12;
+  --ld-on-warn: #ffffff;
+  --ld-danger: #e05a4e;
+  --ld-danger-strong: #c8443a;
+  --ld-danger-text: #c0392b;
+  --ld-danger-deep: #8e2418;
+  --ld-danger-soft: #ffe9e6;
+  --ld-on-danger: #ffffff;
+  --ld-mask: rgba(16, 18, 43, 0.45);
+  --ld-shadow: rgba(16, 18, 43, 0.1);
+  --ld-btn-shade: transparent;
+  --ld-btn-gloss: transparent;
+  --ld-nav-bg: #ffffff;
+  --ld-nav-icon: #ffffff;
+  --ld-nav-border: transparent;
+  --ld-nav-item-bg: #ededf0;
+  --ld-nav-active-bg: #ddff49;
+  --ld-nav-active-icon: #12142e;
+  --ld-add-bg: #f0f0f2;
+  --ld-add-circle: #ffffff;
+  --ld-add-ink: #12142e;
+  /* 形态：无描边、圆角、柔和阴影 */
+  --ld-stroke-w: 1px;
+  --ld-stroke: #e2dff5;
+  --ld-radius: 14px;
+}
+
+/* 亮蓝主题的主卡：整体反转为亮蓝底，进度条改荧光绿 */
+.theme-adaptly .hud {
+  --ld-ink: #ffffff;
+  --ld-text-soft: rgba(255, 255, 255, 0.78);
+  --ld-muted: rgba(255, 255, 255, 0.62);
+  --ld-accent: #ddff49;
+  --ld-track: rgba(255, 255, 255, 0.3);
+  background-color: #4357f8;
+  background-image:
+    radial-gradient(
+      circle at 88% -8%,
+      rgba(255, 255, 255, 0.18) 0 16%,
+      rgba(255, 255, 255, 0) 34%
+    ),
+    radial-gradient(
+      circle at 104% 92%,
+      rgba(255, 255, 255, 0.12) 0 20%,
+      rgba(255, 255, 255, 0) 42%
+    ),
+    radial-gradient(
+      circle at 6% 122%,
+      rgba(255, 255, 255, 0.08) 0 18%,
+      rgba(255, 255, 255, 0) 38%
+    );
+  background-repeat: no-repeat;
+}
+
+/* 亮蓝主题：浅色卡片也带一点柔和圆形底纹，避免整块死平 */
+.theme-adaptly .ld-page .ld-panel,
+.theme-adaptly .ld-page .pixel-panel,
+.theme-adaptly .ld-page .panel,
+.theme-adaptly .ld-page .card-panel,
+.theme-adaptly .ld-page .deck-card,
+.theme-adaptly .ld-page .summary-item,
+.theme-adaptly .ld-page .stat {
+  background-image:
+    radial-gradient(
+      circle at 108% -12%,
+      rgba(67, 87, 248, 0.06) 0 24%,
+      rgba(67, 87, 248, 0) 46%
+    ),
+    radial-gradient(
+      circle at -12% 112%,
+      rgba(139, 124, 255, 0.07) 0 22%,
+      rgba(139, 124, 255, 0) 44%
+    );
+  background-repeat: no-repeat;
+}
+
+/* 亮蓝主题：待办做成圆角胶囊行，未完成浅灰底，已完成整行亮蓝 */
+.theme-adaptly .ld-page .task-row {
+  margin: 0 0 8px;
+  padding: 12px;
+  background-color: #ffffff;
+  border-bottom: none;
+  border-radius: 16px;
+}
+
+.theme-adaptly .ld-page .task-row.is-dragging {
+  background-color: #ffffff;
+  box-shadow: 0 8px 20px rgba(16, 18, 43, 0.12);
+}
+
+.theme-adaptly .ld-page .task-row .check {
+  margin-top: 2px;
+  background-color: #ffffff;
+  border: 2px solid #12142e;
+}
+
+.theme-adaptly .ld-page .task-row .step-check {
+  background-color: #ffffff;
+  border-width: 2px;
+  border-color: #12142e;
+}
+
+.theme-adaptly .ld-page .task-row .step-check.is-done {
+  background-color: #4357f8;
+  border-color: #4357f8;
+}
+
+.theme-adaptly .ld-page .task-row.is-done {
+  background-color: #4357f8;
+}
+
+.theme-adaptly .ld-page .task-row.is-done .task-title {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.theme-adaptly .ld-page .task-row.is-done .task-note {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .task-xp,
+.theme-adaptly .ld-page .task-row.is-done .task-menu {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .check.is-checked {
+  background-color: #ffffff;
+  border-color: transparent;
+}
+
+.theme-adaptly .ld-page .task-row.is-done .check-mark {
+  color: #4357f8;
+}
+
+.theme-adaptly .ld-page .task-row.is-done .chip {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .step-title {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .step-title.is-done {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .step-check {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.theme-adaptly .ld-page .task-row.is-done .step-check.is-done {
+  background-color: #ffffff;
+}
+
+.theme-adaptly .ld-page .task-row.is-done .step-mark {
+  color: #4357f8;
+}
+
+/* 亮蓝主题：新增/编辑讨伐表单改成参考图的白色圆角卡片 */
+.theme-adaptly .editor-page .field-label {
+  margin: 14px 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #12142e;
+}
+
+.theme-adaptly .editor-page .head-action.is-strong {
+  font-weight: 500;
+}
+
+.theme-adaptly .editor-page .seg-label {
+  font-weight: 500;
+}
+
+.theme-adaptly .editor-page .field-head .field-label {
+  margin-bottom: 6px;
+}
+
+.theme-adaptly .editor-page .form-input,
+.theme-adaptly .editor-page .form-textarea,
+.theme-adaptly .editor-page .form-card,
+.theme-adaptly .editor-page .form-pill {
+  background-color: #ffffff;
+  border-color: transparent;
+}
+
+.theme-adaptly .editor-page .form-input {
+  height: 46px;
+}
+
+.theme-adaptly .editor-page .form-textarea {
+  height: 108px;
+}
+
+.theme-adaptly .editor-page .form-pill {
+  min-height: 46px;
+}
+
+.theme-adaptly .editor-page .form-card {
+  padding: 6px 14px 12px;
+}
+
+/* 子任务 / 标签区域收一点上下留白 */
+.theme-adaptly .editor-page .section-subtasks,
+.theme-adaptly .editor-page .section-tags {
+  margin: 6px 0;
+}
+
+.theme-adaptly .editor-page .section-subtasks .field-label,
+.theme-adaptly .editor-page .section-tags .field-label {
+  margin-top: 12px;
+  margin-bottom: 6px;
+}
+
+.theme-adaptly .editor-page .section-subtasks .form-card,
+.theme-adaptly .editor-page .section-tags .form-card {
+  padding-top: 4px;
+  padding-bottom: 6px;
+}
+
+.theme-adaptly .editor-page .section-subtasks .add-row,
+.theme-adaptly .editor-page .section-tags .add-row {
+  padding: 8px 0;
+}
+
+.theme-adaptly .editor-page .section-tags .form-hint {
+  margin-top: 4px;
+}
+
+.theme-adaptly .editor-page .seg-track {
+  padding: 4px;
+  background-color: #f1f2f7;
+  border-color: transparent;
+  border-radius: 999px;
+}
+
+.theme-adaptly .editor-page .seg-indicator {
+  border-radius: 999px;
+}
+
+.theme-adaptly .editor-page .seg-item {
+  border-radius: 999px;
+}
+
+.theme-adaptly .editor-page .step-row {
+  border-bottom-color: #eef0f6;
+}
+
+.theme-adaptly .editor-page .date-chip {
+  background-color: #f7f8fb;
+  border-color: transparent;
+}
+
+.theme-adaptly .editor-page .custom-repeat {
+  background-color: #f7f8fb;
+  border-color: transparent;
+}
+
+/* 字段滚动进入时淡入上移，只作用于亮蓝主题 */
+@keyframes ld-form-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.theme-adaptly .editor-page .form-section.is-visible {
+  animation: ld-form-reveal 0.34s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-adaptly .editor-page .form-section.is-visible {
+    animation: none;
+  }
+}
+
+/* 亮蓝主题：主卡片白色，次要信息块淡紫（参考图的面积比例） */
+.theme-adaptly .ld-page .stat,
+.theme-adaptly .ld-page .summary-item,
+.theme-adaptly .ld-page .chapter-chip:not(.is-active),
+.theme-adaptly .ld-page .filter-chip:not(.is-active),
+.theme-adaptly .ld-page .retention-chip:not(.is-active) {
+  background-color: #e8e6fa;
+  border-color: transparent;
+}
+
+.theme-adaptly .ld-page .ld-panel,
+.theme-adaptly .ld-page .pixel-panel {
+  background-color: #ffffff;
+}
+
+.theme-adaptly .ld-page .section-head {
+  margin-bottom: 8px;
+}
+
+/* 霓虹夜：深底 + 荧光绿主色，亮蓝作辅助色 */
+.theme-neon {
+  --ld-bg: #0d0f22;
+  --ld-bg-alt: #151831;
+  --ld-panel: #171a33;
+  --ld-surface: #2c3159;
+  --ld-ink: #edf0ff;
+  --ld-text: #dde1f7;
+  --ld-text-soft: #a9afd6;
+  --ld-muted: #7e85ae;
+  --ld-faint: #5a6088;
+  --ld-disabled: #565c82;
+  --ld-line: #2a2f55;
+  --ld-track: #232847;
+  --ld-bevel-dark: #0a0c1a;
+  --ld-bevel-light: #2c3159;
+  --ld-accent: #ddff49;
+  --ld-accent-strong: #efff8d;
+  --ld-accent-dark: #bfe01f;
+  --ld-accent-deep: #94b600;
+  --ld-accent-soft: #2e3a14;
+  --ld-accent-2: #6c7bff;
+  --ld-on-accent: #10122b;
+  --ld-on-ink: #10122b;
+  --ld-success: #a5e37f;
+  --ld-warn: #f0b04f;
+  --ld-warn-deep: #d0912f;
+  --ld-on-warn: #10122b;
+  --ld-danger: #e0685c;
+  --ld-danger-strong: #d24e44;
+  --ld-danger-text: #ff9a8c;
+  --ld-danger-deep: #ffb8ad;
+  --ld-danger-soft: #3a1b18;
+  --ld-on-danger: #10122b;
+  --ld-mask: rgba(4, 6, 16, 0.7);
+  --ld-shadow: rgba(0, 0, 0, 0.5);
+  --ld-btn-shade: rgba(0, 0, 0, 0.35);
+  --ld-btn-gloss: rgba(255, 255, 255, 0.08);
+  --ld-nav-bg: #171a33;
+  --ld-nav-icon: #a9afd6;
+  --ld-nav-border: #2a2f55;
+  --ld-nav-item-bg: #232847;
+  --ld-nav-active-bg: #ddff49;
+  --ld-nav-active-icon: #10122b;
+  --ld-add-bg: #232847;
+  --ld-add-circle: #2c3159;
+  --ld-add-ink: #edf0ff;
+}

@@ -94,6 +94,29 @@ describe('task edit / delete', () => {
     expect(completion?.n).toBe(1);
   });
 
+  it('persists tags without changing XP', async () => {
+    const { db } = await openTestDb();
+    const task = await createTask(db, ctxAt(), {
+      title: '办理居留许可',
+      difficulty: 'hard',
+      tags: ['收尾阶段', '材料', '材料'],
+    });
+
+    expect(JSON.parse(task.tags)).toEqual(['收尾阶段', '材料']);
+
+    const updated = await updateTask(db, ctxAt(T0 + 1_000), {
+      taskId: task.id,
+      title: task.title,
+      tags: ['等待回复'],
+    });
+    expect(JSON.parse(updated.tags)).toEqual(['等待回复']);
+
+    const result = await completeTask(db, ctxAt(T0 + 2_000), {
+      taskId: task.id,
+    });
+    expect(result.xp).toBe(40);
+  });
+
   it('reuses the original reward when re-completing after difficulty change', async () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), {
