@@ -58,7 +58,8 @@ export async function listDeckSummaries(
             JOIN memory_state m ON m.card_id = c.id
             WHERE c.deck_id = d.id AND c.deleted_at IS NULL
               AND m.in_study_pool = 1
-              AND m.review_count = 0) AS new_count,
+              AND m.review_count = 0
+              AND m.due_at IS NULL) AS new_count,
          (SELECT COUNT(*) FROM card c
             JOIN memory_state m ON m.card_id = c.id
             WHERE c.deck_id = d.id AND c.deleted_at IS NULL

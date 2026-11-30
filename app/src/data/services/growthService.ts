@@ -62,7 +62,7 @@ export async function readGrowth(
     const masteryRows = await tx.all<{ bucket: number; n: number }>(
       `SELECT
          CASE
-           WHEN review_count = 0 THEN 0
+           WHEN review_count = 0 AND due_at IS NULL THEN 0
            WHEN last_interval_days < 3 THEN 1
            WHEN last_interval_days < 7 THEN 2
            WHEN last_interval_days < 14 THEN 3

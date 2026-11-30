@@ -7,7 +7,11 @@ import {
   recordReview,
   setCardStudyPool,
 } from '../src/data/commands/skillCommands';
-import { getReviewQueue } from '../src/data/services/reviewQueue';
+import {
+  getReviewQueue,
+  listNewCardCandidates,
+} from '../src/data/services/reviewQueue';
+import { listDeckSummaries } from '../src/data/services/skillService';
 import { DAY, MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 async function setup() {
@@ -74,5 +78,16 @@ describe('学习卡池与标记熟识', () => {
       tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM review'),
     );
     expect(reviews?.n).toBe(0);
+
+    const candidates = await listNewCardCandidates(db);
+    expect(candidates).toHaveLength(0);
+
+    const summaries = await listDeckSummaries(db, T0);
+    expect(summaries[0]).toMatchObject({
+      newCount: 0,
+      dueCount: 0,
+      masteredCount: 1,
+      deckXP: 0,
+    });
   });
 });

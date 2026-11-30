@@ -38,7 +38,7 @@ export function filterCards<T extends FilterableCard>(
 
     switch (filter) {
       case 'new':
-        return item.state.review_count === 0;
+        return item.state.review_count === 0 && item.state.due_at === null;
       case 'due':
         return (
           item.state.review_count > 0 &&
