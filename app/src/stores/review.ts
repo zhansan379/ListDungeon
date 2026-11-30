@@ -7,7 +7,11 @@ import {
   updateCard,
 } from '@/data/commands/skillCommands';
 import {
+  getNewCardsByIds,
   getReviewQueue,
+  getReviewRoundLimit,
+  listNewCardCandidates,
+  type NewCardCandidate,
   type ReviewQueueItem,
 } from '@/data/services/reviewQueue';
 import { getDeck, getDeckProgress } from '@/data/services/skillService';
@@ -70,6 +74,8 @@ function intervalText(rating: Rating, intervalDays: number): string {
 export const useReviewStore = defineStore('review', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const queue = ref<ReviewQueueItem[]>([]);
+  const candidates = ref<NewCardCandidate[]>([]);
+  const roundLimit = ref(20);
   const index = ref(0);
   const revealed = ref(false);
   const loading = ref(false);
@@ -93,6 +99,9 @@ export const useReviewStore = defineStore('review', () => {
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   const current = computed(() => queue.value[index.value] ?? null);
+  const remainingSlots = computed(() =>
+    Math.max(0, roundLimit.value - queue.value.length),
+  );
   const progressLabel = computed(() => {
     if (queue.value.length === 0) return '0 / 0';
     return `${Math.min(index.value + 1, queue.value.length)} / ${queue.value.length}`;
@@ -148,6 +157,7 @@ export const useReviewStore = defineStore('review', () => {
     revealed.value = false;
     index.value = 0;
     queue.value = [];
+    candidates.value = [];
     stats.value = emptySummary();
     levelUp.value = null;
     deckId.value = nextDeckId;
@@ -166,6 +176,7 @@ export const useReviewStore = defineStore('review', () => {
         deckLevel.value = progress.deckLevel;
       }
 
+      roundLimit.value = await getReviewRoundLimit(database);
       queue.value = await getReviewQueue(database, {
         now: Date.now(),
         today: localDate(Date.now(), getTimeZone()),
@@ -270,6 +281,41 @@ export const useReviewStore = defineStore('review', () => {
     return start(deckId, name);
   }
 
+  async function loadCandidates(): Promise<void> {
+    try {
+      const database = await ensureDb();
+      const inQueue = new Set(queue.value.map((item) => item.card.id));
+      const items = await listNewCardCandidates(database, {
+        deckId: deckId.value || undefined,
+      });
+      candidates.value = items.filter((item) => !inQueue.has(item.card.id));
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    }
+  }
+
+  async function appendNewCards(ids: readonly string[]): Promise<number> {
+    const take = ids.slice(0, remainingSlots.value);
+    if (take.length === 0) return 0;
+    try {
+      const database = await ensureDb();
+      const items = await getNewCardsByIds(database, take);
+      if (items.length === 0) return 0;
+      queue.value = [...queue.value, ...items];
+      const appended = new Set(items.map((item) => item.card.id));
+      candidates.value = candidates.value.filter(
+        (item) => !appended.has(item.card.id),
+      );
+      empty.value = false;
+      finished.value = false;
+      revealed.value = false;
+      return items.length;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return 0;
+    }
+  }
+
   async function rate(rating: Rating): Promise<void> {
     const item = current.value;
     if (!item || busy.value) return;
@@ -326,6 +372,9 @@ export const useReviewStore = defineStore('review', () => {
 
   return {
     queue,
+    candidates,
+    roundLimit,
+    remainingSlots,
     index,
     current,
     revealed,
@@ -351,6 +400,8 @@ export const useReviewStore = defineStore('review', () => {
     removeFromStudy,
     updateCurrentCard,
     switchDeck,
+    loadCandidates,
+    appendNewCards,
     restart,
     dismissLevelUp,
   };

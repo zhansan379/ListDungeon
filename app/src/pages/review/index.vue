@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
@@ -17,6 +17,8 @@ const { decks } = storeToRefs(skill);
 const showEdit = ref(false);
 const editFront = ref('');
 const editBack = ref('');
+const showPicker = ref(false);
+const selectedIds = ref<string[]>([]);
 
 const {
   current,
@@ -29,6 +31,8 @@ const {
   error,
   deckName,
   deckLevel,
+  candidates,
+  remainingSlots,
   stats,
   toast,
   levelUp,
@@ -84,6 +88,62 @@ function openEdit(): void {
 async function saveEdit(): Promise<void> {
   const ok = await review.updateCurrentCard(editFront.value, editBack.value);
   if (ok) showEdit.value = false;
+}
+
+const candidateGroups = computed(() => {
+  const groups = new Map<
+    string,
+    { key: string; label: string; items: typeof candidates.value }
+  >();
+  for (const item of candidates.value) {
+    const label = `${item.deckName} / ${item.chapterName ?? '未分组'}`;
+    const key = label;
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { key, label, items: [item] });
+  }
+  return [...groups.values()];
+});
+
+async function openPicker(): Promise<void> {
+  await review.loadCandidates();
+  selectedIds.value = [];
+  showPicker.value = true;
+}
+
+function togglePick(cardId: string): void {
+  const index = selectedIds.value.indexOf(cardId);
+  if (index >= 0) {
+    selectedIds.value.splice(index, 1);
+    return;
+  }
+  if (selectedIds.value.length >= remainingSlots.value) {
+    uni.showToast({
+      title: `本轮最多还能选 ${remainingSlots.value} 张`,
+      icon: 'none',
+    });
+    return;
+  }
+  selectedIds.value.push(cardId);
+}
+
+function pickAll(): void {
+  selectedIds.value = candidates.value
+    .slice(0, remainingSlots.value)
+    .map((item) => item.card.id);
+}
+
+function clearPick(): void {
+  selectedIds.value = [];
+}
+
+async function confirmPick(): Promise<void> {
+  const added = await review.appendNewCards(selectedIds.value);
+  if (added > 0) {
+    showPicker.value = false;
+    selectedIds.value = [];
+    uni.showToast({ title: `加入 ${added} 张新卡`, icon: 'none' });
+  }
 }
 
 function confirmMarkKnown(): void {
@@ -161,7 +221,14 @@ onLoad((options) => {
       <text class="panel-text">
         可以先回技能库添加几张，或者下一轮再继续。
       </text>
-      <PixelButton block @click="goSkillLibrary">返回技能库</PixelButton>
+      <view class="empty-actions">
+        <PixelButton v-if="remainingSlots > 0" block @click="openPicker">
+          选择新卡
+        </PixelButton>
+        <PixelButton variant="ghost" block @click="goSkillLibrary">
+          返回技能库
+        </PixelButton>
+      </view>
     </view>
 
     <view v-else-if="finished" class="summary">
@@ -196,6 +263,13 @@ onLoad((options) => {
         <text v-if="stats.skipped">跳过 {{ stats.skipped }}</text>
         <text v-if="stats.markedKnown">标记熟识 {{ stats.markedKnown }}</text>
         <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
+      </view>
+
+      <view v-if="remainingSlots > 0" class="pick-cta">
+        <text class="pick-cta-text">本轮还有 {{ remainingSlots }} 个位置</text>
+        <PixelButton variant="ghost" block @click="openPicker">
+          选择新卡继续
+        </PixelButton>
       </view>
 
       <view class="summary-actions">
@@ -256,6 +330,69 @@ onLoad((options) => {
         <text class="rating-xp">{{ preview.xpText }}</text>
       </view>
     </view>
+
+    <PixelModal
+      :visible="showPicker"
+      title="选择新卡"
+      @close="showPicker = false"
+    >
+      <view class="pick-summary">
+        <view class="pick-stat">
+          <text class="pick-num">{{ candidates.length }}</text>
+          <text class="pick-label">未学</text>
+        </view>
+        <view class="pick-stat">
+          <text class="pick-num">{{ selectedIds.length }}</text>
+          <text class="pick-label">已选</text>
+        </view>
+        <view class="pick-stat">
+          <text class="pick-num">{{ remainingSlots }}</text>
+          <text class="pick-label">本轮空位</text>
+        </view>
+      </view>
+
+      <view v-if="remainingSlots === 0" class="pick-empty">
+        本轮已满，先复习到期卡。
+      </view>
+      <view v-else-if="candidates.length === 0" class="pick-empty">
+        这个范围里没有未学卡片。
+      </view>
+      <scroll-view v-else scroll-y class="pick-scroll">
+        <view
+          v-for="group in candidateGroups"
+          :key="group.key"
+          class="pick-group"
+        >
+          <text class="pick-group-label">{{ group.label }}</text>
+          <view
+            v-for="item in group.items"
+            :key="item.card.id"
+            class="pick-row"
+            @click="togglePick(item.card.id)"
+          >
+            <view
+              class="pick-check"
+              :class="{ 'is-on': selectedIds.includes(item.card.id) }"
+            >
+              <text v-if="selectedIds.includes(item.card.id)">✓</text>
+            </view>
+            <text class="pick-text">{{ item.card.front }}</text>
+          </view>
+        </view>
+      </scroll-view>
+
+      <view v-if="candidates.length > 0" class="pick-links">
+        <text class="pick-link" @click="pickAll">全选空位</text>
+        <text class="pick-link" @click="clearPick">清空</text>
+      </view>
+
+      <PixelButton
+        :disabled="selectedIds.length === 0"
+        block
+        @click="confirmPick"
+        >加入本轮 · {{ selectedIds.length }} 张</PixelButton
+      >
+    </PixelModal>
 
     <PixelModal :visible="showEdit" title="编辑卡片" @close="showEdit = false">
       <textarea
@@ -615,6 +752,128 @@ onLoad((options) => {
 
 .summary-actions > * {
   margin-bottom: 10px;
+}
+
+.empty-actions > * {
+  margin-top: 8px;
+}
+
+.pick-cta {
+  margin-bottom: 14px;
+  padding: 12px;
+  background-color: var(--ld-accent-soft);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+}
+
+.pick-cta-text {
+  display: block;
+  margin-bottom: 8px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ld-text-soft);
+}
+
+.pick-summary {
+  display: flex;
+  margin-bottom: 12px;
+  padding: 8px 0;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+}
+
+.pick-stat {
+  flex: 1;
+  text-align: center;
+  border-left: 1px dashed var(--ld-line);
+}
+
+.pick-stat:first-child {
+  border-left: 0;
+}
+
+.pick-num {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+}
+
+.pick-label {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  color: var(--ld-muted);
+}
+
+.pick-empty {
+  padding: 18px 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ld-muted);
+}
+
+.pick-scroll {
+  max-height: 300px;
+}
+
+.pick-group {
+  margin-bottom: 10px;
+}
+
+.pick-group-label {
+  display: block;
+  padding-bottom: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ld-text-soft);
+  border-bottom: 1px solid var(--ld-line);
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--ld-line);
+}
+
+.pick-check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 9px;
+  font-size: 11px;
+  color: var(--ld-on-accent);
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+}
+
+.pick-check.is-on {
+  background-color: var(--ld-accent);
+}
+
+.pick-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ld-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pick-links {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+}
+
+.pick-link {
+  font-size: 11px;
+  color: var(--ld-accent-dark);
 }
 
 .pixel-textarea {

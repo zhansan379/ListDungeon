@@ -17,7 +17,6 @@ function clamp(value: number, min: number, max: number): number {
 export const useSettingsStore = defineStore('settings', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const settings = ref<AppSettings>({
-    newCardDailyLimit: 10,
     reviewRoundLimit: 20,
     targetRetention: 0.9,
   });
@@ -72,11 +71,6 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  function setNewCardLimit(value: number): Promise<void> {
-    const next = clamp(value, 0, 100);
-    return update({ new_card_daily_limit: next }, { newCardDailyLimit: next });
-  }
-
   function setReviewRoundLimit(value: number): Promise<void> {
     const next = clamp(value, 1, 100);
     return update({ review_round_limit: next }, { reviewRoundLimit: next });
@@ -95,7 +89,6 @@ export const useSettingsStore = defineStore('settings', () => {
     error,
     savedHint,
     load,
-    setNewCardLimit,
     setReviewRoundLimit,
     setTargetRetention,
   };

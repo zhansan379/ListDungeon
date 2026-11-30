@@ -4,10 +4,11 @@ import {
   createDeck,
   getMemoryState,
   markCardKnown,
+  recordReview,
   setCardStudyPool,
 } from '../src/data/commands/skillCommands';
 import { getReviewQueue } from '../src/data/services/reviewQueue';
-import { DAY, T0, ctxAt, openTestDb } from './helpers/testDb';
+import { DAY, MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 async function setup() {
   const { db } = await openTestDb();
@@ -23,9 +24,10 @@ async function setup() {
 describe('学习卡池与标记熟识', () => {
   it('移出学习后不进入复习队列，重新加入后恢复', async () => {
     const { db, deck, card } = await setup();
+    await recordReview(db, ctxAt(T0), { cardId: card.id, rating: 'again' });
 
     let queue = await getReviewQueue(db, {
-      now: T0,
+      now: T0 + 11 * MINUTE,
       today: '2026-11-29',
       deckId: deck.id,
     });
@@ -33,7 +35,7 @@ describe('学习卡池与标记熟识', () => {
 
     await setCardStudyPool(db, ctxAt(), card.id, false);
     queue = await getReviewQueue(db, {
-      now: T0,
+      now: T0 + 11 * MINUTE,
       today: '2026-11-29',
       deckId: deck.id,
     });
@@ -41,7 +43,7 @@ describe('学习卡池与标记熟识', () => {
 
     await setCardStudyPool(db, ctxAt(), card.id, true);
     queue = await getReviewQueue(db, {
-      now: T0,
+      now: T0 + 11 * MINUTE,
       today: '2026-11-29',
       deckId: deck.id,
     });

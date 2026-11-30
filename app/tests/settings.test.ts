@@ -11,7 +11,6 @@ describe('settings', () => {
     const settings = await readSettings(db);
 
     expect(settings).toEqual({
-      newCardDailyLimit: 10,
       reviewRoundLimit: 20,
       targetRetention: 0.9,
     });
@@ -21,13 +20,11 @@ describe('settings', () => {
     const { db } = await openTestDb();
 
     await writeSettings(db, {
-      new_card_daily_limit: 5,
       review_round_limit: 15,
       target_retention: 0.85,
     });
 
     expect(await readSettings(db)).toEqual({
-      newCardDailyLimit: 5,
       reviewRoundLimit: 15,
       targetRetention: 0.85,
     });

@@ -3,9 +3,14 @@ import {
   createCard,
   createDeck,
   recordReview,
+  setCardStudyPool,
 } from '../src/data/commands/skillCommands';
 import { insertEvent } from '../src/data/commands/common';
-import { getReviewQueue } from '../src/data/services/reviewQueue';
+import {
+  getNewCardsByIds,
+  getReviewQueue,
+  listNewCardCandidates,
+} from '../src/data/services/reviewQueue';
 import { MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 async function setupDeck() {
@@ -32,100 +37,60 @@ async function addCards(
   return cards;
 }
 
+async function makeDue(
+  db: Awaited<ReturnType<typeof setupDeck>>['db'],
+  cardId: string,
+) {
+  await recordReview(db, ctxAt(T0), { cardId, rating: 'again' });
+}
+
 describe('getReviewQueue', () => {
-  it('limits new cards by the daily new-card limit', async () => {
-    const { db, deck } = await setupDeck();
-    await db.write((tx) =>
-      tx.exec(`UPDATE meta SET value = '2' WHERE key = 'new_card_daily_limit'`),
-    );
-    await addCards(db, deck.id, 3);
-
-    const queue = await getReviewQueue(db, {
-      now: T0,
-      today: '2026-11-29',
-    });
-
-    expect(queue).toHaveLength(2);
-    expect(queue.every((item) => item.isNew)).toBe(true);
-    expect(queue.every((item) => item.rewarded)).toBe(false);
-  });
-
-  it('subtracts new cards already reviewed today', async () => {
-    const { db, deck } = await setupDeck();
-    await db.write((tx) =>
-      tx.exec(`UPDATE meta SET value = '2' WHERE key = 'new_card_daily_limit'`),
-    );
-    const [first] = await addCards(db, deck.id, 3);
-
-    await recordReview(db, ctxAt(T0), {
-      cardId: first?.id ?? '',
-      rating: 'good',
-    });
-
-    const queue = await getReviewQueue(db, {
-      now: T0 + 1_000,
-      today: '2026-11-29',
-    });
-
-    expect(queue).toHaveLength(1);
-    expect(queue[0]?.card.id).not.toBe(first?.id);
-  });
-
-  it('puts due cards before new cards and marks already rewarded cycles', async () => {
+  it('only returns due cards; new cards stay out of the queue', async () => {
     const { db, deck } = await setupDeck();
     const [first] = await addCards(db, deck.id, 3);
 
-    await recordReview(db, ctxAt(T0), {
-      cardId: first?.id ?? '',
-      rating: 'again',
-    });
+    let queue = await getReviewQueue(db, { now: T0, today: '2026-11-29' });
+    expect(queue).toHaveLength(0);
 
-    const queue = await getReviewQueue(db, {
+    await makeDue(db, first?.id ?? '');
+    queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
       today: '2026-11-29',
     });
-
+    expect(queue).toHaveLength(1);
     expect(queue[0]?.card.id).toBe(first?.id);
-    expect(queue[0]?.rewarded).toBe(true);
     expect(queue[0]?.isNew).toBe(false);
-    expect(queue.length).toBe(3); // 1 张到期 + 2 张未学新卡
+    expect(queue[0]?.rewarded).toBe(true);
   });
 
   it('honors the per-round limit', async () => {
     const { db, deck } = await setupDeck();
-    await addCards(db, deck.id, 5);
+    const cards = await addCards(db, deck.id, 5);
+    for (const card of cards) await makeDue(db, card.id);
 
     const queue = await getReviewQueue(db, {
-      now: T0,
+      now: T0 + 11 * MINUTE,
       today: '2026-11-29',
-      limit: 1,
+      limit: 2,
     });
 
-    expect(queue).toHaveLength(1);
+    expect(queue).toHaveLength(2);
   });
 
-  it('filters by deck without consuming other decks’ new-card quota', async () => {
+  it('filters due cards by deck', async () => {
     const { db, deck } = await setupDeck();
-    await db.write((tx) =>
-      tx.exec(`UPDATE meta SET value = '2' WHERE key = 'new_card_daily_limit'`),
-    );
     const other = await createDeck(db, ctxAt(), { name: '产品设计' });
-
-    await addCards(db, deck.id, 2);
-    const otherCards = await addCards(db, other.id, 2);
-
-    await recordReview(db, ctxAt(T0), {
-      cardId: otherCards[0]?.id ?? '',
-      rating: 'good',
-    });
+    const [first] = await addCards(db, deck.id, 1);
+    const [second] = await addCards(db, other.id, 1);
+    await makeDue(db, first?.id ?? '');
+    await makeDue(db, second?.id ?? '');
 
     const queue = await getReviewQueue(db, {
-      now: T0 + 1_000,
+      now: T0 + 11 * MINUTE,
       today: '2026-11-29',
       deckId: deck.id,
     });
 
-    // 全局今日已学 1 张新卡，剩余额度 1，只取当前牌组的新卡
     expect(queue).toHaveLength(1);
     expect(queue[0]?.card.deck_id).toBe(deck.id);
   });
@@ -133,11 +98,7 @@ describe('getReviewQueue', () => {
   it('treats a reward reversed by server reconcile as unrewarded', async () => {
     const { db, deck } = await setupDeck();
     const [card] = await addCards(db, deck.id, 1);
-
-    await recordReview(db, ctxAt(T0), {
-      cardId: card?.id ?? '',
-      rating: 'again',
-    });
+    await makeDue(db, card?.id ?? '');
 
     const reward = await db.read((tx) =>
       tx.get<{ event_id: string; xp: number }>(
@@ -175,12 +136,31 @@ describe('getReviewQueue', () => {
     });
     expect(queue[0]?.card.id).toBe(card?.id);
     expect(queue[0]?.rewarded).toBe(false);
+  });
+});
 
-    const retry = await recordReview(db, ctxAt(T0 + 11 * MINUTE), {
-      cardId: card?.id ?? '',
-      rating: 'again',
-    });
-    expect(retry.eligible).toBe(true);
-    expect(retry.xp).toBe(4);
+describe('new-card candidates', () => {
+  it('lists unlearned cards and excludes cards removed from study', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 3);
+
+    let candidates = await listNewCardCandidates(db, { deckId: deck.id });
+    expect(candidates).toHaveLength(3);
+    expect(candidates.every((item) => item.isNew)).toBe(true);
+
+    await setCardStudyPool(db, ctxAt(), cards[0]?.id ?? '', false);
+    candidates = await listNewCardCandidates(db, { deckId: deck.id });
+    expect(candidates).toHaveLength(2);
+  });
+
+  it('loads selected new cards by id', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 3);
+    const ids = [cards[0]?.id ?? '', cards[2]?.id ?? ''];
+
+    const items = await getNewCardsByIds(db, ids);
+    expect(items).toHaveLength(2);
+    expect(items.every((item) => item.isNew)).toBe(true);
+    expect(items.map((item) => item.card.id)).toEqual(ids);
   });
 });

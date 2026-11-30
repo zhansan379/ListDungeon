@@ -52,10 +52,6 @@ const retentionOptions = [
   { value: 0.95, label: '0.95 稳固' },
 ];
 
-function adjustNewCard(delta: number): void {
-  void settingsStore.setNewCardLimit(settings.value.newCardDailyLimit + delta);
-}
-
 function adjustRound(delta: number): void {
   void settingsStore.setReviewRoundLimit(
     settings.value.reviewRoundLimit + delta,
@@ -294,18 +290,6 @@ onShow(() => {
       <view class="panel-head">
         <text class="ld-panel-title">学习计划</text>
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
-      </view>
-
-      <view class="setting-row">
-        <view class="setting-copy">
-          <text class="setting-label">每日新卡上限</text>
-          <text class="setting-hint">0–100 张</text>
-        </view>
-        <view class="stepper">
-          <text class="step-btn" @click="adjustNewCard(-1)">−</text>
-          <text class="step-value">{{ settings.newCardDailyLimit }}</text>
-          <text class="step-btn" @click="adjustNewCard(1)">＋</text>
-        </view>
       </view>
 
       <view class="setting-row">
