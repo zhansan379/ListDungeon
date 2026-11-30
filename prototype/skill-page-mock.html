@@ -1,0 +1,1568 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ListDungeon · 技能页静态原型 · Round 1</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../app/src/static/fonts/Inter-subset.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Noto Sans SC';
+    src: url('../app/src/static/fonts/NotoSansSC-subset.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f0e6;
+    --bg-alt: #f6f1e5;
+    --panel: #fbf7ed;
+    --surface: #fffdf7;
+    --ink: #3b3a36;
+    --text: #4a463f;
+    --soft: #6f6a60;
+    --muted: #8a8175;
+    --faint: #b9b0a2;
+    --line: #d8cfc0;
+    --track: #e3dccd;
+    --bevel-dark: #d8cfc0;
+    --bevel-light: #fffdf7;
+    --accent: #6b7f63;
+    --accent-dark: #5f7355;
+    --accent-deep: #4f6149;
+    --accent-soft: #e6eadf;
+    --danger: #b96a5b;
+    --danger-text: #a65d4e;
+    --danger-soft: #f3e3dc;
+    --warn: #c98f4e;
+    --radius: 0px;
+    --stroke: 2px;
+  }
+
+  html, body {
+    width: 100%;
+    min-height: 100%;
+  }
+
+  body {
+    background: #e9e2d4;
+    color: var(--ink);
+    font-family: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board {
+    position: relative;
+    width: 1600px;
+    height: 1340px;
+    padding: 52px 64px;
+    overflow: hidden;
+    background-color: #f2ede2;
+    background-image:
+      linear-gradient(rgba(59, 58, 54, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59, 58, 54, 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  .head { position: relative; z-index: 3; max-width: 1180px; }
+
+  .kicker {
+    font-size: 11px;
+    line-height: 1.7;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+  }
+
+  .head h1 {
+    margin-top: 14px;
+    font-size: 46px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .head h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  .lede {
+    margin-top: 12px;
+    max-width: 760px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .head-tag {
+    position: absolute;
+    top: 58px;
+    right: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .head-tag b {
+    padding: 3px 8px;
+    font-weight: 600;
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+  }
+
+  .phones {
+    position: absolute;
+    top: 226px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    gap: 60px;
+  }
+
+  .phone-wrap { width: 413px; }
+
+  .p-label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .p-label b {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+  }
+
+  .p-label span { color: var(--faint); }
+
+  .phone {
+    width: 413px;
+    height: 872px;
+    padding: 10px;
+    background: #1d1c1a;
+    border-radius: 46px;
+    box-shadow:
+      0 2px 0 rgba(255, 255, 255, 0.35) inset,
+      0 26px 60px rgba(59, 58, 54, 0.24);
+  }
+
+  .screen {
+    position: relative;
+    width: 393px;
+    height: 852px;
+    overflow: hidden;
+    background: var(--bg);
+    border-radius: 36px;
+  }
+
+  .island {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 12;
+    width: 112px;
+    height: 26px;
+    transform: translateX(-50%);
+    background: #1d1c1a;
+    border-radius: 999px;
+  }
+
+  .statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 46px;
+    padding: 10px 24px 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .sb-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .signal { display: flex; align-items: flex-end; gap: 1.5px; height: 9px; }
+  .signal i { display: block; width: 2.5px; background: var(--ink); }
+  .signal i:nth-child(1) { height: 3px; }
+  .signal i:nth-child(2) { height: 5px; }
+  .signal i:nth-child(3) { height: 7px; }
+  .signal i:nth-child(4) { height: 9px; }
+
+  .battery {
+    position: relative;
+    width: 18px;
+    height: 9px;
+    border: 1.5px solid var(--ink);
+    border-radius: 2px;
+  }
+  .battery::before {
+    content: '';
+    position: absolute;
+    top: 1px; left: 1px; bottom: 1px;
+    width: 11px;
+    background: var(--ink);
+  }
+  .battery::after {
+    content: '';
+    position: absolute;
+    top: 2.5px; right: -3px;
+    width: 2px; height: 3px;
+    background: var(--ink);
+    border-radius: 0 1px 1px 0;
+  }
+
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    z-index: 20;
+    width: 124px;
+    height: 5px;
+    transform: translateX(-50%);
+    background: var(--ink);
+    border-radius: 999px;
+    opacity: 0.28;
+  }
+
+  /* ---------- shared pixel primitives ---------- */
+
+  .panel {
+    background: var(--panel);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .btn-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 44px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--panel);
+    background: var(--accent);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset 2px 2px 0 rgba(255, 253, 247, 0.22),
+      inset -2px -2px 0 rgba(59, 58, 54, 0.24);
+  }
+
+  .btn-primary span {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .content {
+    padding: 4px 18px 0;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    line-height: 1.6;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+  }
+
+  h2.page-title {
+    margin-top: 5px;
+    font-size: 28px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .page-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--soft);
+  }
+
+  .dots {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    font-size: 17px;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  /* ---------- home ---------- */
+
+  .train-panel {
+    margin-top: 10px;
+    padding: 13px 14px 14px;
+    background: var(--accent-soft);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 rgba(59, 58, 54, 0.12),
+      inset 2px 2px 0 rgba(255, 253, 247, 0.55);
+  }
+
+  .train-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .train-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .train-meta {
+    margin-top: 3px;
+    font-size: 10.5px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .train-big {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 700;
+    color: var(--accent-deep);
+  }
+
+  .train-big span {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .search-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .search {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 11px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--surface);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .search .icon {
+    width: 15px;
+    height: 15px;
+    color: var(--soft);
+  }
+
+  .sort-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    color: var(--soft);
+    background: var(--panel);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0 8px;
+  }
+
+  .list-head .label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--soft);
+  }
+
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .fav-btn,
+  .new-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border-radius: var(--radius);
+  }
+
+  .fav-btn {
+    color: var(--text);
+    background: var(--bg-alt);
+    border: 1px solid var(--line);
+  }
+
+  .fav-btn i {
+    font-style: normal;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--warn);
+  }
+
+  .fav-btn b {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--accent-dark);
+  }
+
+  .new-btn {
+    color: var(--accent-deep);
+    background: var(--panel);
+    border: 1px solid var(--ink);
+  }
+
+  .new-btn b { font-size: 13px; line-height: 1; font-weight: 500; }
+
+  .deck {
+    margin-bottom: 8px;
+    padding: 11px 13px 10px;
+    background: var(--panel);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .deck-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sort-btn svg { width: 16px; height: 16px; }
+
+  .deck-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .deck-lv {
+    flex-shrink: 0;
+    padding: 1px 5px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+  }
+
+  .due {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    color: var(--danger-text);
+  }
+
+  .due b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 21px;
+    padding: 0 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--panel);
+    background: var(--danger);
+    border-radius: 1px;
+    box-shadow: inset -1px -1px 0 rgba(59, 58, 54, 0.28);
+  }
+
+  .due.is-done {
+    color: var(--accent-dark);
+    font-weight: 600;
+  }
+
+  .deck-bottom {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 8px;
+  }
+
+  .bar {
+    position: relative;
+    flex: 1;
+    height: 9px;
+    overflow: hidden;
+    background: var(--track);
+    border: var(--stroke) solid var(--ink);
+  }
+
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+
+  .bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(10% - 2px),
+      var(--track) calc(10% - 2px) 10%
+    );
+  }
+
+  .deck-num {
+    flex-shrink: 0;
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .deck-num b {
+    font-weight: 700;
+    color: var(--accent-dark);
+  }
+
+  /* ---------- tabbar ---------- */
+
+  .tabbar {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    width: 80%;
+    height: 66px;
+    padding: 0 10px;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(59, 58, 54, 0.12);
+  }
+
+  .tab-track {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    height: 100%;
+  }
+
+  .tab-indicator {
+    position: absolute;
+    top: 50%;
+    left: 37.5%;
+    z-index: 1;
+    width: 52px;
+    height: 52px;
+    transform: translate(-50%, -50%);
+    background: var(--accent);
+    border-radius: 999px;
+  }
+
+  .tab {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 58px;
+  }
+
+  .tab svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: var(--soft);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tab.is-active svg { stroke: var(--panel); }
+
+  /* ---------- detail ---------- */
+
+  .topline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 24px;
+  }
+
+  .back {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent-dark);
+  }
+
+  .new-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 26px;
+    padding: 0 9px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+  }
+
+  .new-card b { font-size: 13px; line-height: 1; font-weight: 500; }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .title-row h2 {
+    font-size: 26px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .pen {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    color: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .stats {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .stat {
+    flex: 1;
+    padding: 7px 0 6px;
+    text-align: center;
+    background: var(--panel);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .stat b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--accent-deep);
+  }
+
+  .stat b.is-danger { color: var(--danger-text); }
+
+  .stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: 9px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .chips {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .chip {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .chip.is-active {
+    color: var(--accent-deep);
+    font-weight: 600;
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .chapter {
+    margin-top: 12px;
+  }
+
+  .chapter-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    border-bottom: var(--stroke) solid var(--ink);
+  }
+
+  .caret {
+    width: 12px;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  .chapter-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .chapter-count {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .chapter .dots { width: 24px; height: 24px; font-size: 15px; }
+
+  .card-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0 9px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .card-main { flex: 1; min-width: 0; }
+
+  .card-front {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .card-back {
+    margin-top: 3px;
+    overflow: hidden;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 9px;
+    line-height: 1.4;
+    color: var(--faint);
+  }
+
+  .due-in {
+    font-size: 9.5px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .due-in.is-today {
+    font-weight: 600;
+    color: var(--danger-text);
+  }
+
+  .due-in.is-new {
+    font-weight: 600;
+    color: var(--accent-dark);
+  }
+
+  .card-side {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-top: 1px;
+  }
+
+  .card-side .star {
+    font-size: 14px;
+    line-height: 1.2;
+    color: var(--warn);
+  }
+
+  .card-side .star.is-off { color: var(--faint); }
+
+  .card-side .dots { width: 22px; height: 20px; font-size: 14px; }
+
+  .chapter.is-collapsed .chapter-head {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chapter.is-collapsed .caret { color: var(--faint); }
+
+  .bottom-cta {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 9px 16px 26px;
+    background: var(--bg);
+    border-top: var(--stroke) solid var(--ink);
+  }
+
+  .bottom-cta .btn-primary { height: 44px; }
+
+  .cta-note {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 9px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  /* ---------- picker ---------- */
+
+  .pick-title {
+    margin-top: 8px;
+    font-size: 26px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .pick-sub {
+    margin-top: 4px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--soft);
+  }
+
+  .skip {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .pick-summary {
+    display: flex;
+    margin-top: 12px;
+    padding: 9px 0 8px;
+    background: var(--panel);
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow:
+      inset -2px -2px 0 var(--bevel-dark),
+      inset 2px 2px 0 var(--bevel-light);
+  }
+
+  .pick-stat {
+    flex: 1;
+    text-align: center;
+    border-left: 1px dashed var(--line);
+  }
+
+  .pick-stat:first-child { border-left: 0; }
+
+  .pick-stat b {
+    display: block;
+    font-size: 18px;
+    line-height: 1.1;
+    font-weight: 700;
+    color: var(--accent-deep);
+  }
+
+  .pick-stat.is-picked b { color: var(--accent); }
+
+  .pick-stat.is-slots b { color: var(--warn-deep); }
+
+  .pick-stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: 9px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .pick-hint {
+    margin-top: 10px;
+    padding: 7px 10px;
+    font-size: 10px;
+    line-height: 1.6;
+    color: var(--text);
+    background: var(--accent-soft);
+    border-left: 4px solid var(--accent);
+  }
+
+  .pick-hint b { color: var(--accent-deep); }
+
+  .pick-chapter { margin-top: 12px; }
+
+  .pick-chapter-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 29px;
+    border-bottom: var(--stroke) solid var(--ink);
+  }
+
+  .pick-chapter-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pick-count {
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .select-all {
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--accent-dark);
+  }
+
+  .pick-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 2px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .pick-row.is-picked { background: rgba(107, 127, 99, 0.06); }
+
+  .pick-check {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+    line-height: 1;
+    color: transparent;
+    background: var(--surface);
+    border: var(--stroke) solid var(--ink);
+    box-shadow: inset -1px -1px 0 var(--bevel-dark);
+  }
+
+  .pick-row.is-picked .pick-check {
+    color: var(--panel);
+    background: var(--accent);
+    box-shadow: inset -1px -1px 0 rgba(59, 58, 54, 0.28);
+  }
+
+  .pick-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .pick-row.is-picked .pick-text { font-weight: 600; }
+
+  .pick-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 9px 16px 24px;
+    background: var(--bg);
+    border-top: var(--stroke) solid var(--ink);
+  }
+
+  .pick-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .pick-tool-label {
+    margin-right: 2px;
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  .pick-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 25px;
+    padding: 0 10px;
+    font-size: 10px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .pick-chip.is-active {
+    font-weight: 600;
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  .pick-tally {
+    margin-left: auto;
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .pick-tally b { color: var(--accent-dark); }
+
+  /* ---------- legend ---------- */
+
+  .legend {
+    position: absolute;
+    left: 64px;
+    right: 64px;
+    bottom: 44px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px 26px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  .legend-item {
+    display: flex;
+    gap: 9px;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .legend-item b {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--panel);
+    background: var(--accent);
+  }
+
+  .legend-item em {
+    display: block;
+    font-style: normal;
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .foot {
+    position: absolute;
+    left: 64px;
+    bottom: 16px;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--faint);
+  }
+</style>
+</head>
+<body>
+  <div class="board">
+    <div class="head">
+      <div class="kicker">LISTDUNGEON / SKILL / STATIC MOCKUP / ROUND 1</div>
+      <h1>技能页：<em>先训练，再管理。</em></h1>
+      <p class="lede">
+        本轮补上「选卡」流程：复习优先，到期占满就不塞新卡；有剩余位置时由用户手动选卡。
+        只保留单轮上限，不再设置每日新卡上限；三张图都不新增动效。
+      </p>
+    </div>
+
+    <div class="head-tag">
+      <b>静态原型 · 无需授权</b>
+      <span>393 × 852 · 纸页主题 · 2026-11-30</span>
+    </div>
+
+    <div class="phones">
+      <!-- ============ 首页 ============ -->
+      <div class="phone-wrap">
+        <div class="p-label"><b>① 技能首页</b><span>训练入口置顶，列表退居第二</span></div>
+        <div class="phone">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="statusbar">
+              <span>9:41</span>
+              <span class="sb-right">
+                5G
+                <span class="signal"><i></i><i></i><i></i><i></i></span>
+                <span class="battery"></span>
+              </span>
+            </div>
+
+            <div class="content">
+              <div class="train-panel">
+                <div class="train-top">
+                  <div>
+                    <div class="train-label">今日训练</div>
+                    <div class="train-meta">本轮上限 20 · 约 8 分钟</div>
+                  </div>
+                  <div class="train-big">21<span>张到期</span></div>
+                </div>
+                <div class="btn-primary">开始训练 <span>→</span></div>
+              </div>
+
+              <div class="search-row">
+                <div class="search">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l4.5 4.5"/></svg>
+                  搜索技能系
+                </div>
+                <div class="sort-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M8 5L5.5 7.5M8 5l2.5 2.5"/><path d="M16 19V5M16 19l-2.5-2.5M16 19l2.5-2.5"/></svg>
+                </div>
+              </div>
+
+              <div class="list-head">
+                <span class="label">我的技能系</span>
+                <span class="head-actions">
+                  <span class="fav-btn"><i>★</i> 收藏夹 <b>12</b></span>
+                  <span class="new-btn"><b>＋</b> 新建</span>
+                </span>
+              </div>
+
+              <div class="deck">
+                <div class="deck-top">
+                  <span class="deck-name">英语词汇</span>
+                  <span class="deck-lv">Lv.2</span>
+                  <span class="due">到期 <b>12</b></span>
+                  <span class="dots">⋯</span>
+                </div>
+                <div class="deck-bottom">
+                  <span class="bar"><i style="width:14%"></i></span>
+                  <span class="deck-num">掌握 <b>12</b>/86</span>
+                </div>
+              </div>
+
+              <div class="deck">
+                <div class="deck-top">
+                  <span class="deck-name">产品设计</span>
+                  <span class="deck-lv">Lv.3</span>
+                  <span class="due">到期 <b>6</b></span>
+                  <span class="dots">⋯</span>
+                </div>
+                <div class="deck-bottom">
+                  <span class="bar"><i style="width:44%"></i></span>
+                  <span class="deck-num">掌握 <b>28</b>/64</span>
+                </div>
+              </div>
+
+              <div class="deck">
+                <div class="deck-top">
+                  <span class="deck-name">马克思主义原理</span>
+                  <span class="deck-lv">Lv.5</span>
+                  <span class="due is-done">✓ 今日已清</span>
+                  <span class="dots">⋯</span>
+                </div>
+                <div class="deck-bottom">
+                  <span class="bar"><i style="width:75%"></i></span>
+                  <span class="deck-num">掌握 <b>96</b>/128</span>
+                </div>
+              </div>
+
+              <div class="deck">
+                <div class="deck-top">
+                  <span class="deck-name">世界史</span>
+                  <span class="deck-lv">Lv.1</span>
+                  <span class="due">到期 <b>3</b></span>
+                  <span class="dots">⋯</span>
+                </div>
+                <div class="deck-bottom">
+                  <span class="bar"><i style="width:21%"></i></span>
+                  <span class="deck-num">掌握 <b>9</b>/42</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="tabbar">
+              <div class="tab-track">
+                <div class="tab-indicator"></div>
+                <div class="tab">
+                  <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4"/></svg>
+                </div>
+                <div class="tab is-active">
+                  <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5z"/><path d="M4 19.5V5.5"/><path d="M8 7.5h8"/></svg>
+                </div>
+                <div class="tab">
+                  <svg viewBox="0 0 24 24"><path d="M6 20v-8M12 20V4M18 20v-5"/></svg>
+                </div>
+                <div class="tab">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20c.7-3.8 3.4-5.8 6.5-5.8s5.8 2 6.5 5.8"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 详情 ============ -->
+      <div class="phone-wrap">
+        <div class="p-label"><b>② 技能系详情</b><span>章节可折叠，管理动作收进 ⋯</span></div>
+        <div class="phone">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="statusbar">
+              <span>9:41</span>
+              <span class="sb-right">
+                5G
+                <span class="signal"><i></i><i></i><i></i><i></i></span>
+                <span class="battery"></span>
+              </span>
+            </div>
+
+            <div class="content">
+              <div class="topline">
+                <span class="back">← 技能库</span>
+                <span class="new-card"><b>＋</b> 新建卡片</span>
+              </div>
+
+              <div class="title-row">
+                <h2>英语词汇</h2>
+                <span class="deck-lv">Lv.2</span>
+                <span class="pen">✎</span>
+              </div>
+              <p class="page-sub">先回忆，再看答案；诚实评分比全对更重要。</p>
+
+              <div class="stats">
+                <div class="stat"><b class="is-danger">12</b><span>到期</span></div>
+                <div class="stat"><b>62</b><span>未学</span></div>
+                <div class="stat"><b>12</b><span>掌握</span></div>
+                <div class="stat"><b>86</b><span>总卡</span></div>
+              </div>
+
+              <div class="chips">
+                <span class="chip is-active">全部</span>
+                <span class="chip">到期</span>
+                <span class="chip">新卡</span>
+                <span class="chip">薄弱</span>
+                <span class="chip">收藏</span>
+              </div>
+
+              <div class="chapter">
+                <div class="chapter-head">
+                  <span class="caret">⌄</span>
+                  <span class="chapter-name">第一章 · 基础</span>
+                  <span class="chapter-count">32</span>
+                  <span class="dots">⋯</span>
+                </div>
+
+                <div class="card-row">
+                  <div class="card-main">
+                    <div class="card-front">什么是间隔效应？</div>
+                    <div class="card-back">分散复习比集中突击更容易长期记住。</div>
+                    <div class="card-meta"><span class="due-in">3 天后</span></div>
+                  </div>
+                  <div class="card-side">
+                    <span class="star">★</span>
+                    <span class="dots">⋯</span>
+                  </div>
+                </div>
+
+                <div class="card-row">
+                  <div class="card-main">
+                    <div class="card-front">主动回忆和重读，哪个更有效？</div>
+                    <div class="card-back">主动回忆。提取本身会强化记忆痕迹。</div>
+                    <div class="card-meta"><span class="due-in">12 天后</span></div>
+                  </div>
+                  <div class="card-side">
+                    <span class="star">★</span>
+                    <span class="dots">⋯</span>
+                  </div>
+                </div>
+
+                <div class="card-row">
+                  <div class="card-main">
+                    <div class="card-front">为什么「熟悉感」不等于「掌握」？</div>
+                    <div class="card-back">重读带来流畅错觉，不能预测能否提取。</div>
+                    <div class="card-meta"><span class="due-in is-today">今天到期</span></div>
+                  </div>
+                  <div class="card-side">
+                    <span class="star">★</span>
+                    <span class="dots">⋯</span>
+                  </div>
+                </div>
+
+                <div class="card-row">
+                  <div class="card-main">
+                    <div class="card-front">什么是「必要难度」？</div>
+                    <div class="card-back">让提取略难一点，长期留存反而更好。</div>
+                    <div class="card-meta"><span class="due-in is-new">未学习</span></div>
+                  </div>
+                  <div class="card-side">
+                    <span class="star is-off">☆</span>
+                    <span class="dots">⋯</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="chapter is-collapsed">
+                <div class="chapter-head">
+                  <span class="caret">›</span>
+                  <span class="chapter-name">第二章 · 阅读与摘录</span>
+                  <span class="chapter-count">18</span>
+                  <span class="dots">⋯</span>
+                </div>
+              </div>
+
+              <div class="chapter is-collapsed">
+                <div class="chapter-head">
+                  <span class="caret">›</span>
+                  <span class="chapter-name">第三章 · 长难句</span>
+                  <span class="chapter-count">12</span>
+                  <span class="dots">⋯</span>
+                </div>
+              </div>
+
+              <div class="chapter is-collapsed">
+                <div class="chapter-head">
+                  <span class="caret">›</span>
+                  <span class="chapter-name">第四章 · 学术写作</span>
+                  <span class="chapter-count">24</span>
+                  <span class="dots">⋯</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bottom-cta">
+              <div class="btn-primary">开始训练</div>
+              <div class="cta-note">只复习英语词汇 · 到期 12 · 本轮最多 20</div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 选卡 ============ -->
+      <div class="phone-wrap">
+        <div class="p-label"><b>③ 选择新卡</b><span>复习优先，剩余位置才学新卡</span></div>
+        <div class="phone">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="statusbar">
+              <span>9:41</span>
+              <span class="sb-right">
+                5G
+                <span class="signal"><i></i><i></i><i></i><i></i></span>
+                <span class="battery"></span>
+              </span>
+            </div>
+
+            <div class="content">
+              <div class="topline">
+                <span class="back">← 英语词汇</span>
+                <span class="skip">跳过，只复习</span>
+              </div>
+
+              <h2 class="pick-title">选择新卡</h2>
+              <p class="pick-sub">英语词汇 · 到期 12 张已优先加入本轮</p>
+
+              <div class="pick-summary">
+                <div class="pick-stat"><b>62</b><span>未学</span></div>
+                <div class="pick-stat is-picked"><b>3</b><span>已选</span></div>
+                <div class="pick-stat is-slots"><b>8</b><span>最多可选</span></div>
+              </div>
+
+              <div class="pick-hint">
+                本轮上限 20 张，到期 12 张已占位，<b>最多可选 8 张</b>。
+              </div>
+
+              <div class="pick-chapter">
+                <div class="pick-chapter-head">
+                  <span class="caret">⌄</span>
+                  <span class="pick-chapter-name">第一章 · 基础</span>
+                  <span class="pick-count">32</span>
+                  <span class="select-all">全选</span>
+                </div>
+
+                <div class="pick-row">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">什么是间隔效应？</span>
+                </div>
+                <div class="pick-row">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">主动回忆和重读，哪个更有效？</span>
+                </div>
+                <div class="pick-row is-picked">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">什么是「必要难度」？</span>
+                </div>
+                <div class="pick-row">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">为什么「熟悉感」不等于「掌握」？</span>
+                </div>
+              </div>
+
+              <div class="pick-chapter">
+                <div class="pick-chapter-head">
+                  <span class="caret">⌄</span>
+                  <span class="pick-chapter-name">第二章 · 阅读与摘录</span>
+                  <span class="pick-count">18</span>
+                  <span class="select-all">全选</span>
+                </div>
+
+                <div class="pick-row is-picked">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">如何做主题阅读？</span>
+                </div>
+                <div class="pick-row is-picked">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">如何写读书笔记？</span>
+                </div>
+                <div class="pick-row">
+                  <span class="pick-check">✓</span>
+                  <span class="pick-text">如何筛选信息源？</span>
+                </div>
+              </div>
+
+              <div class="pick-chapter">
+                <div class="pick-chapter-head">
+                  <span class="caret">›</span>
+                  <span class="pick-chapter-name">第三章 · 长难句</span>
+                  <span class="pick-count">12</span>
+                  <span class="select-all">全选</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pick-bottom">
+              <div class="pick-tools">
+                <span class="pick-tool-label">补满空位</span>
+                <span class="pick-chip is-active">顺选</span>
+                <span class="pick-chip">随机</span>
+                <span class="pick-tally">已选 <b>3</b> / 最多 8</span>
+              </div>
+              <div class="btn-primary">开始学习 · 15 张</div>
+            </div>
+
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><b>1</b><span>训练入口置顶<em>到期 21 / 本轮上限 20</em></span></div>
+      <div class="legend-item"><b>2</b><span>到期徽章 + 技能系等级<em>卡片行只保留到期状态</em></span></div>
+      <div class="legend-item"><b>3</b><span>收藏夹与新建收进列表头<em>不再单独占一整行</em></span></div>
+      <div class="legend-item"><b>4</b><span>标题旁 ✎、章节 ⋯<em>管理动作离开主视线</em></span></div>
+      <div class="legend-item"><b>5</b><span>章节折叠 + 卡片 ⋯<em>长牌组不再一路铺开</em></span></div>
+      <div class="legend-item"><b>6</b><span>选卡页：复习优先<em>到期占满就不塞新卡</em></span></div>
+      <div class="legend-item"><b>7</b><span>手动选卡<em>不设每日新卡上限</em></span></div>
+      <div class="legend-item"><b>8</b><span>单轮上限 = 每轮总卡数<em>不是每日总量</em></span></div>
+    </div>
+
+    <div class="foot">STATIC MOCKUP · 393×852 · NO MOTION · COLORS FROM styles/theme.css</div>
+  </div>
+</body>
+</html>
