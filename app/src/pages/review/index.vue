@@ -204,11 +204,13 @@ onShow(() => {
   >
     <view class="top-line">
       <text class="back" @click="goBack">‹ 返回</text>
-      <text class="deck-switch" @click="openDeckSwitch">
-        {{ deckName || '今日训练'
-        }}{{ deckLevel ? ' · Lv.' + deckLevel.level : '' }}
-        <text class="deck-caret">⌄</text>
-      </text>
+      <view class="deck-switch" @click="openDeckSwitch">
+        <text class="deck-name"
+          >{{ deckName || '今日训练'
+          }}{{ deckLevel ? ' · Lv.' + deckLevel.level : '' }}</text
+        >
+        <view class="deck-caret" />
+      </view>
       <text class="menu-btn" @click="openCardMenu">⋯</text>
     </view>
 
@@ -520,20 +522,34 @@ onShow(() => {
 }
 
 .deck-switch {
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
+}
+
+.deck-name {
+  display: inline-block;
+  max-width: 100%;
   overflow: hidden;
-  text-align: center;
+  padding-bottom: 2px;
   font-size: 12px;
   font-weight: 600;
   color: var(--ld-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
+  border-bottom: 1px dashed var(--ld-line);
 }
 
 .deck-caret {
-  margin-left: 2px;
-  color: var(--ld-accent);
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-left: 5px;
+  border-right: 2px solid var(--ld-accent);
+  border-bottom: 2px solid var(--ld-accent);
+  transform: translateY(-1px) rotate(45deg);
 }
 
 .menu-btn {
