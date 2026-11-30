@@ -128,6 +128,16 @@ uni-tabbar {
 }
 /* #endif */
 
+/* 路由切换期间页面容器也铺主题底色，避免透出白底 */
+html,
+body,
+uni-app,
+uni-page,
+uni-page-wrapper,
+uni-page-body {
+  background-color: var(--ld-bg);
+}
+
 /* 英文/数字用 Inter，中文用 Noto Sans SC 子集（GB2312 一级字 + 项目文案），
    避免各平台落到雅黑/思源后字重差异过大。 */
 @font-face {
