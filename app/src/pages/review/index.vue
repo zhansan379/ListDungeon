@@ -196,7 +196,7 @@ onLoad((options) => {
 
 <template>
   <view
-    class="ld-page review-page"
+    class="ld-page review-page has-fixed-bar"
     :class="[theme.themeClass, { 'has-rating': revealed && current }]"
   >
     <view class="top-line">
@@ -448,6 +448,11 @@ onLoad((options) => {
 
 .review-page.has-rating {
   padding-bottom: 150px;
+}
+
+.review-page .bottom-action,
+.review-page .rating-bar {
+  bottom: 0;
 }
 
 .back {

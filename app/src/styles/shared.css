@@ -309,8 +309,13 @@
   }
 }
 
-.ld-page:not(.has-tabbar) {
+.ld-page:not(.has-tabbar):not(.has-fixed-bar) {
   animation: ld-subpage-in 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 有固定底栏的页面只用 opacity，避免 transform 成为 fixed 的包含块 */
+.ld-page.has-fixed-bar {
+  animation: ld-page-in 0.22s ease both;
 }
 
 .pixel-btn {

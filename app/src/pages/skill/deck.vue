@@ -442,7 +442,7 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page deck-page" :class="theme.themeClass">
+  <view class="ld-page deck-page has-fixed-bar" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="new-card-link" @click="openAdd">＋ 新建卡片</text>
@@ -727,6 +727,11 @@ onShow(() => {
 <style scoped>
 .deck-page {
   padding-bottom: 110px;
+}
+
+.deck-page .bottom-bar {
+  bottom: 0;
+  z-index: 60;
 }
 
 .title-row {
