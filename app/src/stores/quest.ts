@@ -96,7 +96,8 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
-  async function toggleTask(task: TaskRow): Promise<void> {    if (busy.value) return;
+  async function toggleTask(task: TaskRow): Promise<void> {
+    if (busy.value) return;
     busy.value = true;
     error.value = '';
 
@@ -105,7 +106,7 @@ export const useQuestStore = defineStore('quest', () => {
 
       if (task.status === 'done') {
         const result = await undoTaskComplete(database, makeCommandContext(), {
-          occurrenceId: task.id,
+          taskId: task.id,
         });
         if (result.status === 'reversed') {
           showToast(`经验已回退 ${Math.abs(result.xp)}`);

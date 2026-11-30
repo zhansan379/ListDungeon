@@ -121,6 +121,42 @@ describe('export / import', () => {
     expect(tasks.map((task) => task.title)).toEqual(['提交周报']);
   });
 
+  it('replace mode clears task_step rows too', async () => {
+    const { db: source } = await openTestDb('dev-a');
+    await createTask(source, ctxAt(), {
+      title: '新任务',
+      steps: [{ title: '源步骤' }],
+    });
+    const parsed = parseBundle(
+      serializeBundle(await exportBundle(source, ctxAt(T0 + DAY))),
+    );
+
+    const { db: target } = await openTestDb('dev-b');
+    await createTask(target, ctxAt(), {
+      title: '本机旧任务',
+      steps: [{ title: '旧步骤' }],
+    });
+
+    await importBundle(target, parsed, 'replace');
+
+    const steps = await target.read((tx) =>
+      tx.all<{ title: string }>(
+        'SELECT title FROM task_step ORDER BY sort_order ASC, rowid ASC',
+      ),
+    );
+    expect(steps.map((step) => step.title)).toEqual(['源步骤']);
+
+    const orphans = await target.read((tx) =>
+      tx.get<{ n: number }>(
+        `SELECT COUNT(*) AS n
+         FROM task_step s
+         LEFT JOIN task t ON t.id = s.task_id
+         WHERE t.id IS NULL`,
+      ),
+    );
+    expect(orphans?.n).toBe(0);
+  });
+
   it('rejects unsupported formats and schema versions', () => {
     expect(() => parseBundle('{"format":"other"}')).toThrow('IMPORT_FORMAT_INVALID');
     expect(() =>

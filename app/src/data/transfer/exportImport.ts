@@ -173,6 +173,7 @@ export async function importBundle(
       await tx.exec('DELETE FROM review');
       await tx.exec('DELETE FROM memory_state');
       await tx.exec('DELETE FROM task_completion');
+      await tx.exec('DELETE FROM task_step');
       await tx.exec('DELETE FROM card');
       await tx.exec('DELETE FROM deck');
       await tx.exec('DELETE FROM task');

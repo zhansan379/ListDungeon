@@ -485,6 +485,8 @@ export async function completeTask(
 export interface UndoTaskInput {
   completionId?: string;
   occurrenceId?: string;
+  /** 按任务撤销最近一次未回退的完成（周期任务的 occurrenceId 带日期，UI 用这个）。 */
+  taskId?: string;
 }
 
 export async function undoTaskComplete(
@@ -504,6 +506,14 @@ export async function undoTaskComplete(
       completion = await tx.get<TaskCompletionRow>(
         'SELECT * FROM task_completion WHERE occurrence_id = ? AND reversed_at IS NULL',
         [input.occurrenceId],
+      );
+    } else if (input.taskId) {
+      completion = await tx.get<TaskCompletionRow>(
+        `SELECT * FROM task_completion
+         WHERE task_id = ? AND reversed_at IS NULL
+         ORDER BY completed_at DESC, id DESC
+         LIMIT 1`,
+        [input.taskId],
       );
     } else {
       throw new Error('UNDO_TARGET_REQUIRED');
@@ -623,7 +633,8 @@ export async function deleteTask(
   db: AppDatabase,
   ctx: CommandContext,
   taskId: string,
-): Promise<void> {  await db.write(async (tx) => {
+): Promise<void> {
+  await db.write(async (tx) => {
     const steps = await tx.all<{ id: string }>(
       'SELECT id FROM task_step WHERE task_id = ? AND deleted_at IS NULL',
       [taskId],

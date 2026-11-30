@@ -20,6 +20,7 @@ npm run build:app # 生成 dist/build/app，用 HBuilderX 导入运行
 > 首次运行前确认 `manifest.json` 已启用 `app-plus.modules.SQLite`；标准基座可能没有该模块。
 > `@dcloudio/*` 已锁定为 `3.0.0-5020620260917001`（编译器 5.26），同时匹配 HBuilderX 本地基座与云打包 SDK 5.26。不要单独升级。
 > 云打包前必须把 `src/manifest.json` 的占位 `appid` 换成真实 DCloud AppID（HBuilderX 里点「重新获取」）。
+> `app-plus.distribute.android.permissions` 必须是 `<uses-permission android:name="..."/>` 字符串数组，HBuilderX 会按 XML 校验；填纯权限名或空数组可能报「格式不正确」。
 > 本地提醒使用 `src/uni_modules/listdungeon-notify` UTS 原生插件；CLI 构建需要 `@dcloudio/uni-uts-v1`，Kotlin/Swift 混编需要 HBuilderX 自定义基座。
 > H5 端使用 `sql.js` + localStorage，仅用于浏览器预览与手动验收，不用于性能测试。
 

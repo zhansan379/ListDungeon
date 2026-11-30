@@ -68,6 +68,27 @@ describe('repeating tasks', () => {
     expect(total?.total).toBe(0);
   });
 
+  it('undoes the latest completion by taskId (UI path)', async () => {
+    const { db } = await openTestDb();
+    const task = await createTask(db, ctxAt(), {
+      title: '午间散步',
+      repeatRule: 'daily',
+      dueAt: T0,
+    });
+
+    await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
+    const undo = await undoTaskComplete(db, ctxAt(T0 + 2_000), {
+      taskId: task.id,
+    });
+
+    expect(undo.status).toBe('reversed');
+    expect(undo.xp).toBe(-20);
+    const open = await listTaskItems(db, 'open');
+    expect(open).toHaveLength(1);
+    expect(open[0]?.id).toBe(task.id);
+    expect(open[0]?.status).toBe('open');
+  });
+
   it('does not spawn for one-off or bare custom rules', async () => {
     const { db } = await openTestDb();
     const oneOff = await createTask(db, ctxAt(), { title: '一次性' });
