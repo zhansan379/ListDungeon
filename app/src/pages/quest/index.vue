@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { onShow } from '@dcloudio/uni-app';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onPageScroll, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
@@ -13,11 +13,187 @@ import { useTabNavStore } from '@/stores/tabNav';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { xpForDifficultyValue } from '@/domain/xp';
 import { fireLevelUpConfetti } from '@/platform/confetti';
+import { sceneryForSession } from '@/platform/scenery';
 import type { TaskListItem } from '@/data/services/taskService';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
 const tabNav = useTabNavStore();
+
+const heroImage = sceneryForSession();
+
+const COLLAPSE_PX = 104;
+const scrollTop = ref(0);
+const pull = ref(0);
+const pulling = ref(false);
+const releasing = ref(false);
+const snapping = ref(false);
+let touchStartY = 0;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+let snapTimer: ReturnType<typeof setTimeout> | undefined;
+const samples: Array<{ at: number; top: number }> = [];
+
+const progress = computed(() =>
+  Math.min(1, Math.max(0, scrollTop.value / COLLAPSE_PX)),
+);
+
+const heroStyle = computed(() => {
+  const shift = Math.min(scrollTop.value, COLLAPSE_PX) * 0.5;
+  return {
+    transform: `translateX(-50%) translateY(${
+      shift + pull.value * 0.3
+    }px) scale(${1 + pull.value / 700})`,
+  };
+});
+
+const dimStyle = computed(() => ({
+  opacity: String(progress.value * 0.4),
+}));
+
+const titleStyle = computed(() => ({
+  transform: `translateY(${progress.value * -6}px) scale(${
+    1 - progress.value * 0.5
+  })`,
+  opacity: String(Math.max(0, 1 - progress.value * 1.35)),
+}));
+
+const fadeStyle = computed(() => ({
+  opacity: String(Math.max(0, 1 - progress.value * 1.7)),
+}));
+
+const navBgStyle = computed(() => {
+  const p = progress.value;
+  return {
+    opacity: String(p),
+    backdropFilter: `blur(${p * 14}px)`,
+    WebkitBackdropFilter: `blur(${p * 14}px)`,
+  };
+});
+
+const navTitleStyle = computed(() => ({
+  opacity: String(Math.max(0, (progress.value - 0.55) / 0.45)),
+}));
+
+function velocity(): number {
+  if (samples.length < 2) return 0;
+  const first = samples[0]!;
+  const last = samples[samples.length - 1]!;
+  const dt = last.at - first.at;
+  return dt > 0 ? (last.top - first.top) / dt : 0;
+}
+
+function settle(target: number): void {
+  if (snapping.value) return;
+  snapping.value = true;
+  if (idleTimer) clearTimeout(idleTimer);
+  if (snapTimer) clearTimeout(snapTimer);
+  // #ifndef H5
+  uni.pageScrollTo({
+    scrollTop: target,
+    duration: 180,
+    fail: () => undefined,
+  });
+  // #endif
+  // #ifdef H5
+  document.body.scrollTop = target;
+  // #endif
+  scrollTop.value = target;
+  if (idleTimer) clearTimeout(idleTimer);
+  snapTimer = setTimeout(() => {
+    snapping.value = false;
+  }, 400);
+}
+
+function maybeSettle(useVelocity: boolean): void {
+  if (snapping.value || pulling.value) return;
+  const top = scrollTop.value;
+  if (top <= 0 || top >= COLLAPSE_PX) return;
+
+  const v = velocity();
+  let target: number;
+  if (useVelocity && Math.abs(v) > 0.12) {
+    target = v > 0 ? COLLAPSE_PX : 0;
+  } else {
+    target = top > COLLAPSE_PX / 2 ? COLLAPSE_PX : 0;
+  }
+  settle(target);
+}
+
+function onHeroTouchStart(event: {
+  touches?: Array<{ clientY?: number }>;
+}): void {
+  touchStartY = event.touches?.[0]?.clientY ?? 0;
+  pulling.value = scrollTop.value <= 0;
+  if (!pulling.value) return;
+  pull.value = 0;
+}
+
+function onHeroTouchMove(event: {
+  touches?: Array<{ clientY?: number }>;
+}): void {
+  if (!pulling.value) return;
+  const y = event.touches?.[0]?.clientY ?? touchStartY;
+  pull.value = Math.max(0, y - touchStartY);
+  if (releaseTimer) clearTimeout(releaseTimer);
+  releasing.value = false;
+}
+
+function onHeroTouchEnd(): void {
+  if (pulling.value) {
+    pulling.value = false;
+    pull.value = 0;
+    releasing.value = true;
+    releaseTimer = setTimeout(() => {
+      releasing.value = false;
+    }, 240);
+  }
+  maybeSettle(true);
+}
+
+function applyScroll(top: number): void {
+  scrollTop.value = top;
+  const now = Date.now();
+  samples.push({ at: now, top });
+  while (samples.length > 0 && now - samples[0]!.at > 120) samples.shift();
+
+  if (pulling.value || snapping.value) return;
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    maybeSettle(false);
+  }, 240);
+}
+
+// #ifndef H5
+onPageScroll((event) => {
+  applyScroll(event.scrollTop);
+});
+// #endif
+
+function onDomScroll(): void {
+  if (typeof document === 'undefined') return;
+  const top =
+    document.body?.scrollTop ||
+    document.documentElement?.scrollTop ||
+    (typeof window !== 'undefined' ? window.scrollY : 0) ||
+    0;
+  applyScroll(top);
+}
+
+onMounted(() => {
+  // #ifdef H5
+  document.addEventListener('scroll', onDomScroll, true);
+  // #endif
+});
+
+onUnmounted(() => {
+  // #ifdef H5
+  document.removeEventListener('scroll', onDomScroll, true);
+  // #endif
+  if (idleTimer) clearTimeout(idleTimer);
+  if (snapTimer) clearTimeout(snapTimer);
+  if (releaseTimer) clearTimeout(releaseTimer);
+});
 const { tasks, openTasks, doneTasks, character, loading, busy, error, toast } =
   storeToRefs(quest);
 
@@ -151,27 +327,64 @@ onShow(() => {
   <view
     class="ld-page quest-page has-tabbar"
     :class="[theme.themeClass, { 'drag-active': draggingId }]"
+    @touchstart="onHeroTouchStart"
+    @touchmove="onHeroTouchMove"
+    @touchend="onHeroTouchEnd"
+    @touchcancel="onHeroTouchEnd"
   >
-    <view class="hero">
-      <view class="quest-head">
-        <view class="quest-head-copy">
-          <text class="ld-eyebrow"
-            >QUESTS / 待讨伐 {{ openTasks.length }} · 已讨伐
-            {{ doneTasks.length }}</text
-          >
-          <text class="ld-title">讨伐</text>
-          <text class="ld-sub">{{ motto }}</text>
+    <view class="quest-nav">
+      <view class="quest-nav-bg" :style="navBgStyle" />
+      <view class="quest-nav-inner">
+        <text class="quest-nav-title" :style="navTitleStyle">讨伐</text>
+        <view class="quest-nav-actions" :style="navTitleStyle">
+          <text class="quest-nav-level">Lv.{{ character.level.level }}</text>
+          <view class="quest-nav-add" @click="openAddDialog">+</view>
         </view>
+      </view>
+    </view>
+
+    <image
+      class="quest-hero"
+      :class="{ 'is-releasing': releasing }"
+      :src="heroImage"
+      mode="aspectFill"
+      :style="heroStyle"
+    />
+    <view class="quest-hero-dim" :style="dimStyle" />
+    <view class="quest-hero-mask" />
+
+    <view class="quest-hero-copy">
+      <view class="hero-top">
+        <text class="hero-eyebrow" :style="fadeStyle"
+          >QUESTS / 待讨伐 {{ openTasks.length }} · 已讨伐
+          {{ doneTasks.length }}</text
+        >
         <view class="quest-add" @click="openAddDialog">
           <view class="quest-add-icon">+</view>
           <text class="quest-add-text">发起讨伐</text>
         </view>
       </view>
+      <text class="hero-title" :style="titleStyle">讨伐</text>
+      <text class="hero-sub" :style="fadeStyle">{{ motto }}</text>
+      <view class="chip-row hero-chips" :style="fadeStyle">
+        <text class="chip">Lv.{{ character.level.level }}</text>
+        <text v-if="character.streak > 0" class="chip"
+          >连续 {{ character.streak }} 天</text
+        >
+        <text class="chip"
+          >今日 {{ character.today.taskCount }} 项 ·
+          {{ character.today.xpGained }} XP</text
+        >
+      </view>
+    </view>
 
-      <view class="hud">
-        <view class="hud-line">
-          <text class="hud-level">Lv.{{ character.level.level }}</text>
-          <text class="hud-xp">
+    <view class="quest-sheet">
+      <view class="sheet-grip" />
+
+      <view class="sheet-progress">
+        <view class="sheet-progress-head">
+          <text class="sheet-progress-label">等级经验</text>
+          <text class="sheet-progress-value">
             {{
               character.level.isMax
                 ? 'MAX'
@@ -183,123 +396,114 @@ onShow(() => {
           :value="character.level.currentLevelXP"
           :max="character.level.needXP"
         />
-        <view class="hud-today">
-          <text class="hud-today-text">
-            今日 {{ character.today.taskCount }} 项 ·
-            {{ character.today.xpGained }} XP
-          </text>
-          <text v-if="character.streak > 0" class="hud-streak"
-            >连续 {{ character.streak }} 天</text
-          >
-        </view>
-      </view>
-    </view>
-
-    <view v-if="error" class="error-box">
-      <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="quest.init()">重试</PixelButton>
-    </view>
-
-    <view v-if="loading && tasks.length === 0" class="empty">
-      正在打开本地数据库…
-    </view>
-
-    <view v-else class="sections">
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">待讨伐</text>
-          <text v-if="openTasks.length > 1" class="section-hint"
-            >长按拖动排序</text
-          >
-          <text class="section-count">{{ openTasks.length }}</text>
-        </view>
-
-        <view
-          v-for="task in displayOpenTasks"
-          :key="task.id"
-          class="task-row is-open"
-          :class="{
-            'is-busy': busy,
-            'is-dragging': draggingId === task.id,
-          }"
-          :style="rowStyle(task.id)"
-          @click="onRowClick(task)"
-          @longpress="onLongPress(task.id, $event)"
-          @touchmove="onTouchMove($event)"
-          @touchend="onTouchEnd"
-          @touchcancel="onTouchEnd"
-          @mousedown="onMouseDown(task.id, $event)"
-        >
-          <view class="check" />
-          <view class="task-body">
-            <view class="task-title-line">
-              <text class="task-title">{{ task.title }}</text>
-              <text class="task-xp">+{{ taskXp(task) }}</text>
-            </view>
-
-            <view v-if="rowChips(task).length" class="chip-row">
-              <text
-                v-for="chip in rowChips(task)"
-                :key="chip.key"
-                class="chip"
-                >{{ chip.text }}</text
-              >
-            </view>
-
-            <text v-if="task.note" class="task-note">{{ task.note }}</text>
-
-            <TaskSteps
-              v-if="task.steps.length"
-              :steps="task.steps"
-              @toggle="quest.toggleStep"
-            />
-          </view>
-          <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
-        </view>
-
-        <view v-if="openTasks.length === 0" class="empty-small">
-          没有待办。点下面「＋ 发起讨伐」，写下第一件事。
-        </view>
       </view>
 
-      <view v-if="doneTasks.length > 0" class="section">
-        <view class="section-head">
-          <text class="section-title">已讨伐</text>
-          <text class="section-count">{{ doneTasks.length }}</text>
+      <view v-if="error" class="error-box">
+        <text class="error-text">{{ error }}</text>
+        <PixelButton variant="ghost" @click="quest.init()">重试</PixelButton>
+      </view>
+
+      <view v-if="loading && tasks.length === 0" class="empty">
+        正在打开本地数据库…
+      </view>
+
+      <view v-else class="sections">
+        <view class="section">
+          <view class="section-head">
+            <text class="section-title">待讨伐</text>
+            <text v-if="openTasks.length > 1" class="section-hint"
+              >长按拖动排序</text
+            >
+            <text class="section-count">{{ openTasks.length }}</text>
+          </view>
+
+          <view
+            v-for="task in displayOpenTasks"
+            :key="task.id"
+            class="task-row is-open"
+            :class="{
+              'is-busy': busy,
+              'is-dragging': draggingId === task.id,
+            }"
+            :style="rowStyle(task.id)"
+            @click="onRowClick(task)"
+            @longpress="onLongPress(task.id, $event)"
+            @touchmove="onTouchMove($event)"
+            @touchend="onTouchEnd"
+            @touchcancel="onTouchEnd"
+            @mousedown="onMouseDown(task.id, $event)"
+          >
+            <view class="check" />
+            <view class="task-body">
+              <view class="task-title-line">
+                <text class="task-title">{{ task.title }}</text>
+                <text class="task-xp">+{{ taskXp(task) }}</text>
+              </view>
+
+              <view v-if="rowChips(task).length" class="chip-row">
+                <text
+                  v-for="chip in rowChips(task)"
+                  :key="chip.key"
+                  class="chip"
+                  >{{ chip.text }}</text
+                >
+              </view>
+
+              <text v-if="task.note" class="task-note">{{ task.note }}</text>
+
+              <TaskSteps
+                v-if="task.steps.length"
+                :steps="task.steps"
+                @toggle="quest.toggleStep"
+              />
+            </view>
+            <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
+          </view>
+
+          <view v-if="openTasks.length === 0" class="empty-small">
+            没有待办。点下面「＋ 发起讨伐」，写下第一件事。
+          </view>
         </view>
 
-        <view
-          v-for="task in doneTasks"
-          :key="task.id"
-          class="task-row is-done"
-          @click="onRowClick(task)"
-        >
-          <view class="check is-checked">
-            <text class="check-mark">✓</text>
+        <view v-if="doneTasks.length > 0" class="section">
+          <view class="section-head">
+            <text class="section-title">已讨伐</text>
+            <text class="section-count">{{ doneTasks.length }}</text>
           </view>
-          <view class="task-body">
-            <view class="task-title-line">
-              <text class="task-title">{{ task.title }}</text>
+
+          <view
+            v-for="task in doneTasks"
+            :key="task.id"
+            class="task-row is-done"
+            @click="onRowClick(task)"
+          >
+            <view class="check is-checked">
+              <text class="check-mark">✓</text>
             </view>
+            <view class="task-body">
+              <view class="task-title-line">
+                <text class="task-title">{{ task.title }}</text>
+              </view>
 
-            <view v-if="rowChips(task).length" class="chip-row">
-              <text
-                v-for="chip in rowChips(task)"
-                :key="chip.key"
-                class="chip"
-                >{{ chip.text }}</text
-              >
+              <view v-if="rowChips(task).length" class="chip-row">
+                <text
+                  v-for="chip in rowChips(task)"
+                  :key="chip.key"
+                  class="chip"
+                  >{{ chip.text }}</text
+                >
+              </view>
+
+              <text v-if="task.note" class="task-note">{{ task.note }}</text>
+
+              <TaskSteps
+                v-if="task.steps.length"
+                :steps="task.steps"
+                @toggle="quest.toggleStep"
+              />
             </view>
-
-            <text v-if="task.note" class="task-note">{{ task.note }}</text>
-
-            <TaskSteps
-              v-if="task.steps.length"
-              :steps="task.steps"
-              @toggle="quest.toggleStep"
-            />
+            <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
           </view>
-          <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
         </view>
       </view>
     </view>
@@ -338,28 +542,217 @@ onShow(() => {
 
 <style scoped>
 .quest-page {
-  padding-bottom: 120px;
+  position: relative;
+  padding: 27vh 16px 120px;
 }
 
-.hero {
-  margin-bottom: 4px;
+.quest-hero {
+  position: fixed;
+  top: -52px;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  height: calc(30vh + 52px);
+  transform: translateX(-50%);
+  transform-origin: center top;
 }
 
-.quest-head {
+.quest-hero.is-releasing {
+  transition: transform 0.22s ease;
+}
+
+.quest-hero-dim {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  width: 100vw;
+  height: 30vh;
+  background-color: #000000;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.quest-nav {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  height: calc(50px + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  pointer-events: none;
+}
+
+.quest-nav-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-right: max(16px, calc((100vw - 560px) / 2 + 16px));
+  padding-left: max(16px, calc((100vw - 560px) / 2 + 16px));
+}
+
+.quest-nav-actions {
+  display: flex;
+  align-items: center;
+}
+
+.quest-nav-level {
+  margin-right: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ld-ink);
+  letter-spacing: 0.5px;
+}
+
+.quest-nav-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ld-on-ink);
+  background-color: var(--ld-ink);
+  border-radius: 999px;
+  pointer-events: auto;
+}
+
+.quest-nav-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-color: var(--ld-bg);
+  border-bottom: 1px solid var(--ld-line);
+}
+
+.quest-nav-title {
+  position: relative;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ld-ink);
+}
+
+.quest-hero-mask {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  height: 30vh;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.22) 46%,
+    rgba(0, 0, 0, 0) 82%
+  );
+  pointer-events: none;
+}
+
+.quest-hero-copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 0;
+}
+
+.hero-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
 }
 
-.quest-head-copy {
-  flex: 1;
-  min-width: 0;
+.hero-eyebrow {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.hero-title {
+  display: block;
+  margin-top: 6px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #ffffff;
+  transform-origin: left top;
+  will-change: transform, opacity;
+}
+
+.hero-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.hero-chips {
+  margin-top: 8px;
+}
+
+.hero-chips .chip {
+  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.quest-sheet {
+  position: relative;
+  z-index: 2;
+  min-height: 68vh;
+  margin: 0 -16px;
+  padding: 18px 16px 0;
+  background-color: var(--ld-bg);
+  border-radius: 26px 26px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.sheet-grip {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 10px;
+  background-color: var(--ld-muted);
+  border-radius: 999px;
+  opacity: 0.35;
+}
+
+.sheet-progress {
+  margin: 6px 0 4px;
+}
+
+.sheet-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.sheet-progress-label {
+  font-size: 11px;
+  color: var(--ld-text-soft);
+}
+
+.sheet-progress-value {
+  font-size: 11px;
+  color: var(--ld-text-soft);
 }
 
 .quest-add {
   display: flex;
   align-items: center;
-  margin: 22px 0 0 12px;
+  margin: 2px 0 0 12px;
   padding: 4px 14px 4px 4px;
   background-color: var(--ld-add-bg);
   border-radius: 999px;

@@ -9,6 +9,7 @@ import {
   syncReminders,
 } from '@/platform/reminder';
 import { useThemeStore } from '@/stores/theme';
+import { resetSceneryForLaunch } from '@/platform/scenery';
 
 const themeStore = useThemeStore();
 themeStore.syncChrome();
@@ -80,6 +81,7 @@ function hideNativeTabBar(): void {
 
 onLaunch(() => {
   hideNativeTabBar();
+  resetSceneryForLaunch();
   const plus = currentPlus();
   console.log('[ListDungeon] launch', {
     plus: Boolean(plus),
