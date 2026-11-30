@@ -11,9 +11,11 @@ import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestStore } from '@/stores/quest';
 import { useTabNavStore } from '@/stores/tabNav';
 import { parseTaskTags } from '@/domain/taskMeta';
+import { localDate, shiftLocalDate } from '@/domain/time';
 import { xpForDifficultyValue } from '@/domain/xp';
 import { fireLevelUpConfetti } from '@/platform/confetti';
 import { sceneryForSession } from '@/platform/scenery';
+import { getTimeZone } from '@/platform/device';
 import type { TaskListItem } from '@/data/services/taskService';
 
 const theme = usePageTheme();
@@ -21,6 +23,7 @@ const quest = useQuestStore();
 const tabNav = useTabNavStore();
 
 const heroImage = sceneryForSession();
+const showFuture = ref(false);
 
 const COLLAPSE_PX = 104;
 const scrollTop = ref(0);
@@ -194,8 +197,17 @@ onUnmounted(() => {
   if (snapTimer) clearTimeout(snapTimer);
   if (releaseTimer) clearTimeout(releaseTimer);
 });
-const { tasks, openTasks, doneTasks, character, loading, busy, error, toast } =
-  storeToRefs(quest);
+const {
+  tasks,
+  openTasks,
+  futureTasks,
+  doneTasks,
+  character,
+  loading,
+  busy,
+  error,
+  toast,
+} = storeToRefs(quest);
 
 watch(
   () => quest.levelUp,
@@ -282,6 +294,20 @@ function taskXp(task: TaskListItem): number {
   return xpForDifficultyValue(task.difficulty);
 }
 
+function futureLabel(task: TaskListItem): string {
+  if (task.due_at === null) return '未来';
+  const zone = getTimeZone();
+  const date = localDate(task.due_at, zone);
+  const today = localDate(Date.now(), zone);
+  if (date === shiftLocalDate(today, 1)) return '明天';
+  if (date === shiftLocalDate(today, 2)) return '后天';
+  return date.slice(5);
+}
+
+function notYet(): void {
+  uni.showToast({ title: '这一期还没到期', icon: 'none' });
+}
+
 function openEdit(task: TaskListItem): void {
   uni.navigateTo({
     url: `/pages/quest/editor?mode=edit&id=${task.id}`,
@@ -356,8 +382,9 @@ onShow(() => {
     <view class="quest-hero-copy">
       <view class="hero-top">
         <text class="hero-eyebrow" :style="fadeStyle"
-          >QUESTS / 待讨伐 {{ openTasks.length }} · 已讨伐
-          {{ doneTasks.length }}</text
+          >QUESTS / 待讨伐 {{ openTasks.length
+          }}{{ futureTasks.length ? ` · 未来 ${futureTasks.length}` : '' }} ·
+          已讨伐 {{ doneTasks.length }}</text
         >
         <view class="quest-add" @click="openAddDialog">
           <view class="quest-add-icon">+</view>
@@ -463,6 +490,46 @@ onShow(() => {
           <view v-if="openTasks.length === 0" class="empty-small">
             没有待办。点下面「＋ 发起讨伐」，写下第一件事。
           </view>
+        </view>
+
+        <view v-if="futureTasks.length > 0" class="section future-section">
+          <view
+            class="section-head future-head"
+            @click="showFuture = !showFuture"
+          >
+            <text class="section-title">未来</text>
+            <text class="section-hint">{{ showFuture ? '收起' : '展开' }}</text>
+            <text class="section-count">{{ futureTasks.length }}</text>
+          </view>
+
+          <template v-if="showFuture">
+            <view
+              v-for="task in futureTasks"
+              :key="task.id"
+              class="task-row is-future"
+              @click="notYet"
+            >
+              <view class="check is-future" />
+              <view class="task-body">
+                <view class="task-title-line">
+                  <text class="task-title">{{ task.title }}</text>
+                  <text class="task-xp">+{{ taskXp(task) }}</text>
+                </view>
+                <view class="chip-row">
+                  <text class="chip">{{ futureLabel(task) }}</text>
+                  <text
+                    v-for="tag in parseTaskTags(task.tags)"
+                    :key="tag"
+                    class="chip"
+                    >{{ tag }}</text
+                  >
+                </view>
+              </view>
+              <text class="task-menu" @click.stop="openTaskActions(task)"
+                >⋯</text
+              >
+            </view>
+          </template>
         </view>
 
         <view v-if="doneTasks.length > 0" class="section">
@@ -878,6 +945,19 @@ onShow(() => {
   align-items: center;
   justify-content: center;
   background-color: var(--ld-accent);
+}
+
+.check.is-future {
+  background-color: transparent;
+  border-style: dashed;
+}
+
+.future-head {
+  cursor: pointer;
+}
+
+.future-section .is-future {
+  opacity: 0.88;
 }
 
 .check-mark {

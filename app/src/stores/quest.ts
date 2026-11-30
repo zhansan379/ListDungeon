@@ -42,7 +42,26 @@ export const useQuestStore = defineStore('quest', () => {
   } | null>(null);
 
   const openTasks = computed(() =>
-    tasks.value.filter((task) => task.status !== 'done'),
+    tasks.value.filter(
+      (task) =>
+        task.status !== 'done' &&
+        !(
+          task.due_at !== null &&
+          task.due_at > Date.now() &&
+          task.repeat_rule !== 'none' &&
+          task.repeat_rule !== 'custom'
+        ),
+    ),
+  );
+  const futureTasks = computed(() =>
+    tasks.value.filter(
+      (task) =>
+        task.status !== 'done' &&
+        task.due_at !== null &&
+        task.due_at > Date.now() &&
+        task.repeat_rule !== 'none' &&
+        task.repeat_rule !== 'custom',
+    ),
   );
   const doneTasks = computed(() =>
     tasks.value.filter((task) => task.status === 'done'),
@@ -117,7 +136,7 @@ export const useQuestStore = defineStore('quest', () => {
             };
           }
         } else if (result.status === 'not_due') {
-          showToast('还没到下次时间');
+          showToast('这一期还没到期');
         }
       }
 
@@ -182,6 +201,7 @@ export const useQuestStore = defineStore('quest', () => {
   return {
     tasks,
     openTasks,
+    futureTasks,
     doneTasks,
     character,
     loading,
