@@ -18,6 +18,7 @@ const showEdit = ref(false);
 const editFront = ref('');
 const editBack = ref('');
 const showPicker = ref(false);
+const showDeckSwitch = ref(false);
 const selectedIds = ref<string[]>([]);
 
 const {
@@ -55,26 +56,16 @@ function goSkillLibrary(): void {
 }
 
 function openDeckSwitch(): void {
-  const items = ['全部技能系'];
-  for (const item of decks.value) {
-    items.push(`${item.deck.name} · Lv.${item.deckLevel.level}`);
-  }
-  if (items.length === 1) {
+  if (decks.value.length === 0) {
     uni.showToast({ title: '还没有技能系', icon: 'none' });
     return;
   }
+  showDeckSwitch.value = true;
+}
 
-  uni.showActionSheet({
-    itemList: items.slice(0, 6),
-    success: (result) => {
-      if (result.tapIndex === 0) {
-        void review.switchDeck(undefined, '');
-        return;
-      }
-      const target = decks.value[result.tapIndex - 1];
-      if (target) void review.switchDeck(target.deck.id, target.deck.name);
-    },
-  });
+function selectDeck(deckId: string | undefined, name: string): void {
+  showDeckSwitch.value = false;
+  void review.switchDeck(deckId, name);
 }
 
 function openEdit(): void {
@@ -331,6 +322,36 @@ onLoad((options) => {
       </view>
     </view>
 
+    <view
+      v-if="showDeckSwitch"
+      class="sheet-mask"
+      @click="showDeckSwitch = false"
+    />
+    <view v-if="showDeckSwitch" class="sheet">
+      <scroll-view
+        scroll-y
+        class="deck-options"
+        :style="{
+          height: Math.min(260, (decks.length + 1) * 50) + 'px',
+        }"
+      >
+        <view class="sheet-row" @click="selectDeck(undefined, '')">
+          <text class="sheet-row-text">全部技能系</text>
+        </view>
+        <view
+          v-for="item in decks"
+          :key="item.deck.id"
+          class="sheet-row"
+          @click="selectDeck(item.deck.id, item.deck.name)"
+        >
+          <text class="sheet-row-text"
+            >{{ item.deck.name }} · Lv.{{ item.deckLevel.level }}</text
+          >
+        </view>
+      </scroll-view>
+      <view class="sheet-cancel" @click="showDeckSwitch = false">取消</view>
+    </view>
+
     <PixelModal
       :visible="showPicker"
       title="选择新卡"
@@ -453,6 +474,59 @@ onLoad((options) => {
 .review-page .bottom-action,
 .review-page .rating-bar {
   bottom: 0;
+}
+
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: var(--ld-mask);
+}
+
+.sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 80;
+  width: 100%;
+  max-width: 560px;
+  margin-right: auto;
+  margin-left: auto;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  background-color: var(--ld-panel);
+  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
+  box-shadow: 0 -8px 24px var(--ld-shadow);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ld-line);
+}
+
+.sheet-row-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--ld-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sheet-cancel {
+  margin-top: 8px;
+  padding: 14px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ld-ink);
+  background-color: var(--ld-panel);
+  border-top: var(--ld-stroke-w) solid var(--ld-line);
 }
 
 .back {
