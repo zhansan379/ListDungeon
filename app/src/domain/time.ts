@@ -1,0 +1,148 @@
+export const DEFAULT_TZ = 'Asia/Shanghai';
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const MINUTE_MS = 60 * 1000;
+
+/**
+ * App 基座的 JS 引擎可能没有 Intl，因此所有时区计算都必须有纯 Date 回退。
+ * 回退优先使用显式 UTC 偏移或常见时区表；未知 IANA 时区再退回设备当前偏移。
+ * 注意：回退不处理夏令时，已知时区表按标准时给出。
+ */
+const KNOWN_OFFSET_MINUTES: Record<string, number> = {
+  'Asia/Shanghai': 480,
+  'Asia/Chongqing': 480,
+  'Asia/Harbin': 480,
+  'Asia/Hong_Kong': 480,
+  'Asia/Macau': 480,
+  'Asia/Taipei': 480,
+  'Asia/Singapore': 480,
+  'Asia/Tokyo': 540,
+  'Asia/Seoul': 540,
+  UTC: 0,
+  'Europe/London': 0,
+  'Europe/Berlin': 60,
+  'America/New_York': -300,
+  'America/Los_Angeles': -480,
+};
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function hasIntl(): boolean {
+  return typeof Intl !== 'undefined';
+}
+
+function intlLocalDate(epochMs: number, tz: string): string | null {
+  if (!hasIntl()) return null;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const parts = formatter.formatToParts(new Date(epochMs));
+    const pick = (type: string): string =>
+      parts.find((part) => part.type === type)?.value ?? '';
+    const year = pick('year');
+    const month = pick('month');
+    const day = pick('day');
+    if (!year || !month || !day) return null;
+    return `${year}-${month}-${day}`;
+  } catch {
+    return null;
+  }
+}
+
+function parseUtcOffset(tz: string): number | null {
+  const match = /^(?:UTC|GMT)([+-])(\d{2}):?(\d{2})$/.exec(tz);
+  if (!match) return null;
+  const sign = match[1] === '-' ? -1 : 1;
+  return sign * (Number(match[2]) * 60 + Number(match[3]));
+}
+
+function formatUtcOffset(minutes: number): string {
+  const sign = minutes >= 0 ? '+' : '-';
+  const absolute = Math.abs(Math.round(minutes));
+  return `UTC${sign}${pad(Math.floor(absolute / 60))}:${pad(absolute % 60)}`;
+}
+
+function offsetMinutesFor(tz: string, epochMs: number): number {
+  const explicit = parseUtcOffset(tz);
+  if (explicit !== null) return explicit;
+
+  const known = KNOWN_OFFSET_MINUTES[tz];
+  if (known !== undefined) return known;
+
+  // 未知 IANA 时区且没有 Intl 时，只能用设备当前偏移
+  return -new Date(epochMs).getTimezoneOffset();
+}
+
+export function isValidTimeZone(tz: string): boolean {
+  if (!tz) return false;
+  if (parseUtcOffset(tz) !== null) return true;
+  if (KNOWN_OFFSET_MINUTES[tz] !== undefined) return true;
+  if (!hasIntl()) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 按指定时区得到 YYYY-MM-DD；没有 Intl 时走纯 Date 回退。 */
+export function localDate(epochMs: number, tz: string): string {
+  const viaIntl = intlLocalDate(epochMs, tz);
+  if (viaIntl) return viaIntl;
+
+  const shifted = new Date(epochMs + offsetMinutesFor(tz, epochMs) * MINUTE_MS);
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(
+    shifted.getUTCDate(),
+  )}`;
+}
+
+/** 设备当前时区；没有 Intl 时返回 UTC±HH:MM。 */
+export function getDeviceTimeZone(): string {
+  if (hasIntl()) {
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (zone) return zone;
+    } catch {
+      // 回退到固定偏移
+    }
+  }
+  return formatUtcOffset(-new Date().getTimezoneOffset());
+}
+
+/** 日期字符串加减天数，按 UTC 日历计算，避免夏令时影响。 */
+export function shiftLocalDate(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return date;
+  const shifted = new Date(Date.UTC(year, month - 1, day) + days * DAY_MS);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function addDays(epochMs: number, days: number): number {
+  return epochMs + days * DAY_MS;
+}
+
+export function addMinutes(epochMs: number, minutes: number): number {
+  return epochMs + minutes * MINUTE_MS;
+}
+
+/** 把 YYYY-MM-DD 转成设备本地当天的时间戳，默认当天 23:59。 */
+export function localDateToEpoch(
+  date: string,
+  hour = 23,
+  minute = 59,
+): number {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) {
+    throw new Error('INVALID_LOCAL_DATE');
+  }
+  return new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+}

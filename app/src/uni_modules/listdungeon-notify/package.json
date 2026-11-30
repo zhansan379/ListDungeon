@@ -1,0 +1,7 @@
+{
+  "id": "listdungeon-notify",
+  "displayName": "ListDungeon 本地提醒",
+  "version": "0.1.0",
+  "description": "AlarmManager / UNUserNotificationCenter 本地通知调度",
+  "uni_modules": {}
+}

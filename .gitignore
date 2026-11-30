@@ -1,0 +1,17 @@
+# 依赖与构建产物
+node_modules/
+dist/
+unpackage/
+app/node_modules/
+app/dist/
+app/unpackage/
+
+# 本地工具与系统文件
+.hbuilderx/
+app/.hbuilderx/
+.DS_Store
+Thumbs.db
+*.log
+
+# agent 本地记忆
+.opencode/memory/

@@ -1,0 +1,20 @@
+export type ScheduleOptions = {
+  id: string
+  title: string
+  body: string
+  timestamp: number
+  taskId: string
+  success?: () => void
+  fail?: (message: string) => void
+}
+
+export type CancelOptions = {
+  id: string
+  success?: () => void
+  fail?: (message: string) => void
+}
+
+export type Schedule = (options: ScheduleOptions) => void
+export type Cancel = (options: CancelOptions) => void
+export type CancelAll = () => void
+export type RequestPermission = () => void

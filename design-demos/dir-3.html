@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ListDungeon · 时间纵轴 · 方向 C</title>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;min-height:100%}
+  body{background:#e8eee6;color:#162019;font-family:"Aptos","Segoe UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .c-board{width:1440px;min-height:1540px;position:relative;overflow:hidden;padding:54px 56px 72px;background:
+    linear-gradient(90deg,rgba(38,83,63,.09) 1px,transparent 1px),
+    linear-gradient(rgba(38,83,63,.045) 1px,transparent 1px),
+    #f2f6ef;background-size:180px 100%,100% 76px,auto;border-top:9px solid #145a45}
+  .c-board:before{content:"23";position:absolute;right:56px;top:56px;font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:250px;line-height:.7;letter-spacing:-.1em;color:rgba(20,90,69,.07);pointer-events:none}
+  .c-head{position:relative;z-index:5;max-width:840px}
+  .c-kicker{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:11px;letter-spacing:.18em;color:#145a45;font-weight:700}
+  .c-title{font-size:62px;line-height:1.02;font-weight:800;letter-spacing:-.055em;color:#162019;margin-top:16px;max-width:840px}
+  .c-title em{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-weight:400;letter-spacing:-.05em;color:#145a45}
+  .c-lede{max-width:680px;font-size:15px;line-height:1.85;color:#607065;margin-top:17px}
+  .c-date{position:absolute;right:64px;top:330px;width:210px;border-top:1px solid #145a45;padding-top:11px;font-size:10px;line-height:1.8;color:#6a796d;text-align:right;z-index:5}
+  .c-date b{display:block;font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:22px;font-weight:400;color:#145a45;margin-bottom:5px}
+  .c-stage{position:absolute;left:56px;top:346px;width:1330px;height:1070px;z-index:4}
+  .c-phone{position:absolute}
+  .c-label{display:flex;align-items:flex-end;gap:9px;margin-bottom:9px;font-size:13px;font-weight:800;color:#1c2c22;letter-spacing:-.01em}
+  .c-label span{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;font-weight:500;letter-spacing:.12em;color:#7c8c80}
+  .c-label em{font-style:normal;font-family:"Iowan Old Style","Georgia",serif;font-size:12px;font-weight:400;color:#145a45;margin-left:auto}
+  .c-anno{position:absolute;font-size:9px;line-height:1.75;letter-spacing:.06em;color:#6d7e70;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace}
+  .c-anno b{display:block;color:#1a2b20;font-family:"Microsoft YaHei",sans-serif;font-size:12px;letter-spacing:0;margin-bottom:3px}
+  .c-rule{position:absolute;height:1px;background:#a9b9aa}
+  .c-foot{position:absolute;left:56px;bottom:27px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;letter-spacing:.14em;color:#78887b}
+  .c-spineclose{position:absolute;left:1120px;top:68px;width:210px;height:540px;border-left:1px solid #145a45;padding-left:17px}
+  .c-spineclose h3{font-family:"Iowan Old Style","Georgia",serif;font-size:21px;font-weight:400;line-height:1.2;color:#17251c;margin-bottom:12px}
+  .c-spineclose p{font-size:11px;line-height:1.7;color:#68786b}
+  .c-minispine{margin-top:25px;height:360px;position:relative;border-left:2px solid #cbd7ca;padding-left:14px;display:flex;flex-direction:column;justify-content:space-between}
+  .c-minispine div{position:relative;font-family:"JetBrains Mono",monospace;font-size:8px;color:#6f8071}
+  .c-minispine div:before{content:"";position:absolute;left:-19px;top:2px;width:8px;height:8px;border-radius:50%;background:#f2f6ef;border:2px solid #c2d0c2}
+  .c-minispine div.done:before{background:#145a45;border-color:#145a45}
+  .c-minispine div.now:before{background:#d9eb8f;border-color:#145a45}
+  .c-minispine b{display:block;font-family:"Microsoft YaHei",sans-serif;font-size:10px;color:#2d4234;margin-bottom:3px}
+
+  .c-app{height:100%;background:#f7f9f4;color:#162019;position:relative;display:flex;flex-direction:column;font-family:"Aptos","Segoe UI","Microsoft YaHei",sans-serif}
+  .c-scroll{flex:1;overflow:auto;padding:8px 20px 92px;scrollbar-width:none}
+  .c-scroll::-webkit-scrollbar{display:none}
+  .c-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.13em;font-weight:700;color:#738377;padding:8px 0 10px}
+  .c-top b{color:#17241b;font-size:10px}.c-top span:last-child{font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:14px;font-weight:400;color:#145a45}
+  .c-summary{display:grid;grid-template-columns:84px 1fr;gap:15px;align-items:start;padding:14px 0 10px;border-top:1px solid #c8d4c9}
+  .c-level{margin-top:3px}
+  .c-level small{display:block;font-size:8px;letter-spacing:.16em;color:#7b8a7d;font-weight:700}
+  .c-level b{display:block;font-family:"Arial Black","Aptos Display",sans-serif;font-size:56px;line-height:.95;letter-spacing:-.07em;color:#145a45}
+  .c-lines{display:flex;gap:4px;margin-top:9px}.c-lines i{height:4px;flex:1;background:#d3dfd3}.c-lines i.on{background:#145a45}.c-lines i.today{background:#d9eb8f;border:1px solid #145a45}
+  .c-summary h1{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:28px;font-weight:400;line-height:1.22;letter-spacing:-.04em;margin-top:4px}
+  .c-summary p{font-size:10px;line-height:1.6;color:#78877a;margin-top:6px}
+  .c-summary p b{color:#145a45}.c-xp{margin-top:9px;display:flex;justify-content:space-between;font-size:9px;color:#7a897c;border-top:1px solid #dce4da;padding-top:7px}
+  .c-xp b{font-weight:700;color:#145a45}
+  .c-sec{display:flex;justify-content:space-between;align-items:baseline;margin:17px 0 7px}
+  .c-sec h2{font-size:14px;font-weight:800;letter-spacing:-.02em}.c-sec span{font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:12px;color:#748478}
+  .c-timeline{position:relative;margin-left:41px;border-left:1px solid #b9c8ba;padding-left:13px;padding-top:2px}
+  .c-event{position:relative;margin-bottom:7px;width:100%;text-align:left;display:block}
+  .c-event:before{content:"";position:absolute;left:-18px;top:18px;width:7px;height:7px;border-radius:50%;background:#f7f9f4;border:1.5px solid #aebfb0;z-index:2}
+  .c-event.done:before{background:#145a45;border-color:#145a45}
+  .c-time{position:absolute;left:-51px;top:13px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;color:#7f9082}
+  .c-capsule{border:1px solid #d4dfd2;background:#edf3eb;padding:11px 12px 10px;transition:background .15s}
+  .c-capsule:hover{background:#e4eee1}
+  .c-event.done .c-capsule{background:#e1eadf;border-color:#cdddca}
+  .c-event.done .c-evtitle{color:#809080;text-decoration:line-through}
+  .c-evtitle{display:block;font-size:14px;font-weight:700;line-height:1.3}
+  .c-evmeta{display:flex;gap:9px;margin-top:5px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;color:#7c8d7d}
+  .c-evmeta i{font-style:normal;padding:1px 4px;background:#dce8da;color:#56705c}
+  .c-event.done .c-evmeta i{background:#d4e2d1;color:#718771}
+  .c-evxp{position:absolute;right:10px;bottom:9px;font-family:"Iowan Old Style","Georgia",serif;font-size:14px;color:#145a45}
+  .c-gap{position:relative;height:22px;margin-bottom:0}
+  .c-gap:before{content:"";position:absolute;left:-21px;top:0;bottom:0;width:1px;border-left:1px dashed #c8d6c8}
+  .c-gap span{position:absolute;left:0;top:4px;font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:9px;color:#9aa89c}
+  .c-reviewteaser{margin-top:15px;border-top:1px solid #c7d3c7;padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .c-reviewteaser b{display:block;font-family:"Iowan Old Style","Georgia",serif;font-size:24px;font-weight:400;line-height:1.1;color:#145a45}
+  .c-reviewteaser p{font-size:9px;line-height:1.5;color:#78897c;margin-top:3px}
+  .c-reviewteaser button{border:1px solid #145a45;color:#145a45;padding:9px 10px;font-size:9px;font-weight:700;white-space:nowrap}
+  .c-tabbar{position:absolute;left:0;right:0;bottom:0;height:72px;background:#f7f9f4;border-top:1px solid #ccd7cb;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px 7px;z-index:7}
+  .c-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:8px;color:#859487;position:relative;letter-spacing:.05em}
+  .c-tab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5}
+  .c-tab.active{color:#145a45;font-weight:800}.c-tab.active:after{content:"";position:absolute;bottom:-7px;width:25px;height:2px;background:#145a45}
+  .c-pagehead{display:flex;justify-content:space-between;align-items:flex-end;padding:10px 0 13px;border-top:1px solid #c8d4c9;border-bottom:1px solid #c8d4c9}
+  .c-pagehead h1{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:30px;font-weight:400;letter-spacing:-.04em}
+  .c-pagehead p{font-size:9px;line-height:1.55;color:#7b8b7e;margin-top:6px}
+  .c-bigdue{font-family:"Arial Black","Aptos Display",sans-serif;font-size:56px;line-height:.9;color:#145a45;letter-spacing:-.07em;text-align:right}
+  .c-bigdue small{display:block;font-family:"Microsoft YaHei",sans-serif;font-size:8px;letter-spacing:.05em;font-weight:500;color:#7d8e80;margin-top:5px}
+  .c-feature{border-bottom:1px solid #c7d4c7;padding:16px 0 13px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+  .c-feature .k{font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:12px;color:#6d7f71}
+  .c-feature h2{font-size:18px;font-weight:800;line-height:1.2;margin-top:4px}
+  .c-feature p{font-size:9px;line-height:1.6;color:#7b8c7e;margin-top:5px}
+  .c-feature button{background:#145a45;color:#f7f9f4;padding:11px 12px;font-size:9px;font-weight:700;letter-spacing:.03em}
+  .c-deckgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#c9d6c9;border-bottom:1px solid #c9d6c9;margin-top:3px}
+  .c-deck{background:#f7f9f4;padding:12px 10px 11px;min-height:104px}
+  .c-deck h3{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:16px;font-weight:400;line-height:1.15}
+  .c-deck small{display:block;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;color:#849386;margin-top:4px}
+  .c-deckline{height:3px;background:#d9e3d7;margin-top:10px}.c-deckline i{display:block;height:100%;background:#145a45}
+  .c-deckfoot{display:flex;justify-content:space-between;margin-top:6px;font-size:8px;color:#7b8d7e}
+  .c-review{height:100%;background:#f7f9f4;display:flex;flex-direction:column;padding:8px 26px 18px;position:relative}
+  .c-rtop{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#76887a;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace}
+  .c-back{font-size:10px;padding:4px 0;color:#24382a}
+  .c-line{height:2px;background:#d2ded1;margin-top:12px}.c-line i{display:block;height:100%;background:#145a45}
+  .c-overline{margin-top:30px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;letter-spacing:.16em;color:#7f9082}
+  .c-question{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:30px;line-height:1.35;letter-spacing:-.04em;margin-top:12px}
+  .c-qline{width:47px;height:2px;background:#145a45;margin-top:17px}
+  .c-hint{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:12px;line-height:1.9;color:#7d8d80;margin-top:32px}
+  .c-show{margin-top:auto;border-top:1px solid #c8d5c8;padding-top:13px}
+  .c-show button{width:100%;border:1px solid #145a45;padding:14px;font-size:10px;font-weight:800;color:#145a45;letter-spacing:.05em}
+  .c-answer{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:18px;line-height:1.8;color:#26392b;border-left:2px solid #145a45;padding-left:12px;margin-top:15px}
+  .c-note{font-size:9px;line-height:1.7;color:#7b8c7f;margin-top:9px;padding-left:14px}
+  .c-rates{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:#c9d6c9;border:1px solid #c9d6c9;margin-top:15px}
+  .c-rate{background:#f7f9f4;padding:11px 3px 9px;text-align:center}
+  .c-rate b{display:block;font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:15px;font-weight:400}
+  .c-rate small{display:block;font-size:7px;color:#7e8f80;margin-top:4px}
+  .c-rate:hover{background:#edf3e9}
+  .c-toast{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);background:#145a45;color:#f6f9f3;font-size:9px;padding:7px 11px;white-space:nowrap;z-index:8}
+  .c-growth{padding-top:8px}
+  .c-ghead{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid #c8d4c9;border-bottom:1px solid #c8d4c9;padding:12px 0 13px}
+  .c-ghead h1{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:30px;font-weight:400;line-height:1}
+  .c-ghead p{font-size:9px;color:#7b8c7e;margin-top:6px}
+  .c-gnum{font-family:"Arial Black","Aptos Display",sans-serif;font-size:52px;line-height:.8;letter-spacing:-.06em;color:#145a45;text-align:right}
+  .c-gnum small{display:block;font-family:"Microsoft YaHei",sans-serif;font-size:8px;letter-spacing:.1em;color:#7e8f80;margin-top:5px}
+  .c-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #c8d4c9;padding:14px 0}
+  .c-stat{padding:0 10px;border-right:1px solid #d9e3d8}.c-stat:first-child{padding-left:0}.c-stat:last-child{border-right:0}
+  .c-stat b{display:block;font-family:"Iowan Old Style","Georgia",serif;font-size:25px;font-weight:400;color:#1d3024}
+  .c-stat span{display:block;font-size:8px;color:#7e8f80;margin-top:4px}
+  .c-chart{padding:14px 0;border-bottom:1px solid #c8d4c9}
+  .c-charthead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .c-charthead h2{font-size:13px;font-weight:800}.c-charthead span{font-family:"Iowan Old Style","Georgia",serif;font-style:italic;font-size:11px;color:#75877a}
+  .c-bars{height:96px;display:flex;gap:9px;align-items:flex-end;border-bottom:1px solid #bccbbc;padding:0 4px}
+  .c-day{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .c-day i{width:100%;background:#b4c8b5;display:block}.c-day.today i{background:#145a45}
+  .c-day span{font-family:"JetBrains Mono",monospace;font-size:7px;color:#839284;transform:translateY(17px)}
+  .c-heat{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:14px}
+  .c-heat i{aspect-ratio:1;background:#e1e9df}.c-heat i.on{background:#9eb99f}.c-heat i.hot{background:#145a45}
+  .c-split{display:flex;height:5px;gap:2px;margin-top:10px}.c-split i{height:100%}
+  .c-legend{display:flex;justify-content:space-between;margin-top:5px;font-size:7px;color:#7e8e80}
+  .c-me{padding:14px 0}
+  .c-profile{display:flex;gap:14px;align-items:center;border-bottom:1px solid #c8d4c9;padding-bottom:18px}
+  .c-avatar{width:62px;height:62px;border-radius:50%;border:1px solid #145a45;display:flex;align-items:center;justify-content:center;font-family:"Iowan Old Style","Georgia",serif;font-size:25px;color:#145a45}
+  .c-profile h2{font-family:"Iowan Old Style","Georgia","Songti SC",serif;font-size:22px;font-weight:400}.c-profile p{font-size:9px;color:#7c8d7f;margin-top:5px}
+  .c-setting{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #d5e0d4;font-size:11px}
+  .c-setting span{font-family:"Iowan Old Style","Georgia",serif;font-size:13px;color:#4f6556}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState}=React;
+const cIos={
+  wrapper:{display:'inline-block',padding:12,background:'#0a0d0b',borderRadius:60,boxShadow:'0 0 0 1px #c5d2c5,0 24px 54px rgba(31,63,43,.24)',position:'relative'},
+  screen:{position:'relative',borderRadius:48,overflow:'hidden',background:'#000'},
+  status:{position:'absolute',top:0,left:0,right:0,height:54,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 32px',fontSize:16,fontWeight:600,fontFamily:'-apple-system,"SF Pro Text",sans-serif',zIndex:20,pointerEvents:'none'},
+  island:{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:124,height:36,background:'#000',borderRadius:999,zIndex:30},
+  icons:{display:'flex',alignItems:'center',gap:6},signal:{display:'flex',alignItems:'flex-end',gap:2,height:12},bar:{width:3,background:'currentColor',borderRadius:1},
+  battery:{width:26,height:12,border:'1.5px solid currentColor',borderRadius:3,padding:1,position:'relative',opacity:.8},cap:{position:'absolute',top:3,right:-3,width:2,height:6,background:'currentColor'},
+  content:{position:'absolute',top:54,left:0,right:0,bottom:34,overflow:'auto'},home:{position:'absolute',bottom:10,left:'50%',transform:'translateX(-50%)',width:140,height:5,background:'rgba(0,0,0,.28)',borderRadius:999,zIndex:10}
+};
+function IosFrame({children,width=393,height=852,time='9:41',battery=86,darkMode=false,screenBg}){
+  const tc=darkMode?'#fff':'#000';return <div style={cIos.wrapper}><div style={{...cIos.screen,width,height,background:screenBg||(darkMode?'#000':'#fff')}}><div data-lint-skip="" style={{...cIos.status,color:tc}}><span>{time}</span><div style={cIos.icons}><div style={cIos.signal}>{[4,6,9,11].map((h,i)=><div key={i} style={{...cIos.bar,height:h}}/>)}</div><svg width="16" height="12" viewBox="0 0 16 12" fill="none" style={{color:tc}}><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"/><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity=".7"/></svg><div style={cIos.battery}><div style={{width:battery+'%',height:'100%',background:'currentColor'}}/><div style={cIos.cap}/></div></div></div><div style={cIos.island}/><div style={cIos.content}>{children}</div><div style={cIos.home}/></div></div>;
+}
+const needXP=l=>50+30*(l-1);
+const TASKS=[{id:'t1',title:'提交产品周报',label:'20 MIN',xp:10,time:'09:30',done:true,gap:'+ 1h 30m'},{id:'t2',title:'整理需求评审意见',label:'45 MIN',xp:40,time:'11:00',done:false,gap:'+ 3h 30m'},{id:'t3',title:'回复三封邮件',label:'10 MIN',xp:10,time:'14:30',done:true,gap:'+ 5h 30m'},{id:'t4',title:'晚间跑步 3 公里',label:'30 MIN',xp:20,time:'20:00',done:false,gap:''}];
+const DECKS=[{name:'英语词汇',count:312,due:24,done:68},{name:'产品设计',count:86,due:8,done:44},{name:'马克思主义原理',count:120,due:12,done:31},{name:'世界史 · 近代',count:74,due:0,done:52}];
+const CARDS=[{q:'什么是间隔效应？',a:'把复习分散到多个时间点，通常比集中学习更利于长期记忆。',n:'同一总学习时长，间隔安排会改变长期保持。'},{q:'「模糊」在 ListDungeon 代表什么？',a:'想起来了，但明显费力、缺项，或需要提示。',n:'按待巩固处理，不与认识共享经验奖励。'},{q:'为什么复习经验不随评分变化？',a:'避免用户为了更多经验美化自己的记忆反馈。',n:'评分只影响记忆状态和下次到期时间。'}];
+function CIco({id}){if(id==='q')return <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>;if(id==='s')return <svg viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="15"/><path d="M8 2h11v14"/></svg>;if(id==='g')return <svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20V6"/></svg>;return <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3-6 7-6s6.3 2 7 6"/></svg>;}
+function Tabbar({tab,setTab}){return <nav className="c-tabbar">{[[ 'q','讨伐'],['s','技能'],['g','成长'],['m','我的']].map(([id,label])=><button key={id} className={'c-tab '+(tab===id?'active':'')} onClick={()=>setTab(id)}><CIco id={id}/><span>{label}</span></button>)}</nav>;}
+function TaskPage({tasks,toggle,xp,level,flash,setScreen}){
+  const done=tasks.filter(t=>t.done).length;const need=needXP(level);
+  return <div className="c-scroll"><div className="c-top"><span><b>LISTDUNGEON</b> · 讨伐</span><span>11.29 / 周日</span></div><div className="c-summary"><div className="c-level"><small>LEVEL</small><b>{String(level).padStart(2,'0')}</b><div className="c-lines">{Array.from({length:8},(_,i)=><i key={i} className={i<6?'on':i===6?'today':''}/>)}</div></div><div><h1>今天，继续把<br/>一件事做完。</h1><p>Lv.{level} 巡夜人 · 连续行动 <b>23 天</b></p><div className="c-xp"><span>{xp} / {need} XP</span><b>{done}/{tasks.length} 完成</b></div></div></div><div className="c-sec"><h2>一天的形状</h2><span>4 actions · 90 XP</span></div><div className="c-timeline">{tasks.map(t=><React.Fragment key={t.id}><button className={'c-event '+(t.done?'done':'')} onClick={()=>toggle(t.id)}><span className="c-time">{t.time}</span><span className="c-capsule"><span className="c-evtitle">{t.title}</span><span className="c-evmeta"><i>{t.label}</i><i>{t.xp} XP</i></span></span><span className="c-evxp">{t.done?'✓':''}</span></button>{t.gap&&<div className="c-gap"><span>{t.gap}</span></div>}</React.Fragment>)}</div><div className="c-reviewteaser"><div><b>44 张卡到期</b><p>英语词汇 24 · 产品设计 8 · 马原 12<br/>三档评分均 +4 XP</p></div><button onClick={()=>setScreen('s')}>去训练</button></div>{flash&&<div className="c-toast">{flash}</div>}</div>;
+}
+function Skills({setScreen}){return <div className="c-scroll"><div className="c-pagehead"><div><h1>技能库</h1><p>今天要见面的，不只是待办。</p></div><div className="c-bigdue">44<small>张到期</small></div></div><div className="c-feature"><div><div className="k">today's recall</div><h2>先回忆，再揭晓。</h2><p>6 张新卡 · 38 张复习 · 约 12 分钟</p></div><button onClick={()=>setScreen('review')}>开始训练</button></div><div className="c-sec"><h2>技能系</h2><span>4 个</span></div><div className="c-deckgrid">{DECKS.map(d=><div className="c-deck" key={d.name}><h3>{d.name}</h3><small>{d.count} CARDS</small><div className="c-deckline"><i style={{width:d.done+'%'}}/></div><div className="c-deckfoot"><span>掌握 {d.done}%</span><span>{d.due?d.due+' 到期':'清空'}</span></div></div>)}</div></div>;}
+function Review({setScreen,flash,rated,revealed,setRevealed,rate,index}){const c=CARDS[index%CARDS.length];return <div className="c-review"><div className="c-rtop"><button className="c-back" onClick={()=>setScreen('s')}>← 返回</button><span>英语词汇 / 第 7 组</span><span>{index+1} / 44</span></div><div className="c-line"><i style={{width:Math.max(8,(index+1)/44*100)+'%'}}/></div><div className="c-overline">RECALL · 先自己想</div><div className="c-question">{c.q}</div><div className="c-qline"/>{revealed?<><div className="c-answer">{c.a}</div><div className="c-note">{c.n}</div><div className="c-rates"><button className="c-rate" onClick={()=>rate('忘记')}><b>忘记</b><small>10 分钟后 · 4 XP</small></button><button className="c-rate" onClick={()=>rate('模糊')}><b>模糊</b><small>明天 · 4 XP</small></button><button className="c-rate" onClick={()=>rate('认识')}><b>认识</b><small>7 天后 · 4 XP</small></button></div></>:<><div className="c-hint">答案不在这一页。<br/>先在脑中完整说一遍，再决定要不要看。</div><div className="c-show"><button onClick={()=>setRevealed(true)}>查看答案</button></div></>}{flash&&<div className="c-toast">{flash}</div>}</div>;}
+function Growth({xp,level,flash}){const vals=[42,68,34,88,51,76,xp],max=Math.max(...vals,100);return <div className="c-scroll c-growth"><div className="c-ghead"><div><h1>成长</h1><p>把行动放回时间里，进步就有了形状。</p></div><div className="c-gnum">{String(level).padStart(2,'0')}<small>LEVEL</small></div></div><div className="c-stats"><div className="c-stat"><b>+420</b><span>本周 XP</span></div><div className="c-stat"><b>18</b><span>完成任务</span></div><div className="c-stat"><b>126</b><span>有效复习</span></div></div><div className="c-chart"><div className="c-charthead"><h2>近七日经验</h2><span>today {xp} XP</span></div><div className="c-bars">{vals.map((v,i)=><div key={i} className={'c-day '+(i===6?'today':'')}><i style={{height:Math.max(7,v/max*82)}}/><span>{['一','二','三','四','五','六','日'][i]}</span></div>)}</div></div><div className="c-chart"><div className="c-charthead"><h2>连续行动 23 天</h2><span>without pressure</span></div><div className="c-heat">{Array.from({length:36},(_,i)=><i key={i} className={i%9===0?'hot':i%4===0?'on':''}/>)}</div><div className="c-split"><i style={{width:'62%',background:'#145a45'}}/><i style={{width:'38%',background:'#9cb7a0'}}/></div><div className="c-legend"><span>任务 62%</span><span>复习 38%</span></div></div>{flash&&<div className="c-toast">{flash}</div>}</div>;}
+function Me(){return <div className="c-scroll c-me"><div className="c-profile"><div className="c-avatar">林</div><div><h2>林野</h2><p>Lv.7 巡夜人 · 加入第 23 天</p></div></div><div className="c-sec"><h2>设置</h2><span>for the long run</span></div>{['每日新卡上限 10 张','复习提醒 20:30','目标保留率 0.90','数据导出与同步'].map(s=><div className="c-setting" key={s}><span>{s}</span><b>查看</b></div>)}</div>;}
+function Screen({screen,setScreen,tasks,toggle,xp,level,flash,revealed,setRevealed,rate,index,rated}){if(screen==='review')return <Review setScreen={setScreen} flash={flash} rated={rated} revealed={revealed} setRevealed={setRevealed} rate={rate} index={index}/>;if(screen==='s')return <><Skills setScreen={setScreen}/><Tabbar tab="s" setTab={setScreen}/></>;if(screen==='g')return <><Growth xp={xp} level={level} flash={flash}/><Tabbar tab="g" setTab={setScreen}/></>;if(screen==='m')return <><Me/><Tabbar tab="m" setTab={setScreen}/></>;return <><TaskPage tasks={tasks} toggle={toggle} xp={xp} level={level} flash={flash} setScreen={setScreen}/><Tabbar tab="q" setTab={setScreen}/></>;}
+function App({initial}){const [screen,setScreen]=useState(initial||'q');const [tasks,setTasks]=useState(TASKS);const [xp,setXp]=useState(180);const [level,setLevel]=useState(7);const [flash,setFlash]=useState('');const [revealed,setRevealed]=useState(false);const [index,setIndex]=useState(6);const [rated,setRated]=useState(false);function apply(d,msg){let n=Math.max(0,xp+d),l=level;while(n>=needXP(l)){n-=needXP(l);l++;}setXp(n);setLevel(l);setFlash(msg);setTimeout(()=>setFlash(''),1100);}function toggle(id){const t=tasks.find(x=>x.id===id);setTasks(tasks.map(x=>x.id===id?{...x,done:!x.done}:x));apply(t.done?-t.xp:t.xp,t.done?`已撤销 · ${t.xp} XP`:`讨伐完成 · +${t.xp} XP`);}function rate(label){if(!rated){apply(4,'已记录 · +4 XP');setRated(true);}else{setFlash('本张已记录');setTimeout(()=>setFlash(''),900);}setRevealed(false);setIndex(i=>i+1);setTimeout(()=>setRated(false),150);}return <IosFrame screenBg="#f7f9f4"><div className="c-app"><Screen screen={screen} setScreen={setScreen} tasks={tasks} toggle={toggle} xp={xp} level={level} flash={flash} revealed={revealed} setRevealed={setRevealed} rate={rate} index={index} rated={rated}/></div></IosFrame>;}
+const PW=417,PH=876;
+function Phone({x,y,scale,label,code,note,initial}){return <div className="c-phone" style={{left:x,top:y,width:PW*scale}}><div className="c-label"><span>{code}</span>{label}<em>{note}</em></div><div style={{width:PW*scale,height:PH*scale}}><div style={{transform:`scale(${scale})`,transformOrigin:'top left'}}><App initial={initial}/></div></div></div>;}
+function Board(){return <div className="c-board"><div className="c-head"><div className="c-kicker">DIRECTION C · TIME SPINE</div><div className="c-title">一天有长度，<br/><em>成长也是。</em></div><div className="c-lede">从 Structured 的时间胶囊借来“任务有长短”的结构，再把日式生活杂志的旁注密排放进手机：时间在左边，经验在右边，用户只需要处理眼前这一段。</div></div><div className="c-date"><b>Day 23</b>11月29日 · 周日<br/>4 件行动 / 90 XP<br/>连续行动 23 天</div><div className="c-stage"><Phone x={0} y={0} scale={.84} label="讨伐" code="01 / DAY" note="一天的行动" initial="q"/><Phone x={438} y={-34} scale={.64} label="技能" code="02 / SKILLS" note="44 张到期" initial="s"/><Phone x={438} y={558} scale={.64} label="复习" code="03 / RECALL" note="先回忆，再评分" initial="review"/><Phone x={762} y={38} scale={.66} label="成长" code="04 / GROWTH" note="积累有形状" initial="g"/><div className="c-spineclose"><h3>一根轴，<br/>两种进度。</h3><p>纵向是今天的时间与行动顺序；横向是角色的等级刻度。完成一项，任务胶囊被划掉，等级线向前一格。</p><div className="c-minispine"><div className="done"><b>09:30 提交周报</b>完成 · +10 XP</div><div className="done"><b>11:00 整理评审</b>完成 · +40 XP</div><div className="now"><b>14:30 回复邮件</b>现在 · +10 XP</div><div><b>20:00 晚间跑步</b>计划 · +20 XP</div><div><b>20:30 技能复习</b>44 张到期</div></div></div><div className="c-anno" style={{left:730,top:704,width:220}}><b>不是每件事都同等重要</b>胶囊的长度来自预计投入，<br/>不是所有任务都长成一张卡。</div><div className="c-rule" style={{left:670,top:786,width:90}}/></div><div className="c-foot">LISTDUNGEON / DIRECTION C / 393×852 / CLICKABLE PROTOTYPE</div></div>;}
+ReactDOM.createRoot(document.getElementById('root')).render(<Board/>);
+</script>
+</body>
+</html>

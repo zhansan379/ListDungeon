@@ -1,0 +1,89 @@
+{
+  "pages": [
+    {
+      "path": "pages/quest/index",
+      "style": {
+        "navigationBarTitleText": "讨伐"
+      }
+    },
+    {
+      "path": "pages/quest/editor",
+      "style": {
+        "navigationBarTitleText": "任务"
+      }
+    },
+    {
+      "path": "pages/skill/index",
+      "style": {
+        "navigationBarTitleText": "技能"
+      }
+    },
+    {
+      "path": "pages/skill/deck",
+      "style": {
+        "navigationBarTitleText": "技能系"
+      }
+    },
+    {
+      "path": "pages/skill/card",
+      "style": {
+        "navigationBarTitleText": "卡片"
+      }
+    },
+    {
+      "path": "pages/skill/favorites",
+      "style": {
+        "navigationBarTitleText": "收藏夹"
+      }
+    },
+    {
+      "path": "pages/growth/index",
+      "style": {
+        "navigationBarTitleText": "成长"
+      }
+    },
+    {
+      "path": "pages/profile/index",
+      "style": {
+        "navigationBarTitleText": "我的"
+      }
+    },
+    {
+      "path": "pages/review/index",
+      "style": {
+        "navigationBarTitleText": "训练"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#F5F0E6",
+    "backgroundTextStyle": "dark",
+    "backgroundColorTop": "#F5F0E6",
+    "backgroundColorBottom": "#F5F0E6"
+  },
+  "tabBar": {
+    "color": "#8A8175",
+    "selectedColor": "#5F7355",
+    "backgroundColor": "#F5F0E6",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/quest/index",
+        "text": "讨伐"
+      },
+      {
+        "pagePath": "pages/skill/index",
+        "text": "技能"
+      },
+      {
+        "pagePath": "pages/growth/index",
+        "text": "成长"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  }
+}

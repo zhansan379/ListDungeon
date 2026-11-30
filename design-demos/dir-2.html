@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ListDungeon · 战术终端 · 方向 B</title>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;min-height:100%}
+  body{background:#080b09;color:#e8e8df;font-family:"Bahnschrift","Arial Narrow","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .b-board{width:1440px;min-height:1185px;position:relative;overflow:hidden;padding:54px 56px 74px;background:
+    linear-gradient(rgba(215,255,63,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(215,255,63,.035) 1px,transparent 1px),
+    #080b09;background-size:54px 54px,54px 54px,auto;border-top:9px solid #d7ff3f}
+  .b-board:before{content:"07";position:absolute;right:-36px;top:40px;font-family:"Arial Black","Impact",sans-serif;font-size:440px;line-height:.8;letter-spacing:-.12em;color:rgba(215,255,63,.045);pointer-events:none}
+  .b-head{width:760px;position:relative;z-index:4}
+  .b-kicker{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:12px;letter-spacing:.18em;color:#d7ff3f;text-transform:uppercase}
+  .b-title{font-family:"Arial Black","Bahnschrift","Microsoft YaHei",sans-serif;font-size:68px;line-height:.98;letter-spacing:-.055em;font-weight:900;margin-top:15px}
+  .b-title span{color:#d7ff3f}
+  .b-lede{max-width:650px;font-size:15px;line-height:1.75;color:#a8ada3;margin-top:20px}
+  .b-meta{position:absolute;right:56px;top:72px;width:390px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:10px;line-height:1.8;color:#7c8479;text-align:right;border-top:1px solid #394238;padding-top:12px}
+  .b-meta b{color:#d7ff3f;font-weight:600}
+  .b-stage{position:absolute;left:56px;top:315px;width:1328px;height:1140px;z-index:5}
+  .b-phone{position:absolute}
+  .b-label{display:flex;align-items:center;gap:9px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:10px;letter-spacing:.12em;color:#d7ff3f;margin-bottom:8px}
+  .b-label:before{content:"";width:6px;height:6px;background:#d7ff3f;display:block}
+  .b-label span{color:#7f8a7d;letter-spacing:.14em}
+  .b-label em{font-style:normal;margin-left:auto;font-family:"Microsoft YaHei",sans-serif;font-size:11px;letter-spacing:.02em;color:#abb1a7}
+  .b-callout{position:absolute;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:10px;line-height:1.85;letter-spacing:.04em;color:#8d9589;border-left:2px solid #d7ff3f;padding-left:12px}
+  .b-callout b{color:#e8e8df;font-family:"Microsoft YaHei",sans-serif;font-size:12px;letter-spacing:0;font-weight:600}
+  .b-foot{position:absolute;left:56px;bottom:28px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;letter-spacing:.16em;color:#59645a}
+
+  .b-app{height:100%;background:#0b100d;color:#e9e9df;position:relative;display:flex;flex-direction:column;font-family:"Bahnschrift","Microsoft YaHei",sans-serif}
+  .b-scroll{flex:1;overflow:auto;padding:9px 20px 92px;scrollbar-width:none}
+  .b-scroll::-webkit-scrollbar{display:none}
+  .b-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2d362d;padding:7px 0 10px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;letter-spacing:.12em;color:#7e897d}
+  .b-top b{color:#e8e8df;font-weight:600}
+  .b-hud{display:grid;grid-template-columns:115px 1fr;gap:14px;align-items:end;padding:18px 0 12px;border-bottom:1px solid #394339}
+  .b-level{font-family:"Arial Black","Impact",sans-serif;font-size:63px;line-height:.83;letter-spacing:-.07em;color:#d7ff3f}
+  .b-level small{display:block;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;letter-spacing:.18em;color:#83907d;margin-bottom:5px}
+  .b-hud-right{padding-bottom:3px}
+  .b-hud-right h1{font-size:21px;font-weight:800;letter-spacing:-.04em;line-height:1.2}
+  .b-hud-right p{font-size:10px;color:#889287;line-height:1.6;margin-top:5px}
+  .b-xp{margin-top:10px}
+  .b-rail{height:27px;display:flex;gap:3px;align-items:flex-end}
+  .b-rail i{flex:1;height:9px;background:#2a332a;display:block}
+  .b-rail i.on{height:21px;background:#d7ff3f}
+  .b-rail i.current{height:27px;background:#ff6435}
+  .b-xp-foot{display:flex;justify-content:space-between;margin-top:7px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;color:#8f998d;letter-spacing:.06em}
+  .b-xp-foot b{color:#d7ff3f;font-weight:500}
+  .b-sec{display:flex;justify-content:space-between;align-items:center;margin:19px 0 7px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;letter-spacing:.15em;color:#7c897a}
+  .b-sec h2{font-family:"Microsoft YaHei",sans-serif;font-size:16px;letter-spacing:0;color:#e8e8df;font-weight:700}
+  .b-tasks{border-top:1px solid #364036}
+  .b-task{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;min-height:70px;padding:10px 0;border-bottom:1px solid #2c352c;position:relative}
+  .b-task:hover{background:#111811}
+  .b-task-check{width:18px;height:18px;border:1px solid #657262;display:flex;align-items:center;justify-content:center;font-size:11px;color:#0b100d;font-family:"JetBrains Mono",monospace}
+  .b-task.done .b-task-check{background:#d7ff3f;border-color:#d7ff3f}
+  .b-task.done .b-task-title{color:#717b70;text-decoration:line-through;text-decoration-color:#657262}
+  .b-task-title{font-size:15px;font-weight:700;letter-spacing:-.015em}
+  .b-task-meta{display:flex;gap:8px;margin-top:4px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;color:#788478;letter-spacing:.03em}
+  .b-task-meta i{font-style:normal;padding:2px 5px;border:1px solid #344035}
+  .b-task-xp{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:12px;color:#ff8a5e;font-weight:700}
+  .b-task.done .b-task-xp{color:#62705f}
+  .b-due{margin-top:17px;border:1px solid #3d483d;background:#111711;padding:13px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}
+  .b-due b{display:block;font-family:"Arial Black","Impact",sans-serif;font-size:35px;line-height:1;letter-spacing:-.04em;color:#d7ff3f}
+  .b-due b small{font-family:"Microsoft YaHei",sans-serif;font-size:10px;font-weight:500;letter-spacing:.02em;color:#8b9687;margin-left:4px}
+  .b-due p{font-size:10px;line-height:1.6;color:#879286;margin-top:5px}
+  .b-due-btn{border:1px solid #d7ff3f;color:#d7ff3f;padding:11px 12px;font-size:10px;font-weight:700;letter-spacing:.06em;white-space:nowrap}
+  .b-tabbar{position:absolute;left:0;right:0;bottom:0;height:72px;background:#0b100d;border-top:1px solid #2f392f;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px 7px;z-index:7}
+  .b-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;letter-spacing:.08em;color:#6e7a6b;position:relative}
+  .b-tab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5}
+  .b-tab.active{color:#d7ff3f}
+  .b-tab.active:after{content:"";position:absolute;bottom:-7px;width:30px;height:2px;background:#d7ff3f}
+  .b-pagehead{padding:10px 0 14px;border-bottom:1px solid #364036;display:flex;justify-content:space-between;align-items:flex-start}
+  .b-pagehead h1{font-family:"Arial Black","Impact",sans-serif;font-size:31px;line-height:1;letter-spacing:-.045em}
+  .b-pagehead p{font-size:10px;line-height:1.6;color:#839080;margin-top:7px}
+  .b-status{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;color:#d7ff3f;border:1px solid #40503d;padding:5px 7px;letter-spacing:.08em}
+  .b-skillcount{padding:18px 0 12px;border-bottom:1px solid #364036}
+  .b-skillcount > b{font-family:"Arial Black","Impact",sans-serif;font-size:50px;line-height:.9;letter-spacing:-.05em;color:#d7ff3f}
+  .b-skillcount > b small{font-family:"Microsoft YaHei",sans-serif;font-size:11px;letter-spacing:0;color:#8f9b8b;font-weight:500;margin-left:5px}
+  .b-skillcount p{font-size:10px;color:#859084;line-height:1.7;margin-top:6px}
+  .b-start{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 0 0;margin-top:8px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:10px;color:#d7ff3f;letter-spacing:.05em}
+  .b-start b{font-family:"Microsoft YaHei",sans-serif;font-size:11px;font-weight:700;color:#d7ff3f;letter-spacing:.03em}
+  .b-start span{color:#768372;font-size:8px}
+  .b-deck{padding:13px 0;border-bottom:1px solid #2c352c}
+  .b-deck-head{display:flex;justify-content:space-between;align-items:baseline}
+  .b-deck h3{font-size:14px;font-weight:700}
+  .b-deck small{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;color:#899486}
+  .b-bar{height:4px;background:#273128;margin-top:9px}
+  .b-bar i{display:block;height:100%;background:#d7ff3f}
+  .b-deck-foot{display:flex;justify-content:space-between;margin-top:6px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:8px;color:#7c897a;letter-spacing:.03em}
+  .b-review{height:100%;background:#0b100d;display:flex;flex-direction:column;padding:8px 20px 18px;position:relative}
+  .b-review-top{display:flex;justify-content:space-between;align-items:center;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;color:#849181;letter-spacing:.05em}
+  .b-back{font-size:10px;padding:4px 0}
+  .b-rprogress{height:3px;background:#273128;margin-top:12px}
+  .b-rprogress i{display:block;height:100%;background:#d7ff3f}
+  .b-qindex{display:flex;justify-content:space-between;margin-top:25px;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:9px;color:#d7ff3f;letter-spacing:.12em}
+  .b-qindex span{color:#768271}
+  .b-question{font-size:29px;font-weight:800;line-height:1.38;letter-spacing:-.04em;margin-top:14px}
+  .b-qrule{width:40px;height:3px;background:#ff6435;margin-top:17px}
+  .b-hint{font-size:11px;line-height:1.8;color:#7c897b;margin-top:27px}
+  .b-show{margin-top:auto;padding-top:14px;border-top:1px solid #334034}
+  .b-show button{width:100%;padding:14px;border:1px solid #d7ff3f;color:#d7ff3f;font-size:11px;font-weight:700;letter-spacing:.08em}
+  .b-answer{font-size:18px;line-height:1.7;color:#e8e9de;margin-top:16px;padding-left:12px;border-left:3px solid #ff6435}
+  .b-note{font-size:10px;line-height:1.65;color:#869283;margin-top:10px}
+  .b-rates{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:16px}
+  .b-rate{padding:11px 4px;background:#111711;border:1px solid #364236;text-align:center}
+  .b-rate b{display:block;font-size:13px}.b-rate small{display:block;font-family:"JetBrains Mono",monospace;font-size:8px;color:#849180;margin-top:5px}
+  .b-rate:hover{border-color:#d7ff3f;background:#141d14}
+  .b-toast{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:#d7ff3f;color:#0b100d;padding:7px 11px;font-family:"JetBrains Mono",monospace;font-size:9px;font-weight:700;white-space:nowrap;z-index:9}
+  .b-growth{padding-top:8px}
+  .b-ghead{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0 13px;border-bottom:1px solid #364036}
+  .b-ghead h1{font-family:"Arial Black","Impact",sans-serif;font-size:31px;letter-spacing:-.04em;line-height:1}
+  .b-ghead p{font-size:10px;line-height:1.5;color:#839080;margin-top:7px}
+  .b-glevel{font-family:"Arial Black","Impact",sans-serif;font-size:55px;line-height:.8;letter-spacing:-.06em;color:#d7ff3f;text-align:right}
+  .b-glevel small{display:block;font-family:"JetBrains Mono",monospace;font-size:8px;letter-spacing:.16em;color:#7f8d7b;margin-top:5px}
+  .b-stats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #364036;padding:14px 0}
+  .b-stat{padding:0 9px;border-right:1px solid #2d372d}.b-stat:first-child{padding-left:0}.b-stat:last-child{border-right:0}
+  .b-stat b{display:block;font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:22px;color:#e8e9de;font-weight:500}
+  .b-stat span{display:block;font-size:8px;color:#7e8c7a;margin-top:4px;letter-spacing:.04em}
+  .b-chart{padding:14px 0;border-bottom:1px solid #364036}
+  .b-chart-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+  .b-chart-head h2{font-size:13px;font-weight:700}
+  .b-chart-head span{font-family:"JetBrains Mono",monospace;font-size:8px;color:#7f8c7b}
+  .b-bars{height:92px;display:flex;gap:8px;align-items:flex-end;border-bottom:1px solid #334034;padding:0 3px}
+  .b-bar-day{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .b-bar-day i{width:100%;background:#3a4938;display:block}
+  .b-bar-day.today i{background:#d7ff3f}
+  .b-bar-day span{font-family:"JetBrains Mono",monospace;font-size:7px;color:#738072;transform:translateY(17px)}
+  .b-heat{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:14px}
+  .b-heat i{aspect-ratio:1;background:#1d271e}
+  .b-heat i.on{background:#617254}.b-heat i.hot{background:#d7ff3f}
+  .b-line{display:flex;height:6px;margin-top:10px;gap:2px}
+  .b-line i{display:block;height:100%}
+  .b-glegend{display:flex;justify-content:space-between;margin-top:5px;font-family:"JetBrains Mono",monospace;font-size:7px;color:#7f8d7a}
+  .b-me{padding:14px 0}
+  .b-profile{display:flex;gap:14px;align-items:center;border-bottom:1px solid #364036;padding-bottom:17px}
+  .b-avatar{width:62px;height:62px;background:#d7ff3f;color:#0b100d;display:flex;align-items:center;justify-content:center;font-family:"Arial Black",sans-serif;font-size:25px}
+  .b-profile h2{font-size:22px;font-weight:800}.b-profile p{font-family:"JetBrains Mono",monospace;font-size:8px;color:#839080;margin-top:6px;line-height:1.6}
+  .b-setting{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #2c352c;font-size:12px}
+  .b-setting span{color:#95a08f;font-family:"JetBrains Mono",monospace;font-size:9px}.b-setting b{font-weight:500}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const bIosStyles = {
+  wrapper:{display:'inline-block',padding:12,background:'#000',borderRadius:60,boxShadow:'0 0 0 1px #2a342a,0 28px 60px rgba(0,0,0,.48)',position:'relative'},
+  screen:{position:'relative',borderRadius:48,overflow:'hidden',background:'#000'},
+  statusBar:{position:'absolute',top:0,left:0,right:0,height:54,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'0 32px',fontSize:16,fontWeight:600,fontFamily:'-apple-system,"SF Pro Text",sans-serif',zIndex:20,pointerEvents:'none'},
+  island:{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:124,height:36,background:'#000',borderRadius:999,zIndex:30},
+  icons:{display:'flex',alignItems:'center',gap:6},
+  signal:{display:'flex',alignItems:'flex-end',gap:2,height:12},
+  bar:{width:3,background:'currentColor',borderRadius:1},
+  battery:{width:26,height:12,border:'1.5px solid currentColor',borderRadius:3,padding:1,position:'relative',opacity:.8},
+  cap:{position:'absolute',top:3,right:-3,width:2,height:6,background:'currentColor'},
+  content:{position:'absolute',top:54,left:0,right:0,bottom:34,overflow:'auto'},
+  home:{position:'absolute',bottom:10,left:'50%',transform:'translateX(-50%)',width:140,height:5,background:'rgba(255,255,255,.5)',borderRadius:999,zIndex:10},
+};
+function IosFrame({children,width=393,height=852,time='9:41',battery=86,darkMode=true,screenBg}){
+  const textColor=darkMode?'#fff':'#000';
+  return <div style={bIosStyles.wrapper}><div style={{...bIosStyles.screen,width,height,background:screenBg||(darkMode?'#000':'#fff')}}>
+    <div data-lint-skip="" style={{...bIosStyles.statusBar,color:textColor}}><span>{time}</span><div style={bIosStyles.icons}><div style={bIosStyles.signal}>{[4,6,9,11].map((h,i)=><div key={i} style={{...bIosStyles.bar,height:h}}/>)}</div><svg width="16" height="12" viewBox="0 0 16 12" fill="none" style={{color:textColor}}><path d="M8 11.5a1 1 0 100-2 1 1 0 000 2z" fill="currentColor"/><path d="M3 7.5a7 7 0 0110 0" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round"/><path d="M1 4.5a11 11 0 0114 0" stroke="currentColor" strokeWidth="1.3" fill="none" strokeLinecap="round" opacity=".7"/></svg><div style={bIosStyles.battery}><div style={{width:battery+'%',height:'100%',background:'currentColor',borderRadius:1,opacity:.9}}/><div style={bIosStyles.cap}/></div></div></div>
+    <div style={bIosStyles.island}/><div style={bIosStyles.content}>{children}</div><div style={bIosStyles.home}/>
+  </div></div>;
+}
+
+const needXP=l=>50+30*(l-1);
+const TASKS=[{id:'t1',title:'提交产品周报',difficulty:'EASY',xp:10,time:'09:30',done:true},{id:'t2',title:'整理需求评审意见',difficulty:'HARD',xp:40,time:'11:00',done:false},{id:'t3',title:'回复三封邮件',difficulty:'EASY',xp:10,time:'14:30',done:true},{id:'t4',title:'晚间跑步 3 公里',difficulty:'MID',xp:20,time:'20:00',done:false}];
+const DECKS=[{name:'英语词汇',count:312,due:24,done:68},{name:'产品设计',count:86,due:8,done:44},{name:'马克思主义原理',count:120,due:12,done:31},{name:'世界史 · 近代',count:74,due:0,done:52}];
+const CARDS=[{q:'什么是间隔效应？',a:'把复习分散到多个时间点，通常比集中学习更利于长期记忆。',n:'同样的总时长，分散安排会改变长期保持。'},{q:'「模糊」在 ListDungeon 代表什么？',a:'想起来了，但明显费力、缺项，或需要提示。',n:'它按待巩固处理，不增加额外经验。'},{q:'为什么复习经验不随评分变化？',a:'避免用户为了更多经验美化自己的记忆反馈。',n:'评分只影响记忆状态和下次到期时间。'}];
+
+function BIco({id}){if(id==='q')return <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>;if(id==='s')return <svg viewBox="0 0 24 24"><rect x="4" y="5" width="12" height="15"/><path d="M8 2h11v14"/></svg>;if(id==='g')return <svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20V6"/></svg>;return <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3-6 7-6s6.3 2 7 6"/></svg>;}
+function Tabbar({tab,setTab}){return <nav className="b-tabbar">{[[ 'q','讨伐'],['s','技能'],['g','成长'],['m','我的']].map(([id,label])=><button key={id} className={'b-tab '+(tab===id?'active':'')} onClick={()=>setTab(id)}><BIco id={id}/><span>{label}</span></button>)}</nav>;}
+function XPrail({xp,level}){const need=needXP(level),filled=Math.round(xp/need*20);return <div className="b-xp"><div className="b-rail">{Array.from({length:20},(_,i)=><i key={i} className={i<filled?'on':i===filled?'current':''}/>)}</div><div className="b-xp-foot"><span>NEXT THRESHOLD {need}</span><b>{xp} / {need} XP</b></div></div>;}
+
+function TaskPage({tasks,toggle,xp,level,flash,setScreen}){
+  const done=tasks.filter(t=>t.done).length;
+  return <div className="b-scroll">
+    <div className="b-top"><span><b>LISTDUNGEON</b> / OPERATIONS</span><span>11.29 SUN</span></div>
+    <div className="b-hud"><div className="b-level"><small>LEVEL</small>07</div><div className="b-hud-right"><h1>今天，完成 4 次行动。</h1><p>Lv.{level} 巡夜人 · 连续行动 23 天</p><XPrail xp={xp} level={level}/></div></div>
+    <div className="b-sec"><h2>讨伐队列</h2><span>{done}/{tasks.length} CLEARED</span></div>
+    <div className="b-tasks">{tasks.map(t=><button className={'b-task '+(t.done?'done':'')} key={t.id} onClick={()=>toggle(t.id)}><span className="b-task-check">{t.done?'✓':''}</span><span><span className="b-task-title">{t.title}</span><span className="b-task-meta"><i>{t.time}</i><i>{t.difficulty}</i></span></span><span className="b-task-xp">+{t.xp} XP</span></button>)}</div>
+    <div className="b-due"><div><b>44<small>张到期</small></b><p>新卡 6 · 复习 38 · 约 12 分钟<br/>三档评分均 +4 XP</p></div><button className="b-due-btn" onClick={()=>setScreen('review')}>开始训练</button></div>
+    {flash&&<div className="b-toast">{flash}</div>}
+  </div>;
+}
+function Skills({setScreen}){return <div className="b-scroll"><div className="b-pagehead"><div><h1>技能库</h1><p>记忆不是库存，是随时能调用的能力。</p></div><span className="b-status">DUE 44</span></div><div className="b-skillcount"><b>44<small>张今日到期</small></b><p>6 张新卡 · 38 张复习 · 预计 12 分钟</p><button className="b-start" onClick={()=>setScreen('review')}><b>开始今日训练</b><span>RECALL / RATE</span></button></div><div className="b-sec"><h2>技能系</h2><span>4 DECKS</span></div>{DECKS.map(d=><div className="b-deck" key={d.name}><div className="b-deck-head"><h3>{d.name}</h3><small>{d.count} CARDS</small></div><div className="b-bar"><i style={{width:d.done+'%'}}/></div><div className="b-deck-foot"><span>MASTERY {d.done}%</span><span>{d.due?d.due+' DUE':'CLEAR'}</span></div></div>)}</div>;}
+function Review({setScreen,flash,rated,revealed,setRevealed,rate,index}){
+  const c=CARDS[index%CARDS.length];
+  return <div className="b-review"><div className="b-review-top"><button className="b-back" onClick={()=>setScreen('s')}>← 返回</button><span>ENGLISH / DECK 07</span><span>{index+1} / 44</span></div><div className="b-rprogress"><i style={{width:Math.max(8,(index+1)/44*100)+'%'}}/></div><div className="b-qindex"><span>RECALL</span><span>+4 XP / CARD</span></div><div className="b-question">{c.q}</div><div className="b-qrule"/>
+    {revealed?<><div className="b-answer">{c.a}</div><div className="b-note">{c.n}</div><div className="b-rates"><button className="b-rate" onClick={()=>rate('忘记')}><b>忘记</b><small>10 MIN</small></button><button className="b-rate" onClick={()=>rate('模糊')}><b>模糊</b><small>TOMORROW</small></button><button className="b-rate" onClick={()=>rate('认识')}><b>认识</b><small>7 DAYS</small></button></div></>:<><div className="b-hint">答案默认隐藏。<br/>先完整回忆，再决定是否揭晓。</div><div className="b-show"><button onClick={()=>setRevealed(true)}>查看答案</button></div></>}
+    {flash&&<div className="b-toast">{flash}</div>}
+  </div>;
+}
+function Growth({xp,level,flash}){const vals=[42,68,34,88,51,76,xp],max=Math.max(...vals,100);return <div className="b-scroll b-growth"><div className="b-ghead"><div><h1>成长</h1><p>每一次有效行动，都会留下证据。</p></div><div className="b-glevel">07<small>LEVEL</small></div></div><div className="b-stats"><div className="b-stat"><b>+420</b><span>WEEK XP</span></div><div className="b-stat"><b>18</b><span>TASKS</span></div><div className="b-stat"><b>126</b><span>RECALLS</span></div></div><div className="b-chart"><div className="b-chart-head"><h2>近七日经验</h2><span>TODAY {xp} XP</span></div><div className="b-bars">{vals.map((v,i)=><div key={i} className={'b-bar-day '+(i===6?'today':'')}><i style={{height:Math.max(7,v/max*78)}}/><span>{['M','T','W','T','F','S','S'][i]}</span></div>)}</div></div><div className="b-chart"><div className="b-chart-head"><h2>连续行动 23 天</h2><span>NO LOSS PENALTY</span></div><div className="b-heat">{Array.from({length:36},(_,i)=><i key={i} className={i%9===0?'hot':i%4===0?'on':''}/>)}</div><div className="b-line"><i style={{width:'62%',background:'#d7ff3f'}}/><i style={{width:'38%',background:'#ff6435'}}/></div><div className="b-glegend"><span>TASK 62%</span><span>REVIEW 38%</span></div></div>{flash&&<div className="b-toast">{flash}</div>}</div>;}
+function Me(){return <div className="b-scroll b-me"><div className="b-profile"><div className="b-avatar">林</div><div><h2>林野</h2><p>LEVEL 07 / 巡夜人<br/>JOINED 23 DAYS AGO</p></div></div><div className="b-sec"><h2>系统设置</h2><span>SETTINGS</span></div>{['每日新卡上限 10 张','复习提醒 20:30','目标保留率 0.90','数据导出与同步'].map(s=><div className="b-setting" key={s}><span>{s}</span><b>查看</b></div>)}</div>;}
+function Screen({screen,setScreen,tasks,toggle,xp,level,flash,revealed,setRevealed,rate,index,rated}){if(screen==='review')return <Review setScreen={setScreen} flash={flash} rated={rated} revealed={revealed} setRevealed={setRevealed} rate={rate} index={index}/>;if(screen==='s')return <><Skills setScreen={setScreen}/><Tabbar tab="s" setTab={setScreen}/></>;if(screen==='g')return <><Growth xp={xp} level={level} flash={flash}/><Tabbar tab="g" setTab={setScreen}/></>;if(screen==='m')return <><Me/><Tabbar tab="m" setTab={setScreen}/></>;return <><TaskPage tasks={tasks} toggle={toggle} xp={xp} level={level} flash={flash} setScreen={setScreen}/><Tabbar tab="q" setTab={setScreen}/></>;}
+
+function App({initial}){
+  const [screen,setScreen]=useState(initial||'q');const [tasks,setTasks]=useState(TASKS);const [xp,setXp]=useState(180);const [level,setLevel]=useState(7);const [flash,setFlash]=useState('');const [revealed,setRevealed]=useState(false);const [index,setIndex]=useState(6);const [rated,setRated]=useState(false);
+  function apply(delta,msg){let nxp=Math.max(0,xp+delta),nl=level;while(nxp>=needXP(nl)){nxp-=needXP(nl);nl++;}setXp(nxp);setLevel(nl);setFlash(msg);setTimeout(()=>setFlash(''),1100);}
+  function toggle(id){const t=tasks.find(x=>x.id===id);setTasks(tasks.map(x=>x.id===id?{...x,done:!x.done}:x));apply(t.done?-t.xp:t.xp,t.done?`UNDO -${t.xp} XP`:`+${t.xp} XP / CLEARED`);}
+  function rate(label){if(!rated){apply(4,'+4 XP / RATED '+label);setRated(true);}else{setFlash('本张已记录');setTimeout(()=>setFlash(''),900);}setRevealed(false);setIndex(i=>i+1);setTimeout(()=>setRated(false),150);}
+  return <IosFrame screenBg="#0b100d"><div className="b-app"><Screen screen={screen} setScreen={setScreen} tasks={tasks} toggle={toggle} xp={xp} level={level} flash={flash} revealed={revealed} setRevealed={setRevealed} rate={rate} index={index} rated={rated}/></div></IosFrame>;
+}
+
+const PW=417,PH=876;
+function Phone({x,y,scale,label,code,note,initial}){return <div className="b-phone" style={{left:x,top:y,width:PW*scale}}><div className="b-label"><span>{code}</span>{label}<em>{note}</em></div><div style={{width:PW*scale,height:PH*scale}}><div style={{transform:`scale(${scale})`,transformOrigin:'top left'}}><App initial={initial}/></div></div></div>;}
+function Board(){return <div className="b-board"><div className="b-head"><div className="b-kicker">DIRECTION B / TACTICAL SURFACE</div><div className="b-title">把今天做完，<br/><span>LV.07 → LV.08</span></div><div className="b-lede">用战略板的秩序处理日常：一眼看到等级、XP 与下一件事。等级数字是主角，任务只是让刻度继续向前。</div></div><div className="b-meta">SYSTEM / LISTDUNGEON<br/>SCREEN / 393×852<br/>MODE / LOCAL-FIRST<br/><b>NO COMBAT · ONLY PROGRESS</b></div><div className="b-stage"><Phone x={0} y={0} scale={.91} label="讨伐队列" code="Q" note="默认首页" initial="q"/><Phone x={474} y={-4} scale={.62} label="技能库" code="S" note="今日到期 44" initial="s"/><Phone x={775} y={150} scale={.62} label="复习" code="R" note="先回忆，再评分" initial="review"/><Phone x={1064} y={56} scale={.62} label="成长" code="G" note="经验来源" initial="g"/><div className="b-callout" style={{left:1130,top:700,width:190}}><b>等级不是徽章</b><br/>它是整屏唯一的大数字。<br/>每个行动只做一件事：让刻度向前。</div><div className="b-callout" style={{left:490,top:670,width:180}}><b>三个动作</b><br/>完成 / 撤销 / 继续。<br/>不展示不存在的战斗。</div></div><div className="b-foot">LISTDUNGEON / DIRECTION B / 393×852 / CLICKABLE PROTOTYPE</div></div>;}
+ReactDOM.createRoot(document.getElementById('root')).render(<Board/>);
+</script>
+</body>
+</html>

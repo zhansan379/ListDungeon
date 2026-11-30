@@ -1,0 +1,488 @@
+import { SCHEMA_VERSION } from '../sqlite/migrate';
+import type { AppDatabase } from '../sqlite/appDatabase';
+import type { RawSql } from '../driver';
+import type {
+  ActionEventRow,
+  CardRow,
+  DeckRow,
+  MemoryStateRow,
+  ReviewRow,
+  TaskCompletionRow,
+  TaskRow,
+  TaskStepRow,
+} from '../rows';
+import { rebuildDailyStats } from '../services/statsService';
+import type { CommandContext } from '../commands/common';
+
+export interface ExportBundle {
+  format: 'listdungeon.export';
+  schemaVersion: number;
+  exportedAt: number;
+  appVersion: string;
+  deviceId: string;
+  data: {
+    task: TaskRow[];
+    taskCompletion: TaskCompletionRow[];
+    taskStep: TaskStepRow[];
+    deck: DeckRow[];
+    card: CardRow[];
+    memoryState: MemoryStateRow[];
+    review: ReviewRow[];
+    actionEvent: ActionEventRow[];
+  };
+}
+
+export interface ImportSummary {
+  eventsAdded: number;
+  reviewsAdded: number;
+  completionsAdded: number;
+  entitiesUpdated: number;
+  skipped: number;
+}
+
+export async function exportBundle(
+  db: AppDatabase,
+  ctx: CommandContext,
+): Promise<ExportBundle> {
+  return db.read(async (tx) => ({
+    format: 'listdungeon.export' as const,
+    schemaVersion: SCHEMA_VERSION,
+    exportedAt: ctx.now,
+    appVersion: ctx.appVersion,
+    deviceId: ctx.deviceId,
+    data: {
+      task: await tx.all<TaskRow>('SELECT * FROM task ORDER BY created_at ASC'),
+      taskCompletion: await tx.all<TaskCompletionRow>(
+        'SELECT * FROM task_completion ORDER BY completed_at ASC',
+      ),
+      taskStep: await tx.all<TaskStepRow>(
+        'SELECT * FROM task_step ORDER BY task_id ASC, sort_order ASC',
+      ),
+      deck: await tx.all<DeckRow>('SELECT * FROM deck ORDER BY created_at ASC'),
+      card: await tx.all<CardRow>('SELECT * FROM card ORDER BY created_at ASC'),
+      memoryState: await tx.all<MemoryStateRow>(
+        'SELECT * FROM memory_state ORDER BY card_id ASC',
+      ),
+      review: await tx.all<ReviewRow>(
+        'SELECT * FROM review ORDER BY reviewed_at ASC, id ASC',
+      ),
+      actionEvent: await tx.all<ActionEventRow>(
+        'SELECT * FROM action_event ORDER BY occurred_at ASC, event_id ASC',
+      ),
+    },
+  }));
+}
+
+export function serializeBundle(bundle: ExportBundle): string {
+  return JSON.stringify(bundle);
+}
+
+export function parseBundle(json: string): ExportBundle {
+  const parsed = JSON.parse(json) as Partial<ExportBundle>;
+  if (parsed.format !== 'listdungeon.export') {
+    throw new Error('IMPORT_FORMAT_INVALID');
+  }
+  if (typeof parsed.schemaVersion !== 'number' || parsed.schemaVersion > SCHEMA_VERSION) {
+    throw new Error(`IMPORT_SCHEMA_UNSUPPORTED:${String(parsed.schemaVersion)}`);
+  }
+  if (!parsed.data || typeof parsed.data !== 'object') {
+    throw new Error('IMPORT_DATA_MISSING');
+  }
+
+  const keys: Array<keyof ExportBundle['data']> = [
+    'task',
+    'taskCompletion',
+    'taskStep',
+    'deck',
+    'card',
+    'memoryState',
+    'review',
+    'actionEvent',
+  ];
+  for (const key of keys) {
+    const value = parsed.data[key];
+    if (value !== undefined && !Array.isArray(value)) {
+      throw new Error(`IMPORT_DATA_INVALID:${key}`);
+    }
+  }
+
+  return parsed as ExportBundle;
+}
+
+interface VersionedRow {
+  id: string;
+  updated_at: number;
+  updated_by: string;
+}
+
+async function localWins(
+  tx: RawSql,
+  table: 'task' | 'task_step' | 'deck' | 'card',
+  row: VersionedRow,
+): Promise<boolean> {
+  const local = await tx.get<{ updated_at: number; updated_by: string }>(
+    `SELECT updated_at, updated_by FROM ${table} WHERE id = ?`,
+    [row.id],
+  );
+  if (!local) return false;
+  if (row.updated_at > local.updated_at) return false;
+  if (row.updated_at < local.updated_at) return true;
+  return String(row.updated_by) <= String(local.updated_by);
+}
+
+async function insertOrCount(
+  tx: RawSql,
+  table: 'action_event' | 'review',
+  keyColumn: 'event_id' | 'id',
+  key: string,
+  sql: string,
+  params: readonly unknown[],
+): Promise<boolean> {
+  const existing = await tx.get<Record<string, unknown>>(
+    `SELECT 1 AS found FROM ${table} WHERE ${keyColumn} = ? LIMIT 1`,
+    [key],
+  );
+  if (existing) return false;
+  await tx.exec(sql, params);
+  return true;
+}
+
+/**
+ * 合并导入：
+ * - 事件与复习记录按主键求并集（不可变）
+ * - 任务/牌组/卡片按 updated_at + updated_by 做 LWW
+ * - 完成后由复习记录重算记忆状态，由事件重算每日统计
+ */
+export async function importBundle(
+  db: AppDatabase,
+  bundle: ExportBundle,
+  mode: 'merge' | 'replace' = 'merge',
+): Promise<ImportSummary> {
+  if (bundle.format !== 'listdungeon.export') {
+    throw new Error('IMPORT_FORMAT_INVALID');
+  }
+  if (bundle.schemaVersion > SCHEMA_VERSION) {
+    throw new Error(`IMPORT_SCHEMA_UNSUPPORTED:${bundle.schemaVersion}`);
+  }
+
+  return db.write(async (tx) => {
+    let skipped = 0;
+
+    if (mode === 'replace') {
+      await tx.exec('DELETE FROM action_event');
+      await tx.exec('DELETE FROM review');
+      await tx.exec('DELETE FROM memory_state');
+      await tx.exec('DELETE FROM task_completion');
+      await tx.exec('DELETE FROM card');
+      await tx.exec('DELETE FROM deck');
+      await tx.exec('DELETE FROM task');
+      await tx.exec('DELETE FROM outbox');
+      await tx.exec('DELETE FROM daily_stat');
+    }
+
+    let eventsAdded = 0;
+    for (const event of bundle.data.actionEvent ?? []) {
+      const added = await insertOrCount(
+        tx,
+        'action_event',
+        'event_id',
+        event.event_id,
+        `INSERT INTO action_event (
+           event_id, type, source_type, source_id, dedupe_key, xp, occurred_at,
+           local_date, tz, reverses_event_id, algo_version, app_version, device_id,
+           seq, payload, synced_at
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          event.event_id,
+          event.type,
+          event.source_type,
+          event.source_id,
+          event.dedupe_key,
+          event.xp,
+          event.occurred_at,
+          event.local_date,
+          event.tz,
+          event.reverses_event_id,
+          event.algo_version,
+          event.app_version,
+          event.device_id,
+          event.seq,
+          event.payload,
+          event.synced_at,
+        ],
+      );
+      if (added) eventsAdded += 1;
+      else skipped += 1;
+    }
+
+    let reviewsAdded = 0;
+    for (const review of bundle.data.review ?? []) {
+      const added = await insertOrCount(
+        tx,
+        'review',
+        'id',
+        review.id,
+        `INSERT INTO review (
+           id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
+           local_date, elapsed_days, scheduled_interval_days, review_duration_ms,
+           level_before, level_after, stability_before, stability_after,
+           difficulty_before, difficulty_after, next_due_at,
+           is_reward_eligible, algo_version, device_id
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          review.id,
+          review.card_id,
+          review.schedule_id,
+          review.next_schedule_id ?? review.schedule_id,
+          review.rating,
+          review.reviewed_at,
+          review.local_date ?? '',
+          review.elapsed_days,
+          review.scheduled_interval_days,
+          review.review_duration_ms,
+          review.level_before,
+          review.level_after,
+          review.stability_before,
+          review.stability_after,
+          review.difficulty_before,
+          review.difficulty_after,
+          review.next_due_at,
+          review.is_reward_eligible,
+          review.algo_version,
+          review.device_id,
+        ],
+      );
+      if (added) reviewsAdded += 1;
+      else skipped += 1;
+    }
+
+    let completionsAdded = 0;
+    for (const completion of bundle.data.taskCompletion ?? []) {
+      const existing = await tx.get<{ id: string }>(
+        'SELECT id FROM task_completion WHERE id = ?',
+        [completion.id],
+      );
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        await tx.exec(
+          `INSERT INTO task_completion (
+             id, task_id, occurrence_id, completed_at, reversed_at,
+             reward_event_id, reverse_event_id, spawned_task_id
+           ) VALUES (?,?,?,?,?,?,?,?)`,
+          [
+            completion.id,
+            completion.task_id,
+            completion.occurrence_id,
+            completion.completed_at,
+            completion.reversed_at,
+            completion.reward_event_id,
+            completion.reverse_event_id,
+            completion.spawned_task_id ?? null,
+          ],
+        );
+        completionsAdded += 1;
+      } catch {
+        // 与本地活跃完成实例冲突时跳过，由服务端后续裁决
+        skipped += 1;
+      }
+    }
+
+    let entitiesUpdated = 0;
+
+    for (const task of bundle.data.task ?? []) {
+      if (await localWins(tx, 'task', task)) continue;
+      await tx.exec(
+        `INSERT OR REPLACE INTO task (
+           id, title, note, difficulty, due_at, remind_at, repeat_rule,
+           status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          task.id,
+          task.title,
+          task.note,
+          task.difficulty,
+          task.due_at,
+          task.remind_at ?? null,
+          task.repeat_rule ?? 'none',
+          task.status,
+          task.sort_order,
+          task.created_at,
+          task.updated_at,
+          task.updated_by,
+          task.deleted_at,
+          task.rev,
+        ],
+      );
+      entitiesUpdated += 1;
+    }
+
+    for (const step of bundle.data.taskStep ?? []) {
+      if (await localWins(tx, 'task_step', step)) continue;
+      await tx.exec(
+        `INSERT OR REPLACE INTO task_step (
+           id, task_id, title, done, sort_order,
+           created_at, updated_at, updated_by, deleted_at, rev
+         ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [
+          step.id,
+          step.task_id,
+          step.title,
+          step.done,
+          step.sort_order,
+          step.created_at,
+          step.updated_at,
+          step.updated_by,
+          step.deleted_at,
+          step.rev,
+        ],
+      );
+      entitiesUpdated += 1;
+    }
+
+    for (const deck of bundle.data.deck ?? []) {
+      if (await localWins(tx, 'deck', deck)) continue;
+      await tx.exec(
+        `INSERT OR REPLACE INTO deck (
+           id, name, parent_id, new_card_daily_limit, sort_order,
+           created_at, updated_at, updated_by, deleted_at, rev
+         ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        [
+          deck.id,
+          deck.name,
+          deck.parent_id,
+          deck.new_card_daily_limit,
+          deck.sort_order,
+          deck.created_at,
+          deck.updated_at,
+          deck.updated_by,
+          deck.deleted_at,
+          deck.rev,
+        ],
+      );
+      entitiesUpdated += 1;
+    }
+
+    for (const card of bundle.data.card ?? []) {
+      if (await localWins(tx, 'card', card)) continue;
+      await tx.exec(
+        `INSERT OR REPLACE INTO card (
+           id, deck_id, chapter_id, front, back, source, sort_order,
+           created_at, updated_at, updated_by, deleted_at, rev, is_favorite
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          card.id,
+          card.deck_id,
+          card.chapter_id ?? null,
+          card.front,
+          card.back,
+          card.source,
+          card.sort_order ?? 0,
+          card.created_at,
+          card.updated_at,
+          card.updated_by,
+          card.deleted_at,
+          card.rev,
+          card.is_favorite ?? 0,
+        ],
+      );
+      entitiesUpdated += 1;
+    }
+
+    for (const state of bundle.data.memoryState ?? []) {
+      const local = await tx.get<{ updated_at: number }>(
+        'SELECT updated_at FROM memory_state WHERE card_id = ?',
+        [state.card_id],
+      );
+      if (local && local.updated_at >= state.updated_at) continue;
+      await tx.exec(
+        `INSERT OR REPLACE INTO memory_state (
+           card_id, skill_level, last_interval_days, due_at, schedule_id,
+           last_rating, review_count, stability, difficulty, retrievability, updated_at,
+           first_reviewed_at, first_review_local_date
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          state.card_id,
+          state.skill_level,
+          state.last_interval_days,
+          state.due_at,
+          state.schedule_id,
+          state.last_rating,
+          state.review_count,
+          state.stability,
+          state.difficulty,
+          state.retrievability,
+          state.updated_at,
+          state.first_reviewed_at ?? null,
+          state.first_review_local_date ?? null,
+        ],
+      );
+    }
+
+    await rebuildMemoryStates(tx);
+    await rebuildDailyStats(tx);
+
+    return {
+      eventsAdded,
+      reviewsAdded,
+      completionsAdded,
+      entitiesUpdated,
+      skipped,
+    };
+  });
+}
+
+/** 由复习记录重建每张卡的物化记忆状态。 */
+export async function rebuildMemoryStates(tx: RawSql): Promise<void> {
+  const reviews = await tx.all<ReviewRow>(
+    'SELECT * FROM review ORDER BY card_id ASC, reviewed_at ASC, id ASC',
+  );
+
+  const last = new Map<string, ReviewRow>();
+  const first = new Map<string, ReviewRow>();
+  const counts = new Map<string, number>();
+
+  for (const review of reviews) {
+    if (!first.has(review.card_id)) first.set(review.card_id, review);
+    last.set(review.card_id, review);
+    counts.set(review.card_id, (counts.get(review.card_id) ?? 0) + 1);
+  }
+
+  for (const [cardId, review] of last) {
+    const firstReview = first.get(cardId) ?? review;
+    await tx.exec(
+      `INSERT INTO memory_state (
+         card_id, skill_level, last_interval_days, due_at, schedule_id,
+         last_rating, review_count, stability, difficulty, retrievability, updated_at,
+         first_reviewed_at, first_review_local_date
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(card_id) DO UPDATE SET
+         skill_level = excluded.skill_level,
+         last_interval_days = excluded.last_interval_days,
+         due_at = excluded.due_at,
+         schedule_id = excluded.schedule_id,
+         last_rating = excluded.last_rating,
+         review_count = excluded.review_count,
+         updated_at = excluded.updated_at,
+         first_reviewed_at = excluded.first_reviewed_at,
+         first_review_local_date = excluded.first_review_local_date`,
+      [
+        cardId,
+        review.level_after ?? 0,
+        review.scheduled_interval_days ?? 0,
+        review.next_due_at,
+        review.next_schedule_id ?? review.schedule_id,
+        review.rating,
+        counts.get(cardId) ?? 0,
+        review.stability_after,
+        review.difficulty_after,
+        null,
+        review.reviewed_at,
+        firstReview.reviewed_at,
+        firstReview.local_date || null,
+      ],
+    );
+  }
+}

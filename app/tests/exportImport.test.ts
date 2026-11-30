@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { createCard, createDeck, getMemoryState, recordReview, toggleCardFavorite } from '../src/data/commands/skillCommands';
+import { completeTask, createTask } from '../src/data/commands/taskCommands';
+import { readTodaySummary } from '../src/data/services/statsService';
+import {
+  exportBundle,
+  importBundle,
+  parseBundle,
+  serializeBundle,
+} from '../src/data/transfer/exportImport';
+import { DAY, ctxAt, openTestDb, T0 } from './helpers/testDb';
+
+async function seed(db: Awaited<ReturnType<typeof openTestDb>>['db']) {
+  const task = await createTask(db, ctxAt(), { title: '提交周报', difficulty: 'hard' });
+  await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
+
+  const deck = await createDeck(db, ctxAt(), { name: '产品设计' });
+  const card = await createCard(db, ctxAt(), {
+    deckId: deck.id,
+    front: '什么是间隔效应？',
+    back: '分散复习更容易形成长期记忆。',
+  });
+  const review = await recordReview(db, ctxAt(T0 + 2_000), {
+    cardId: card.id,
+    rating: 'good',
+  });
+  await toggleCardFavorite(db, ctxAt(T0 + 3_000), card.id);
+
+  return { task, deck, card, review };
+}
+
+describe('export / import', () => {
+  it('round-trips events, level, tasks and memory state', async () => {
+    const { db: source } = await openTestDb('dev-a');
+    const { card, review } = await seed(source);
+
+    const bundle = await exportBundle(source, ctxAt(T0 + DAY));
+    expect(bundle.format).toBe('listdungeon.export');
+    expect(bundle.data.actionEvent).toHaveLength(2);
+    expect(bundle.data.review).toHaveLength(1);
+
+    const json = serializeBundle(bundle);
+    const parsed = parseBundle(json);
+
+    const { db: target } = await openTestDb('dev-b');
+    const summary = await importBundle(target, parsed);
+
+    expect(summary.eventsAdded).toBe(2);
+    expect(summary.reviewsAdded).toBe(1);
+    expect(summary.completionsAdded).toBe(1);
+    expect(summary.entitiesUpdated).toBe(3); // task + deck + card
+
+    const total = await target.read((tx) =>
+      tx.get<{ total: number }>('SELECT SUM(xp) AS total FROM action_event'),
+    );
+    expect(total?.total).toBe(44); // 40 task + 4 review
+
+    const state = await getMemoryState(target, card.id);
+    expect(state).toMatchObject({
+      skill_level: review.skillLevel,
+      review_count: 1,
+      due_at: review.dueAt,
+      schedule_id: review.nextScheduleId,
+      last_rating: 'good',
+    });
+
+    const importedCard = await target.read((tx) =>
+      tx.get<{ is_favorite: number }>(
+        'SELECT is_favorite FROM card WHERE id = ?',
+        [card.id],
+      ),
+    );
+    expect(importedCard?.is_favorite).toBe(1);
+
+    const today = await readTodaySummary(target, '2026-11-29');
+    expect(today).toMatchObject({
+      taskCount: 1,
+      reviewCount: 1,
+      xpGained: 44,
+      active: true,
+    });
+  });
+
+  it('is idempotent when importing the same bundle twice', async () => {
+    const { db: source } = await openTestDb('dev-a');
+    await seed(source);
+    const parsed = parseBundle(
+      serializeBundle(await exportBundle(source, ctxAt(T0 + DAY))),
+    );
+
+    const { db: target } = await openTestDb('dev-b');
+    const first = await importBundle(target, parsed);
+    const second = await importBundle(target, parsed);
+
+    expect(first.eventsAdded).toBe(2);
+    expect(second.eventsAdded).toBe(0);
+    expect(second.reviewsAdded).toBe(0);
+    expect(second.completionsAdded).toBe(0);
+    expect(second.skipped).toBeGreaterThan(0);
+
+    const total = await target.read((tx) =>
+      tx.get<{ total: number }>('SELECT SUM(xp) AS total FROM action_event'),
+    );
+    expect(total?.total).toBe(44);
+  });
+
+  it('replace mode clears local data first', async () => {
+    const { db: source } = await openTestDb('dev-a');
+    await seed(source);
+    const parsed = parseBundle(
+      serializeBundle(await exportBundle(source, ctxAt(T0 + DAY))),
+    );
+
+    const { db: target } = await openTestDb('dev-b');
+    await createTask(target, ctxAt(), { title: '本机旧任务' });
+    await importBundle(target, parsed, 'replace');
+
+    const tasks = await target.read((tx) =>
+      tx.all<{ title: string }>('SELECT title FROM task ORDER BY created_at'),
+    );
+    expect(tasks.map((task) => task.title)).toEqual(['提交周报']);
+  });
+
+  it('rejects unsupported formats and schema versions', () => {
+    expect(() => parseBundle('{"format":"other"}')).toThrow('IMPORT_FORMAT_INVALID');
+    expect(() =>
+      parseBundle(
+        JSON.stringify({
+          format: 'listdungeon.export',
+          schemaVersion: 99,
+          data: {},
+        }),
+      ),
+    ).toThrow('IMPORT_SCHEMA_UNSUPPORTED:99');
+  });
+});

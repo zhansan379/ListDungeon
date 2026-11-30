@@ -1,0 +1,50 @@
+import type { SqlDriver } from '../data/driver';
+import { AppDatabase } from '../data/sqlite/appDatabase';
+import { getDeviceId } from './device';
+
+// #ifdef APP-PLUS
+import { createPlusDriver } from './db-app';
+// #endif
+
+// #ifdef H5
+import { createSqlJsDriver } from './db-h5';
+// #endif
+
+let opening: Promise<AppDatabase> | null = null;
+
+async function createDriver(): Promise<SqlDriver> {
+  // #ifdef APP-PLUS
+  return createPlusDriver('listdungeon');
+  // #endif
+
+  // #ifdef H5
+  return createSqlJsDriver('listdungeon');
+  // #endif
+
+  // #ifndef APP-PLUS || H5
+  throw new Error('当前平台未接入本地数据库，请使用 App 或 H5 运行');
+  // #endif
+}
+
+async function openDatabase(): Promise<AppDatabase> {
+  const driver = await createDriver();
+  return AppDatabase.open(driver, {
+    deviceId: getDeviceId(),
+    appVersion: '0.1.0',
+  });
+}
+
+/**
+ * App 端使用 plus.sqlite；H5 调试使用 sql.js + localStorage。
+ * 初始化失败时清空缓存，允许页面重试。
+ */
+export function getDatabase(): Promise<AppDatabase> {
+  if (!opening) {
+    opening = openDatabase().catch((error) => {
+      console.error('[ListDungeon] 本地数据库打开失败', error);
+      opening = null;
+      throw error;
+    });
+  }
+  return opening;
+}

@@ -1,0 +1,42 @@
+import {
+  Cancel,
+  CancelAll,
+  CancelOptions,
+  RequestPermission,
+  Schedule,
+  ScheduleOptions,
+} from '../interface.uts'
+
+import { NotificationScheduler } from 'com.listdungeon.notify'
+
+export const schedule: Schedule = function (options: ScheduleOptions) {
+  try {
+    NotificationScheduler.schedule(
+      options.id,
+      options.title,
+      options.body,
+      options.timestamp,
+      options.taskId,
+    )
+    options.success?.()
+  } catch (error) {
+    options.fail?.('operation failed')
+  }
+}
+
+export const cancel: Cancel = function (options: CancelOptions) {
+  try {
+    NotificationScheduler.cancel(options.id)
+    options.success?.()
+  } catch (error) {
+    options.fail?.('operation failed')
+  }
+}
+
+export const cancelAll: CancelAll = function () {
+  NotificationScheduler.cancelAll()
+}
+
+export const requestPermission: RequestPermission = function () {
+  NotificationScheduler.requestPermission()
+}

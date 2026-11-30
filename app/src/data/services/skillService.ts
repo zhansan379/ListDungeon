@@ -1,0 +1,170 @@
+import type { CardRow, DeckRow, MemoryStateRow, ReviewRow } from '../rows';
+import type { AppDatabase } from '../sqlite/appDatabase';
+
+export interface DeckSummary {
+  deck: DeckRow;
+  cardCount: number;
+  dueCount: number;
+  newCount: number;
+}
+
+export interface CardWithState {
+  card: CardRow;
+  state: MemoryStateRow;
+}
+
+export interface CardDetail extends CardWithState {
+  lastReview: ReviewRow | null;
+  chapter: DeckRow | null;
+  chapters: DeckRow[];
+}
+
+export async function listDeckSummaries(
+  db: AppDatabase,
+  now: number,
+): Promise<DeckSummary[]> {
+  return db.read(async (tx) => {
+    const rows = await tx.all<
+      DeckRow & { card_count: number; due_count: number; new_count: number }
+    >(
+      `SELECT d.*,
+         (SELECT COUNT(*) FROM card c
+            WHERE c.deck_id = d.id AND c.deleted_at IS NULL) AS card_count,
+         (SELECT COUNT(*) FROM card c
+            JOIN memory_state m ON m.card_id = c.id
+            WHERE c.deck_id = d.id AND c.deleted_at IS NULL
+              AND m.due_at IS NOT NULL AND m.due_at <= ?) AS due_count,
+         (SELECT COUNT(*) FROM card c
+            JOIN memory_state m ON m.card_id = c.id
+            WHERE c.deck_id = d.id AND c.deleted_at IS NULL
+              AND m.review_count = 0) AS new_count
+       FROM deck d
+       WHERE d.deleted_at IS NULL AND d.parent_id IS NULL
+       ORDER BY d.sort_order ASC, d.created_at ASC`,
+      [now],
+    );
+
+    return rows.map((row) => ({
+      deck: row,
+      cardCount: Number(row.card_count),
+      dueCount: Number(row.due_count),
+      newCount: Number(row.new_count),
+    }));
+  });
+}
+
+export async function getDeck(
+  db: AppDatabase,
+  deckId: string,
+): Promise<DeckRow | undefined> {
+  return db.read((tx) =>
+    tx.get<DeckRow>('SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL', [
+      deckId,
+    ]),
+  );
+}
+
+export async function getDeckDetail(
+  db: AppDatabase,
+  deckId: string,
+): Promise<{ deck: DeckRow; chapters: DeckRow[]; cards: CardWithState[] } | null> {
+  return db.read(async (tx) => {
+    const deck = await tx.get<DeckRow>(
+      'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+      [deckId],
+    );
+    if (!deck) return null;
+
+    const chapters = await tx.all<DeckRow>(
+      `SELECT * FROM deck
+       WHERE parent_id = ? AND deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [deckId],
+    );
+
+    const cards = await tx.all<CardRow>(
+      `SELECT * FROM card
+       WHERE deck_id = ? AND deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [deckId],
+    );
+    if (cards.length === 0) return { deck, chapters, cards: [] };
+
+    const ids = cards.map((card) => card.id);
+    const placeholders = ids.map(() => '?').join(',');
+    const states = await tx.all<MemoryStateRow>(
+      `SELECT * FROM memory_state WHERE card_id IN (${placeholders})`,
+      ids,
+    );
+    const stateById = new Map(states.map((state) => [state.card_id, state]));
+
+    return {
+      deck,
+      chapters,
+      cards: cards.flatMap((card) => {
+        const state = stateById.get(card.id);
+        return state ? [{ card, state }] : [];
+      }),
+    };
+  });
+}
+
+export async function getCardDetail(
+  db: AppDatabase,
+  cardId: string,
+): Promise<CardDetail | null> {
+  return db.read(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [cardId],
+    );
+    if (!card) return null;
+
+    const state = await tx.get<MemoryStateRow>(
+      'SELECT * FROM memory_state WHERE card_id = ?',
+      [cardId],
+    );
+    const lastReview = await tx.get<ReviewRow>(
+      `SELECT * FROM review
+       WHERE card_id = ?
+       ORDER BY reviewed_at DESC, id DESC
+       LIMIT 1`,
+      [cardId],
+    );
+    const chapter = card.chapter_id
+      ? await tx.get<DeckRow>(
+          'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+          [card.chapter_id],
+        )
+      : undefined;
+    const chapters = await tx.all<DeckRow>(
+      `SELECT * FROM deck
+       WHERE parent_id = ? AND deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [card.deck_id],
+    );
+
+    return {
+      card,
+      state:
+        state ?? {
+          card_id: cardId,
+          skill_level: 0,
+          last_interval_days: 0,
+          due_at: null,
+          schedule_id: null,
+          last_rating: null,
+          review_count: 0,
+          stability: null,
+          difficulty: null,
+          retrievability: null,
+          updated_at: card.updated_at,
+          first_reviewed_at: null,
+          first_review_local_date: null,
+        },
+      lastReview: lastReview ?? null,
+      chapter: chapter ?? null,
+      chapters,
+    };
+  });
+}

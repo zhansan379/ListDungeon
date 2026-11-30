@@ -1,0 +1,152 @@
+export interface TaskRow {
+  id: string;
+  title: string;
+  note: string | null;
+  difficulty: string;
+  due_at: number | null;
+  remind_at: number | null;
+  repeat_rule: string;
+  status: string;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
+export interface TaskCompletionRow {
+  id: string;
+  task_id: string;
+  occurrence_id: string;
+  completed_at: number;
+  reversed_at: number | null;
+  reward_event_id: string | null;
+  reverse_event_id: string | null;
+  spawned_task_id: string | null;
+}
+
+export interface TaskStepRow {
+  id: string;
+  task_id: string;
+  title: string;
+  done: number;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
+export interface DeckRow {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  new_card_daily_limit: number;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
+export interface CardRow {
+  id: string;
+  deck_id: string;
+  chapter_id: string | null;
+  front: string;
+  back: string;
+  source: string | null;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+  is_favorite: number;
+}
+
+export interface MemoryStateRow {
+  card_id: string;
+  skill_level: number;
+  last_interval_days: number;
+  due_at: number | null;
+  schedule_id: string | null;
+  last_rating: string | null;
+  review_count: number;
+  stability: number | null;
+  difficulty: number | null;
+  retrievability: number | null;
+  updated_at: number;
+  first_reviewed_at: number | null;
+  first_review_local_date: string | null;
+}
+
+export interface ReviewRow {
+  id: string;
+  card_id: string;
+  schedule_id: string;
+  next_schedule_id: string;
+  rating: string;
+  reviewed_at: number;
+  local_date: string;
+  elapsed_days: number | null;
+  scheduled_interval_days: number | null;
+  review_duration_ms: number | null;
+  level_before: number | null;
+  level_after: number | null;
+  stability_before: number | null;
+  stability_after: number | null;
+  difficulty_before: number | null;
+  difficulty_after: number | null;
+  next_due_at: number | null;
+  is_reward_eligible: number;
+  algo_version: string;
+  device_id: string;
+}
+
+export interface ActionEventRow {
+  event_id: string;
+  type: string;
+  source_type: string;
+  source_id: string;
+  dedupe_key: string;
+  xp: number;
+  occurred_at: number;
+  local_date: string;
+  tz: string;
+  reverses_event_id: string | null;
+  algo_version: string | null;
+  app_version: string;
+  device_id: string;
+  seq: number;
+  payload: string | null;
+  synced_at: number | null;
+}
+
+export interface DailyStatRow {
+  local_date: string;
+  task_count: number;
+  review_count: number;
+  xp_gained: number;
+  level_up_count: number;
+  active_flag: number;
+}
+
+export interface OutboxRow {
+  id: string;
+  kind: string;
+  ref_id: string;
+  created_at: number;
+  attempts: number;
+  last_error: string | null;
+}
+
+export interface ServerChangeRow {
+  seq: number;
+  kind: string;
+  payload: string;
+  applied_at: number;
+}

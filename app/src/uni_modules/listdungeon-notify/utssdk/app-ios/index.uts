@@ -1,0 +1,40 @@
+import {
+  Cancel,
+  CancelAll,
+  CancelOptions,
+  RequestPermission,
+  Schedule,
+  ScheduleOptions,
+} from '../interface.uts'
+
+export const schedule: Schedule = function (options: ScheduleOptions) {
+  try {
+    ListDungeonNotificationScheduler.schedule(
+      options.id,
+      options.title,
+      options.body,
+      options.timestamp,
+      options.taskId,
+    )
+    options.success?.()
+  } catch (error) {
+    options.fail?.('operation failed')
+  }
+}
+
+export const cancel: Cancel = function (options: CancelOptions) {
+  try {
+    ListDungeonNotificationScheduler.cancel(options.id)
+    options.success?.()
+  } catch (error) {
+    options.fail?.('operation failed')
+  }
+}
+
+export const cancelAll: CancelAll = function () {
+  ListDungeonNotificationScheduler.cancelAll()
+}
+
+export const requestPermission: RequestPermission = function () {
+  ListDungeonNotificationScheduler.requestPermission()
+}

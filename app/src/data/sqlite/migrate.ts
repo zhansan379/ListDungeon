@@ -1,0 +1,175 @@
+import type { RawSql } from '../driver';
+import { SCHEMA_V1 } from './schema';
+
+export const SCHEMA_VERSION = 5;
+
+async function readVersion(raw: RawSql): Promise<number> {
+  try {
+    const row = await raw.get<{ user_version: number }>('PRAGMA user_version');
+    if (row) return Number(row.user_version ?? 0);
+  } catch {
+    // plus.sqlite 或旧 WebView 可能不支持该 PRAGMA，回退到 meta
+  }
+
+  try {
+    const row = await raw.get<{ value: string }>(
+      `SELECT value FROM meta WHERE key = 'schema_version'`,
+    );
+    if (row) return Number(row.value);
+  } catch {
+    // 首次启动时 meta 还不存在
+  }
+
+  return 0;
+}
+
+async function writeVersion(raw: RawSql, version: number): Promise<void> {
+  try {
+    await raw.exec(`PRAGMA user_version = ${version}`);
+  } catch (error) {
+    console.warn('[ListDungeon] 无法写入 user_version，继续使用 meta', error);
+  }
+
+  try {
+    await raw.exec(
+      `INSERT INTO meta(key, value) VALUES ('schema_version', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [String(version)],
+    );
+  } catch {
+    // meta 表在 v1 建表前不存在
+  }
+}
+
+async function addColumnIfMissing(
+  raw: RawSql,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
+  try {
+    await raw.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/duplicate column/i.test(message)) throw error;
+  }
+}
+
+export async function migrate(raw: RawSql): Promise<void> {
+  const current = await readVersion(raw);
+
+  if (current > SCHEMA_VERSION) {
+    throw new Error(`DB_SCHEMA_TOO_NEW:${current}`);
+  }
+
+  if (current < 1) {
+    await raw.exec(SCHEMA_V1);
+    await writeVersion(raw, 1);
+  }
+
+  if (current < 2) {
+    // v2：记录复习发生时的本地日期，并给每张卡保存首次复习时间，
+    // 用于计算“今日新卡上限”和后续统计。
+    await addColumnIfMissing(raw, 'review', 'local_date', "TEXT NOT NULL DEFAULT ''");
+    await addColumnIfMissing(raw, 'memory_state', 'first_reviewed_at', 'INTEGER');
+    await addColumnIfMissing(raw, 'memory_state', 'first_review_local_date', 'TEXT');
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_memory_first_new
+         ON memory_state(first_review_local_date)`,
+    );
+    await raw.exec(
+      `UPDATE memory_state
+       SET first_reviewed_at = (
+         SELECT MIN(r.reviewed_at) FROM review r WHERE r.card_id = memory_state.card_id
+       )
+       WHERE first_reviewed_at IS NULL AND review_count > 0`,
+    );
+    await writeVersion(raw, 2);
+  }
+
+  if (current < 3) {
+    // v3：卡片收藏。
+    await addColumnIfMissing(
+      raw,
+      'card',
+      'is_favorite',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_card_favorite ON card(is_favorite)`,
+    );
+    await writeVersion(raw, 3);
+  }
+
+  if (current < 4) {
+    // v4：技能分支（复用 deck.parent_id）与卡片手动排序。
+    await addColumnIfMissing(raw, 'card', 'chapter_id', 'TEXT');
+    await addColumnIfMissing(
+      raw,
+      'card',
+      'sort_order',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_card_order ON card(deck_id, sort_order)`,
+    );
+    await writeVersion(raw, 4);
+  }
+
+  if (current < 5) {
+    // v5：任务提醒/重复、多步骤待办、重复任务的下期实例关联。
+    await addColumnIfMissing(raw, 'task', 'remind_at', 'INTEGER');
+    await addColumnIfMissing(
+      raw,
+      'task',
+      'repeat_rule',
+      "TEXT NOT NULL DEFAULT 'none'",
+    );
+    await addColumnIfMissing(
+      raw,
+      'task_completion',
+      'spawned_task_id',
+      'TEXT',
+    );
+    await raw.exec(
+      `CREATE TABLE IF NOT EXISTS task_step (
+         id         TEXT PRIMARY KEY,
+         task_id    TEXT NOT NULL,
+         title      TEXT NOT NULL,
+         done       INTEGER NOT NULL DEFAULT 0,
+         sort_order INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL,
+         updated_by TEXT NOT NULL,
+         deleted_at INTEGER,
+         rev        INTEGER NOT NULL DEFAULT 1
+       )`,
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_task_step
+         ON task_step(task_id, sort_order)`,
+    );
+    await writeVersion(raw, 5);
+  }
+}
+
+export async function seed(
+  raw: RawSql,
+  options: { deviceId: string; appVersion: string },
+): Promise<void> {
+  await raw.exec(
+    `INSERT OR IGNORE INTO meta(key, value) VALUES
+       ('device_id', ?),
+       ('app_version', ?),
+       ('new_card_daily_limit', '10'),
+       ('review_round_limit', '20'),
+       ('target_retention', '0.90')`,
+    [options.deviceId, options.appVersion],
+  );
+  await raw.exec(
+    `INSERT INTO meta(key, value) VALUES ('schema_version', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    [String(SCHEMA_VERSION)],
+  );
+  await raw.exec('INSERT OR IGNORE INTO sync_state(id, cursor) VALUES (1, 0)');
+}
