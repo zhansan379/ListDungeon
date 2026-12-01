@@ -225,6 +225,16 @@ body,
   border-color: transparent;
 }
 
+/* 档案页沿用白卡，但完成勾保持主色，避免白底白勾 */
+.theme-adaptly.ld-page.history-page .task-row .check.is-checked {
+  background-color: #4357f8;
+  border-color: #4357f8;
+}
+
+.theme-adaptly.ld-page.history-page .task-row .check.is-checked .check-mark {
+  color: #ffffff;
+}
+
 .theme-adaptly.ld-page .task-row.is-done .check-mark {
   color: #4357f8;
 }
@@ -383,6 +393,7 @@ body,
 .theme-adaptly.ld-page .summary-item,
 .theme-adaptly.ld-page .chapter-chip:not(.is-active),
 .theme-adaptly.ld-page .filter-chip:not(.is-active),
+.theme-adaptly.ld-page .tag-filter-chip:not(.is-active),
 .theme-adaptly.ld-page .retention-chip:not(.is-active) {
   background-color: #e8e6fa;
   border-color: transparent;
@@ -544,10 +555,6 @@ body,
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     0 1px 0 rgba(111, 88, 56, 0.08);
-}
-
-.theme-paper.quest-page .sheet-progress-label {
-  letter-spacing: 1px;
 }
 
 /* 分区标题：左侧档案索引条 + 双线分隔 */

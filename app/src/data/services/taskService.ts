@@ -5,6 +5,8 @@ export interface TaskListItem extends TaskRow {
   steps: TaskStepRow[];
   stepCount: number;
   stepDone: number;
+  /** 最近一次未撤销的完成时间；未完成或已撤销为 null */
+  completed_at: number | null;
 }
 
 export async function listTaskItems(
@@ -41,6 +43,20 @@ export async function listTaskItems(
       stepMap.set(step.task_id, list);
     }
 
+    const completions = await tx.all<{
+      task_id: string;
+      completed_at: number;
+    }>(
+      `SELECT task_id, MAX(completed_at) AS completed_at
+       FROM task_completion
+       WHERE task_id IN (${placeholders}) AND reversed_at IS NULL
+       GROUP BY task_id`,
+      ids,
+    );
+    const completionMap = new Map(
+      completions.map((row) => [row.task_id, Number(row.completed_at)]),
+    );
+
     return tasks.map((task) => {
       const list = stepMap.get(task.id) ?? [];
       return {
@@ -48,6 +64,10 @@ export async function listTaskItems(
         steps: list,
         stepCount: list.length,
         stepDone: list.filter((step) => step.done === 1).length,
+        // 旧数据可能没有 completion 行，已完成任务退回更新时间
+        completed_at:
+          completionMap.get(task.id) ??
+          (task.status === 'done' ? task.updated_at : null),
       };
     });
   });
@@ -71,11 +91,21 @@ export async function getTaskDetail(
       [taskId],
     );
 
+    const completion = await tx.get<{ completed_at: number | null }>(
+      `SELECT MAX(completed_at) AS completed_at
+       FROM task_completion
+       WHERE task_id = ? AND reversed_at IS NULL`,
+      [taskId],
+    );
+
     return {
       ...task,
       steps,
       stepCount: steps.length,
       stepDone: steps.filter((step) => step.done === 1).length,
+      completed_at:
+        completion?.completed_at ??
+        (task.status === 'done' ? task.updated_at : null),
     };
   });
 }

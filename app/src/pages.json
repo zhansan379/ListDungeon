@@ -3,7 +3,13 @@
     {
       "path": "pages/quest/index",
       "style": {
-        "navigationBarTitleText": "冒险任务"
+        "navigationBarTitleText": "冒险任务Todo"
+      }
+    },
+    {
+      "path": "pages/quest/history",
+      "style": {
+        "navigationBarTitleText": "已完成档案"
       }
     },
     {

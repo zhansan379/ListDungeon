@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
+import TagFilterBar from '@/components/TagFilterBar.vue';
 import TaskSteps from '@/components/TaskSteps.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
@@ -256,7 +257,8 @@ const {
   onMouseDown,
 } = useDragReorder({
   rowSelector: '.task-row.is-open',
-  ids: () => openTasks.value.map((task) => task.id),
+  // 筛选时列表是子集，按子集排序会打乱整体顺序，直接禁用拖拽
+  ids: () => (filtering.value ? [] : openTasks.value.map((task) => task.id)),
   commit: (orderedIds) => quest.reorder(orderedIds),
 });
 
@@ -279,6 +281,92 @@ const displayOpenTasks = computed(() => {
     .filter((task): task is TaskListItem => Boolean(task));
 });
 
+/** 按任务标签多选筛选，三个分区一起收敛；空选表示不筛。 */
+const activeTags = ref<string[]>([]);
+const filtering = computed(() => activeTags.value.length > 0);
+
+function filterByTags(list: TaskListItem[]): TaskListItem[] {
+  if (activeTags.value.length === 0) return list;
+  return list.filter((task) =>
+    parseTaskTags(task.tags).some((tag) => activeTags.value.includes(tag)),
+  );
+}
+
+const filteredOpenTasks = computed(() => filterByTags(displayOpenTasks.value));
+const filteredFutureTasks = computed(() => filterByTags(futureTasks.value));
+const filteredDoneTasks = computed(() => filterByTags(doneTasks.value));
+const noTagMatches = computed(
+  () =>
+    filtering.value &&
+    filteredOpenTasks.value.length === 0 &&
+    filteredFutureTasks.value.length === 0 &&
+    filteredDoneTasks.value.length === 0,
+);
+
+/** 主页已完成只展示最近 7 天，更早的进档案页。 */
+const DONE_WINDOW_DAYS = 7;
+
+function completedAt(task: TaskListItem): number {
+  return task.completed_at ?? task.updated_at;
+}
+
+function localDayOf(timestamp: number): string {
+  return localDate(timestamp, getTimeZone());
+}
+
+const recentDoneTasks = computed(() => {
+  const cutoff = shiftLocalDate(
+    localDayOf(Date.now()),
+    -(DONE_WINDOW_DAYS - 1),
+  );
+  return doneTasks.value.filter(
+    (task) => localDayOf(completedAt(task)) >= cutoff,
+  );
+});
+const filteredRecentDone = computed(() => filterByTags(recentDoneTasks.value));
+const olderDoneCount = computed(
+  () => filteredDoneTasks.value.length - filteredRecentDone.value.length,
+);
+const showDoneSection = computed(
+  () =>
+    filteredDoneTasks.value.length > 0 ||
+    (!filtering.value && doneTasks.value.length > 0),
+);
+
+/** 标签清单与数量按全部任务的标签统计，筛选后仍然知道每个标签有多少条。 */
+const tagFilters = computed(() => {
+  const counts = new Map<string, number>();
+  for (const task of tasks.value) {
+    for (const tag of parseTaskTags(task.tags)) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort(
+      (a, b) =>
+        b.count - a.count || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
+    );
+});
+
+/** 数字变化或点选标签时，数量跳动由 TagFilterBar 自己处理。 */
+watch(tagFilters, (next) => {
+  const tags = new Set(next.map((item) => item.tag));
+  if (activeTags.value.some((tag) => !tags.has(tag))) {
+    activeTags.value = activeTags.value.filter((tag) => tags.has(tag));
+  }
+});
+
+function isTagActive(tag: string): boolean {
+  return activeTags.value.includes(tag);
+}
+
+function toggleTag(tag: string): void {
+  activeTags.value = isTagActive(tag)
+    ? activeTags.value.filter((item) => item !== tag)
+    : [...activeTags.value, tag];
+}
+
 function onRowClick(task: TaskListItem): void {
   if (suppressClick()) return;
   void quest.toggleTask(task);
@@ -300,6 +388,10 @@ function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
 }
 
+function openHistory(): void {
+  uni.navigateTo({ url: '/pages/quest/history' });
+}
+
 function taskXp(task: TaskListItem): number {
   return xpForDifficultyValue(task.difficulty);
 }
@@ -309,6 +401,7 @@ function futureLabel(task: TaskListItem): string {
   const zone = getTimeZone();
   const date = localDate(task.due_at, zone);
   const today = localDate(Date.now(), zone);
+  if (date === today) return '今天';
   if (date === shiftLocalDate(today, 1)) return '明天';
   if (date === shiftLocalDate(today, 2)) return '后天';
   return date.slice(5);
@@ -316,6 +409,12 @@ function futureLabel(task: TaskListItem): string {
 
 function notYet(): void {
   uni.showToast({ title: '这一期还没到期', icon: 'none' });
+}
+
+/** 筛选时「未来」自动展开，避免结果藏在折叠区里。 */
+function toggleFuture(): void {
+  if (filtering.value) return;
+  showFuture.value = !showFuture.value;
 }
 
 function openEdit(task: TaskListItem): void {
@@ -372,7 +471,7 @@ onShow(() => {
     <view class="quest-nav">
       <view class="quest-nav-bg" :style="navBgStyle" />
       <view class="quest-nav-inner">
-        <text class="quest-nav-title" :style="navTitleStyle">冒险任务</text>
+        <text class="quest-nav-title" :style="navTitleStyle">冒险任务Todo</text>
         <view class="quest-nav-actions" :style="navTitleStyle">
           <text class="quest-nav-level">Lv.{{ character.level.level }}</text>
           <view class="quest-nav-add" @click="openAddDialog"
@@ -404,10 +503,9 @@ onShow(() => {
           <text class="quest-add-text">接受委托</text>
         </view>
       </view>
-      <text class="hero-title" :style="titleStyle">冒险任务</text>
+      <text class="hero-title" :style="titleStyle">冒险任务Todo</text>
       <text class="hero-sub" :style="fadeStyle">{{ motto }}</text>
       <view class="chip-row hero-chips" :style="fadeStyle">
-        <text class="chip">Lv.{{ character.level.level }}</text>
         <text v-if="character.streak > 0" class="chip"
           >连续 {{ character.streak }} 天</text
         >
@@ -422,9 +520,15 @@ onShow(() => {
       <view class="sheet-grip" />
 
       <view class="sheet-progress">
-        <view class="sheet-progress-head">
-          <text class="sheet-progress-label">等级经验</text>
-          <text class="sheet-progress-value">
+        <view class="progress-row">
+          <text class="progress-level">Lv.{{ character.level.level }}</text>
+          <view class="progress-bar">
+            <PixelProgress
+              :value="character.level.currentLevelXP"
+              :max="character.level.needXP"
+            />
+          </view>
+          <text class="progress-value">
             {{
               character.level.isMax
                 ? 'MAX'
@@ -432,11 +536,14 @@ onShow(() => {
             }}
           </text>
         </view>
-        <PixelProgress
-          :value="character.level.currentLevelXP"
-          :max="character.level.needXP"
-        />
       </view>
+
+      <TagFilterBar
+        class="quest-filter"
+        :options="tagFilters"
+        :active="activeTags"
+        @toggle="toggleTag"
+      />
 
       <view v-if="error" class="error-box">
         <text class="error-text">{{ error }}</text>
@@ -451,14 +558,14 @@ onShow(() => {
         <view class="section">
           <view class="section-head">
             <text class="section-title">待完成</text>
-            <text v-if="openTasks.length > 1" class="section-hint"
+            <text v-if="!filtering && openTasks.length > 1" class="section-hint"
               >长按拖动排序</text
             >
-            <text class="section-count">{{ openTasks.length }}</text>
+            <text class="section-count">{{ filteredOpenTasks.length }}</text>
           </view>
 
           <view
-            v-for="task in displayOpenTasks"
+            v-for="task in filteredOpenTasks"
             :key="task.id"
             class="task-row is-open"
             :class="{
@@ -503,21 +610,26 @@ onShow(() => {
           <view v-if="openTasks.length === 0" class="empty-small">
             没有待办。点下面「＋ 接受委托」，写下第一件事。
           </view>
+          <view v-else-if="noTagMatches" class="empty-small">
+            没有带这些标签的任务。
+          </view>
         </view>
 
-        <view v-if="futureTasks.length > 0" class="section future-section">
-          <view
-            class="section-head future-head"
-            @click="showFuture = !showFuture"
-          >
+        <view
+          v-if="filteredFutureTasks.length > 0"
+          class="section future-section"
+        >
+          <view class="section-head future-head" @click="toggleFuture">
             <text class="section-title">未来</text>
-            <text class="section-hint">{{ showFuture ? '收起' : '展开' }}</text>
-            <text class="section-count">{{ futureTasks.length }}</text>
+            <text v-if="!filtering" class="section-hint">{{
+              showFuture ? '收起' : '展开'
+            }}</text>
+            <text class="section-count">{{ filteredFutureTasks.length }}</text>
           </view>
 
-          <template v-if="showFuture">
+          <template v-if="filtering || showFuture">
             <view
-              v-for="task in futureTasks"
+              v-for="task in filteredFutureTasks"
               :key="task.id"
               class="task-row is-future"
               @click="notYet"
@@ -545,14 +657,26 @@ onShow(() => {
           </template>
         </view>
 
-        <view v-if="doneTasks.length > 0" class="section">
+        <view v-if="showDoneSection" class="section">
           <view class="section-head">
             <text class="section-title">已完成</text>
-            <text class="section-count">{{ doneTasks.length }}</text>
+            <view class="section-tail">
+              <text
+                v-if="olderDoneCount > 0"
+                class="section-link"
+                @click="openHistory"
+                >更早 {{ olderDoneCount }} ›</text
+              >
+              <text
+                v-if="filteredRecentDone.length > 0"
+                class="section-count"
+                >{{ filteredRecentDone.length }}</text
+              >
+            </view>
           </view>
 
           <view
-            v-for="task in doneTasks"
+            v-for="task in filteredRecentDone"
             :key="task.id"
             class="task-row is-done"
             @click="onRowClick(task)"
@@ -812,21 +936,68 @@ onShow(() => {
   margin: 6px 0 4px;
 }
 
-.sheet-progress-head {
+.progress-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  align-items: center;
 }
 
-.sheet-progress-label {
-  font-size: 11px;
-  color: var(--ld-text-soft);
+.progress-level {
+  flex-shrink: 0;
+  margin-right: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--ld-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-.sheet-progress-value {
-  font-size: 11px;
+.progress-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.progress-value {
+  flex-shrink: 0;
+  margin-left: 8px;
+  font-size: 10px;
   color: var(--ld-text-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 经验条：主色渐变缓慢流动，只在本页生效 */
+.progress-bar :deep(.fill) {
+  background-color: var(--ld-accent);
+  background-image: linear-gradient(
+    90deg,
+    var(--ld-accent-dark) 0%,
+    var(--ld-accent) 42%,
+    var(--ld-accent-strong) 100%
+  );
+  background-size: 220% 100%;
+  animation: exp-flow 4.2s ease-in-out infinite;
+}
+
+@keyframes exp-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar :deep(.fill) {
+    animation: none;
+  }
+}
+
+/* 标签筛选用 TagFilterBar，组件只负责胶囊本身，这里控制与经验条的间距 */
+.quest-filter {
+  margin: 10px 0 2px;
 }
 
 .quest-add {
@@ -905,6 +1076,18 @@ onShow(() => {
 .section-count {
   font-size: 11px;
   color: var(--ld-muted);
+}
+
+.section-tail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.section-link {
+  font-size: 11px;
+  color: var(--ld-accent);
 }
 
 .section-hint {

@@ -255,6 +255,68 @@ const TASKS: TaskSeed[] = [
     created: { offset: -20, hour: 21 },
     completed: { offset: -1, hour: 21, minute: 15, xp: 10 },
   },
+  {
+    id: 'mock-task-done-6',
+    title: '把上周的读书笔记整理成可搜索的摘录',
+    difficulty: 'normal',
+    tags: ['学习', '长期项目'],
+    due: { offset: -8, hour: 21 },
+    status: 'done',
+    created: { offset: -12, hour: 9 },
+    completed: { offset: -8, hour: 21, minute: 40, xp: 20 },
+  },
+  {
+    id: 'mock-task-done-7',
+    title: '给旧项目补一份 README：启动方式、目录结构、容易踩的坑',
+    difficulty: 'hard',
+    tags: ['工作', '文档'],
+    due: { offset: -15, hour: 18 },
+    status: 'done',
+    created: { offset: -20, hour: 10 },
+    completed: { offset: -15, hour: 18, minute: 20, xp: 40 },
+  },
+  {
+    id: 'mock-task-done-8',
+    title: '换掉用了三年的水杯',
+    difficulty: 'easy',
+    tags: ['生活'],
+    due: null,
+    status: 'done',
+    created: { offset: -25, hour: 20 },
+    completed: { offset: -24, hour: 12, minute: 5, xp: 10 },
+  },
+  {
+    id: 'mock-task-done-9',
+    title: '月度复盘：这个月哪三件事值得继续做',
+    difficulty: 'normal',
+    tags: ['复盘', '生活'],
+    due: { offset: -34, hour: 21 },
+    status: 'done',
+    created: { offset: -36, hour: 9 },
+    completed: { offset: -33, hour: 21, minute: 30, xp: 20 },
+    steps: [
+      { title: '列出这个月完成的三件事', done: true },
+      { title: '标出哪一件最值得下个月继续做', done: true },
+    ],
+  },
+  {
+    id: 'mock-task-future-1',
+    title: '明天早上把周报发给团队',
+    difficulty: 'normal',
+    tags: ['工作'],
+    due: { offset: 1, hour: 9 },
+    repeat: 'weekly',
+    created: { offset: -2, hour: 9 },
+  },
+  {
+    id: 'mock-task-future-2',
+    title: '后天复盘这周的闪卡，挑出仍然模糊的三张',
+    difficulty: 'easy',
+    tags: ['学习', '复盘'],
+    due: { offset: 2, hour: 20 },
+    repeat: 'weekly',
+    created: { offset: -1, hour: 20 },
+  },
 ];
 
 const DECKS: DeckSeed[] = [
@@ -653,7 +715,11 @@ async function seedMockData(db: AppDatabase): Promise<void> {
 
     await clearMockRows(tx);
 
-    let seq = 0;
+    // 旧预览库可能残留非 mock 事件，seq 从现有最大值继续，避免唯一索引冲突
+    const seqRow = await tx.get<{ seq: number | null }>(
+      'SELECT MAX(seq) AS seq FROM action_event',
+    );
+    let seq = Number(seqRow?.seq ?? 0);
 
     const addEvent = async (event: EventSeed): Promise<void> => {
       seq += 1;
