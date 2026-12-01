@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { useToast } from '@/composables/useToast';
 import { localDate } from '@/domain/time';
 import {
   completeTask,
@@ -33,7 +34,7 @@ export const useQuestStore = defineStore('quest', () => {
   const loading = ref(false);
   const busy = ref(false);
   const error = ref('');
-  const toast = ref<{ text: string } | null>(null);
+  const { toast, showToast } = useToast();
   const levelUp = ref<{
     from: number;
     to: number;
@@ -66,16 +67,6 @@ export const useQuestStore = defineStore('quest', () => {
   const doneTasks = computed(() =>
     tasks.value.filter((task) => task.status === 'done'),
   );
-
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function showToast(text: string): void {
-    toast.value = { text };
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.value = null;
-    }, 1600);
-  }
 
   async function ensureDb(): Promise<AppDatabase> {
     if (!db.value) {

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
-import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
   BUILTIN_CATEGORIES,
@@ -10,21 +10,25 @@ import {
   type BuiltinCard,
   type BuiltinDeck,
 } from '@/data/builtinDecks';
-import { useSkillStore } from '@/stores/skill';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
-const skill = useSkillStore();
-const { decks } = storeToRefs(skill);
 const deckId = ref('');
-const adding = ref(false);
-const updating = ref(false);
-const existingId = ref('');
-const existingVersion = ref(0);
 
 const deck = computed<BuiltinDeck | null>(
   () => BUILTIN_DECKS.find((item) => item.id === deckId.value) ?? null,
 );
+
+const {
+  adding,
+  updating,
+  existingId,
+  existingVersion,
+  refreshExisting,
+  addDeck,
+  addCopy,
+  updateDeck,
+} = useBuiltinDeckActions(() => deck.value);
 
 interface BuiltinSection {
   key: string;
@@ -86,76 +90,9 @@ function openCard(index: number): void {
   });
 }
 
-async function refreshExisting(): Promise<void> {
-  const item = deck.value;
-  if (!item) {
-    existingId.value = '';
-    existingVersion.value = 0;
-    return;
-  }
-  const id = await skill.findBuiltinDeckId(item);
-  existingId.value = id ?? '';
-  if (!id) {
-    existingVersion.value = 0;
-    return;
-  }
-  await skill.loadDecks();
-  const summary = decks.value.find((entry) => entry.deck.id === id);
-  existingVersion.value = summary?.deck.builtin_version ?? 0;
-}
-
-async function addDeck(): Promise<void> {
-  if (!deck.value || adding.value || added.value) return;
-  adding.value = true;
-  try {
-    const id = await skill.addBuiltinDeck(deck.value);
-    if (id) {
-      existingId.value = id;
-      await refreshExisting();
-      uni.showToast({ title: '已添加技能系', icon: 'none' });
-    } else {
-      uni.showToast({ title: '添加失败', icon: 'none' });
-    }
-  } finally {
-    adding.value = false;
-  }
-}
-
 function openExisting(): void {
   if (!existingId.value) return;
   uni.navigateTo({ url: `/pages/skill/study?deckId=${existingId.value}` });
-}
-
-async function addCopy(): Promise<void> {
-  if (!deck.value || adding.value) return;
-  adding.value = true;
-  try {
-    const id = await skill.addBuiltinDeck(deck.value, { allowDuplicate: true });
-    if (id) {
-      await skill.loadDecks();
-      uni.showToast({ title: '已添加副本', icon: 'none' });
-    } else {
-      uni.showToast({ title: '添加失败', icon: 'none' });
-    }
-  } finally {
-    adding.value = false;
-  }
-}
-
-async function updateDeck(): Promise<void> {
-  if (!deck.value || !existingId.value || updating.value) return;
-  updating.value = true;
-  try {
-    const ok = await skill.syncBuiltinDeck(existingId.value, deck.value);
-    if (ok) {
-      await refreshExisting();
-      uni.showToast({ title: '已更新内置内容', icon: 'none' });
-    } else {
-      uni.showToast({ title: '更新失败', icon: 'none' });
-    }
-  } finally {
-    updating.value = false;
-  }
 }
 
 onLoad((options) => {

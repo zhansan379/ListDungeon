@@ -6,6 +6,8 @@ import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
+import LevelUpDialog from '@/components/LevelUpDialog.vue';
+import LdToast from '@/components/LdToast.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
@@ -16,7 +18,6 @@ import { useQuestStore } from '@/stores/quest';
 import { useTabNavStore } from '@/stores/tabNav';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
-import { fireLevelUpConfetti } from '@/platform/confetti';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -210,13 +211,6 @@ const {
   error,
   toast,
 } = storeToRefs(quest);
-
-watch(
-  () => quest.levelUp,
-  (value) => {
-    if (value) fireLevelUpConfetti(theme.theme);
-  },
-);
 
 /** 每次进入冒险任务页随机换一句，避免连续两句重复。 */
 const MOTTOS = [
@@ -643,33 +637,17 @@ onShow(() => {
       </view>
     </view>
 
-    <view
-      v-if="quest.levelUp"
-      class="levelup-overlay"
-      @click="quest.dismissLevelUp()"
-    >
-      <view class="levelup-card" @click.stop>
-        <view class="levelup-head">
-          <text class="levelup-card-title">等级提升</text>
-          <text class="levelup-close" @click="quest.dismissLevelUp()">×</text>
-        </view>
-        <view class="levelup">
-          <text class="levelup-title">
-            Lv.{{ quest.levelUp.from }} → Lv.{{ quest.levelUp.to }}
-          </text>
-          <text v-if="quest.levelUp.source" class="levelup-source">
-            {{ quest.levelUp.source }}
-          </text>
-        </view>
-        <PixelButton block @click="quest.dismissLevelUp()"
-          >继续冒险</PixelButton
-        >
-      </view>
-    </view>
+    <LevelUpDialog
+      :visible="quest.levelUp !== null"
+      :from="quest.levelUp?.from ?? 0"
+      :to="quest.levelUp?.to ?? 0"
+      :source="quest.levelUp?.source"
+      action-text="继续冒险"
+      :theme="theme.theme"
+      @close="quest.dismissLevelUp()"
+    />
 
-    <view v-if="toast" class="toast">
-      <text class="toast-text">{{ toast.text }}</text>
-    </view>
+    <LdToast v-if="toast" :text="toast.text" />
 
     <ActionSheet
       :visible="taskSheetVisible"
@@ -1058,53 +1036,6 @@ onShow(() => {
   padding: 18px 0;
   text-align: center;
   font-size: 12px;
-  color: var(--ld-muted);
-}
-
-.levelup-overlay {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 120;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background-color: var(--ld-mask);
-}
-
-.levelup-card {
-  width: 100%;
-  max-width: 360px;
-  padding: 16px;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  box-shadow:
-    inset -2px -2px 0 var(--ld-bevel-dark),
-    inset 2px 2px 0 var(--ld-bevel-light);
-}
-
-.levelup-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 10px;
-  border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
-.levelup-card-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.levelup-close {
-  padding: 0 4px;
-  font-size: 20px;
-  line-height: 1;
   color: var(--ld-muted);
 }
 </style>

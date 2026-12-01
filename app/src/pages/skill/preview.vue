@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
-import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
   BUILTIN_DECKS,
@@ -29,13 +29,10 @@ import { localDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
-import { useSkillStore } from '@/stores/skill';
 import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
-const skill = useSkillStore();
-const { decks } = storeToRefs(skill);
 
 const cardId = ref('');
 const builtinDeckId = ref('');
@@ -46,14 +43,21 @@ const detail = ref<CardDetail | null>(null);
 const deckName = ref('');
 const revealed = ref(false);
 const loading = ref(true);
-const adding = ref(false);
-const updating = ref(false);
-const builtinExistingId = ref('');
-const builtinExistingVersion = ref(0);
 const error = ref('');
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
 const showQuotaModal = ref(false);
 const showCardMenu = ref(false);
+
+const {
+  adding,
+  updating,
+  existingId: builtinExistingId,
+  existingVersion: builtinExistingVersion,
+  refreshExisting: refreshBuiltinExisting,
+  addDeck: addBuiltin,
+  addCopy: addBuiltinCopy,
+  updateDeck: updateBuiltin,
+} = useBuiltinDeckActions(() => builtinDeck.value);
 
 const builtinMode = computed(() => builtinDeck.value !== null);
 const builtinAdded = computed(() => builtinExistingId.value !== '');
@@ -137,83 +141,11 @@ function adjustQuota(): void {
   uni.switchTab({ url: '/pages/profile/index' });
 }
 
-async function refreshBuiltinExisting(): Promise<void> {
-  const item = builtinDeck.value;
-  if (!item) {
-    builtinExistingId.value = '';
-    builtinExistingVersion.value = 0;
-    return;
-  }
-  const id = await skill.findBuiltinDeckId(item);
-  builtinExistingId.value = id ?? '';
-  if (!id) {
-    builtinExistingVersion.value = 0;
-    return;
-  }
-  await skill.loadDecks();
-  const summary = decks.value.find((entry) => entry.deck.id === id);
-  builtinExistingVersion.value = summary?.deck.builtin_version ?? 0;
-}
-
-async function addBuiltin(): Promise<void> {
-  if (!builtinDeck.value || adding.value || builtinAdded.value) return;
-  adding.value = true;
-  try {
-    const id = await skill.addBuiltinDeck(builtinDeck.value);
-    if (id) {
-      builtinExistingId.value = id;
-      await refreshBuiltinExisting();
-      uni.showToast({ title: '已添加技能系', icon: 'none' });
-    } else {
-      uni.showToast({ title: '添加失败', icon: 'none' });
-    }
-  } finally {
-    adding.value = false;
-  }
-}
-
 function openBuiltinExisting(): void {
   if (!builtinExistingId.value) return;
   uni.navigateTo({
     url: `/pages/skill/study?deckId=${builtinExistingId.value}`,
   });
-}
-
-async function addBuiltinCopy(): Promise<void> {
-  if (!builtinDeck.value || adding.value) return;
-  adding.value = true;
-  try {
-    const id = await skill.addBuiltinDeck(builtinDeck.value, {
-      allowDuplicate: true,
-    });
-    if (id) {
-      await skill.loadDecks();
-      uni.showToast({ title: '已添加副本', icon: 'none' });
-    } else {
-      uni.showToast({ title: '添加失败', icon: 'none' });
-    }
-  } finally {
-    adding.value = false;
-  }
-}
-
-async function updateBuiltin(): Promise<void> {
-  if (!builtinDeck.value || !builtinExistingId.value || updating.value) return;
-  updating.value = true;
-  try {
-    const ok = await skill.syncBuiltinDeck(
-      builtinExistingId.value,
-      builtinDeck.value,
-    );
-    if (ok) {
-      await refreshBuiltinExisting();
-      uni.showToast({ title: '已更新内置内容', icon: 'none' });
-    } else {
-      uni.showToast({ title: '更新失败', icon: 'none' });
-    }
-  } finally {
-    updating.value = false;
-  }
 }
 
 function openCardMenu(): void {

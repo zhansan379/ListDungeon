@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
+import { ref, computed } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
-import PixelModal from '@/components/pixel/PixelModal.vue';
+import LevelUpDialog from '@/components/LevelUpDialog.vue';
+import LdToast from '@/components/LdToast.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { getCardDetail } from '@/data/services/skillService';
-import { fireLevelUpConfetti } from '@/platform/confetti';
 import { getDatabase } from '@/platform/db';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
@@ -42,10 +42,6 @@ const {
   progressLabel,
   previews,
 } = storeToRefs(review);
-
-watch(levelUp, (value) => {
-  if (value) fireLevelUpConfetti(theme.theme);
-});
 
 function goBack(): void {
   navigateBackOr({ url: '/pages/skill/index', tab: true });
@@ -347,25 +343,17 @@ onShow(() => {
       @close="showCardMenu = false"
     />
 
-    <PixelModal
+    <LevelUpDialog
       :visible="levelUp !== null"
-      title="等级提升"
+      :from="levelUp?.from ?? 0"
+      :to="levelUp?.to ?? 0"
+      :source="levelUp?.source"
+      action-text="继续训练"
+      :theme="theme.theme"
       @close="review.dismissLevelUp()"
-    >
-      <view class="levelup">
-        <text class="levelup-title">
-          Lv.{{ levelUp?.from }} → Lv.{{ levelUp?.to }}
-        </text>
-        <text v-if="levelUp?.source" class="levelup-source">
-          {{ levelUp?.source }}
-        </text>
-      </view>
-      <PixelButton block @click="review.dismissLevelUp()">继续训练</PixelButton>
-    </PixelModal>
+    />
 
-    <view v-if="toast" class="toast">
-      <text class="toast-text">{{ toast.text }}</text>
-    </view>
+    <LdToast v-if="toast" :text="toast.text" />
   </view>
 </template>
 

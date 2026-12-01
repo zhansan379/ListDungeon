@@ -14,6 +14,7 @@ import {
   type NewCardCandidate,
   type ReviewQueueItem,
 } from '@/data/services/reviewQueue';
+import { useToast } from '@/composables/useToast';
 import { getDeck, getDeckProgress } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { mvpScheduler } from '@/domain/scheduler';
@@ -86,15 +87,13 @@ export const useReviewStore = defineStore('review', () => {
   const deckName = ref('');
   const deckLevel = ref<LevelInfo | null>(null);
   const stats = ref<ReviewSummary>(emptySummary());
-  const toast = ref<{ text: string } | null>(null);
+  const { toast, showToast } = useToast();
   const levelUp = ref<{
     from: number;
     to: number;
     xp: number;
     source: string;
   } | null>(null);
-
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   const current = computed(() => queue.value[index.value] ?? null);
   const remainingSlots = computed(() =>
@@ -132,14 +131,6 @@ export const useReviewStore = defineStore('review', () => {
       };
     });
   });
-
-  function showToast(text: string): void {
-    toast.value = { text };
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.value = null;
-    }, 1600);
-  }
 
   async function ensureDb(): Promise<AppDatabase> {
     if (!db.value) db.value = await getDatabase();
