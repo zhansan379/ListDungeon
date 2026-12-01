@@ -95,7 +95,13 @@ function onDeckSwitchSelect(key: string): void {
 }
 
 const cardMenuItems = computed<ActionSheetItem[]>(() => {
-  const items: ActionSheetItem[] = [];
+  const items: ActionSheetItem[] = [
+    {
+      key: 'mode',
+      label:
+        reviewMode.value === 'gesture' ? '切换为按钮模式' : '切换为手势模式',
+    },
+  ];
   if (reviewMode.value === 'gesture') {
     items.push(
       revealed.value
@@ -121,7 +127,10 @@ const ratingMenuItems = computed<ActionSheetItem[]>(() =>
 );
 
 function onCardMenuSelect(key: string): void {
-  if (key === 'rating') {
+  if (key === 'mode') {
+    showCardMenu.value = false;
+    toggleReviewMode();
+  } else if (key === 'rating') {
     showCardMenu.value = false;
     showRatingMenu.value = true;
   } else if (key === 'reveal') {
@@ -285,6 +294,8 @@ onShow(() => {
       {
         'has-rating': revealed && current && reviewMode === 'buttons',
         'is-gesture': reviewMode === 'gesture',
+        'is-gesture-session':
+          reviewMode === 'gesture' && started && current && !finished,
       },
     ]"
   >
@@ -299,12 +310,7 @@ onShow(() => {
           <view class="deck-caret" />
         </view>
       </view>
-      <view class="ld-appbar-actions">
-        <text class="mode-toggle" @click="toggleReviewMode">
-          {{ reviewMode === 'gesture' ? '手势' : '按钮' }}
-        </text>
-        <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
-      </view>
+      <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
     </view>
 
     <view v-if="loading" class="empty">正在准备复习队列…</view>
@@ -508,18 +514,31 @@ onShow(() => {
 }
 
 .review-page.is-gesture {
-  padding-bottom: 32px;
+  padding-bottom: 20px;
   overflow-x: clip;
 }
 
-.mode-toggle {
-  margin-right: 2px;
-  padding: 2px 7px;
-  font-size: var(--ld-fs-note);
-  font-weight: 600;
-  color: var(--ld-accent-deep);
-  border: 1px dashed var(--ld-line);
-  border-radius: 999px;
+.review-page.is-gesture-session {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.review-page.is-gesture-session .session.is-gesture {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.review-page.is-gesture-session .progress-line {
+  flex-shrink: 0;
+}
+
+.review-page.is-gesture-session .gesture-hint {
+  flex-shrink: 0;
 }
 
 .gesture-hint {

@@ -618,9 +618,9 @@ onMounted(() => {
 <style scoped>
 .review-card-stack {
   position: relative;
+  flex: 1 1 auto;
   height: 56vh;
-  min-height: 340px;
-  max-height: 500px;
+  min-height: 300px;
   margin-top: 6px;
 }
 
