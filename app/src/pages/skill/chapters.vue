@@ -6,11 +6,13 @@ import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { DeckRow } from '@/data/rows';
 import { useSkillStore } from '@/stores/skill';
+import { confirmModal } from '@/utils/confirm';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
@@ -91,14 +93,10 @@ async function submitChapter(): Promise<void> {
 }
 
 function askDeleteChapter(chapter: DeckRow): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title: '删除章节',
-      content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
-      confirmText: '删除',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
+  return confirmModal({
+    title: '删除章节',
+    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
+    confirmText: '删除',
   });
 }
 
@@ -234,12 +232,10 @@ onShow(() => {
       :title="chapterMode === 'create' ? '新增章节' : '重命名章节'"
       @close="showChapter = false"
     >
-      <input
+      <PixelInput
         v-model="chapterInput"
-        class="pixel-input"
         placeholder="章节名称，例如：第一章"
         :maxlength="30"
-        confirm-type="done"
         @confirm="submitChapter"
       />
       <view class="modal-actions">
@@ -343,27 +339,5 @@ onShow(() => {
   font-size: 16px;
   line-height: 1;
   color: var(--ld-muted);
-}
-
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 14px;
-  color: var(--ld-ink);
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: transparent;
-}
-
-.modal-actions {
-  display: flex;
 }
 </style>

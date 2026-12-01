@@ -13,6 +13,7 @@ import { getCardDetail } from '@/data/services/skillService';
 import { getDatabase } from '@/platform/db';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
+import { confirmModal } from '@/utils/confirm';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
@@ -123,26 +124,22 @@ function openPicker(): void {
   uni.navigateTo({ url: '/pages/review/pick' });
 }
 
-function confirmMarkKnown(): void {
-  uni.showModal({
+async function confirmMarkKnown(): Promise<void> {
+  const ok = await confirmModal({
     title: '标记熟识',
     content: '这张卡会排到 180 天后，本轮不再出现。此操作不发 XP。',
     confirmText: '标记',
-    success: (result) => {
-      if (result.confirm) void review.markKnown();
-    },
   });
+  if (ok) void review.markKnown();
 }
 
-function confirmRemove(): void {
-  uni.showModal({
+async function confirmRemove(): Promise<void> {
+  const ok = await confirmModal({
     title: '移出学习',
     content: '卡片仍留在原技能系，之后可以重新加入学习卡池。',
     confirmText: '移出',
-    success: (result) => {
-      if (result.confirm) void review.removeFromStudy();
-    },
   });
+  if (ok) void review.removeFromStudy();
 }
 
 function openCardMenu(): void {
@@ -486,12 +483,6 @@ onShow(() => {
   color: var(--ld-ink);
   word-break: break-word;
   overflow-wrap: anywhere;
-}
-
-.answer {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--ld-line);
 }
 
 .card-back {

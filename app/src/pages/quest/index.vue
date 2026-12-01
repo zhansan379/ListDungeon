@@ -16,6 +16,7 @@ import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestStore } from '@/stores/quest';
 import { useTabNavStore } from '@/stores/tabNav';
+import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { sceneryForSession } from '@/platform/scenery';
@@ -423,14 +424,10 @@ function onTaskSheetSelect(key: string): void {
 }
 
 function askDeleteTask(task: TaskListItem): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title: '删除任务',
-      content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
-      confirmText: '删除',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
+  return confirmModal({
+    title: '删除任务',
+    content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
+    confirmText: '删除',
   });
 }
 

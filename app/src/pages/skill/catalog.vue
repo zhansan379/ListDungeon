@@ -329,11 +329,4 @@ onShow(() => {
   background-color: var(--ld-bg-alt);
   border-color: var(--ld-line);
 }
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ld-muted);
-}
 </style>

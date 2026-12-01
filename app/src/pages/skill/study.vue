@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelInput from '@/components/pixel/PixelInput.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
@@ -18,6 +19,7 @@ import { getTimeZone } from '@/platform/device';
 import { getDatabase } from '@/platform/db';
 import { useSkillStore } from '@/stores/skill';
 import { filterCards } from '@/utils/cardFilter';
+import { confirmModal } from '@/utils/confirm';
 import { formatDueLabel } from '@/utils/cardFormat';
 import { messageOf } from '@/utils/error';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
@@ -357,14 +359,10 @@ function openChapters(): void {
 }
 
 function askDeleteDeck(): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title: '删除牌组',
-      content: `将删除「${deck.value?.name ?? ''}」和 ${cards.value.length} 张卡片；复习历史与经验保留。`,
-      confirmText: '删除',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
+  return confirmModal({
+    title: '删除牌组',
+    content: `将删除「${deck.value?.name ?? ''}」和 ${cards.value.length} 张卡片；复习历史与经验保留。`,
+    confirmText: '删除',
   });
 }
 
@@ -614,12 +612,10 @@ onShow(() => {
       title="编辑牌组名称"
       @close="showRename = false"
     >
-      <input
+      <PixelInput
         v-model="deckNameInput"
-        class="pixel-input"
         placeholder="牌组名称"
         :maxlength="30"
-        confirm-type="done"
         @confirm="submitRename"
       />
       <view class="modal-actions">
@@ -1020,24 +1016,6 @@ onShow(() => {
   background-color: var(--ld-mask);
 }
 
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 14px;
-  color: var(--ld-ink);
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: transparent;
-}
-
 .pie-sheet {
   position: fixed;
   right: 0;
@@ -1113,12 +1091,5 @@ onShow(() => {
 
 .pie-sample.is-due {
   border: 2px solid var(--ld-danger);
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ld-muted);
 }
 </style>

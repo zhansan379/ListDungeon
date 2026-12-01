@@ -29,6 +29,7 @@ import { localDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
+import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 
@@ -77,6 +78,8 @@ const chapterLabel = computed(() => {
   if (builtinMode.value) return builtinCard.value?.chapter ?? '内置卡片';
   return detail.value?.chapter?.name || '题面';
 });
+
+const activeCard = computed(() => detail.value?.card ?? builtinCard.value);
 
 async function load(): Promise<void> {
   if (builtinDeckId.value) {
@@ -220,25 +223,23 @@ function sheetEdit(): void {
   uni.navigateTo({ url: `/pages/skill/card-edit?id=${detail.value.card.id}` });
 }
 
-function sheetDelete(): void {
+async function sheetDelete(): Promise<void> {
   showCardMenu.value = false;
   if (!detail.value) return;
   const card = detail.value.card;
-  uni.showModal({
+  const ok = await confirmModal({
     title: '删除卡片',
     content: `「${card.front}」会被删除，复习历史保留。`,
     confirmText: '删除',
-    success: async (result) => {
-      if (!result.confirm) return;
-      try {
-        const db = await getDatabase();
-        await deleteCard(db, makeCommandContext(), card.id);
-        navigateBackOr({ url: `/pages/skill/study?deckId=${card.deck_id}` });
-      } catch (errorValue) {
-        uni.showToast({ title: messageOf(errorValue), icon: 'none' });
-      }
-    },
   });
+  if (!ok) return;
+  try {
+    const db = await getDatabase();
+    await deleteCard(db, makeCommandContext(), card.id);
+    navigateBackOr({ url: `/pages/skill/study?deckId=${card.deck_id}` });
+  } catch (errorValue) {
+    uni.showToast({ title: messageOf(errorValue), icon: 'none' });
+  }
 }
 
 function goBack(): void {
@@ -301,30 +302,15 @@ onShow(() => {
       <PixelButton variant="ghost" @click="load">重试</PixelButton>
     </view>
 
-    <view v-else-if="detail" class="preview-body">
+    <view v-else-if="activeCard" class="preview-body">
       <view class="preview-card">
         <view class="preview-card-label">
           <view class="preview-card-bar" />
           <text class="preview-card-tag">{{ chapterLabel }}</text>
         </view>
         <FlashcardView
-          :front="detail.card.front"
-          :back="detail.card.back"
-          :revealed="revealed"
-          @reveal="revealed = true"
-        />
-      </view>
-    </view>
-
-    <view v-else-if="builtinCard" class="preview-body">
-      <view class="preview-card">
-        <view class="preview-card-label">
-          <view class="preview-card-bar" />
-          <text class="preview-card-tag">{{ chapterLabel }}</text>
-        </view>
-        <FlashcardView
-          :front="builtinCard.front"
-          :back="builtinCard.back"
+          :front="activeCard.front"
+          :back="activeCard.back"
           :revealed="revealed"
           @reveal="revealed = true"
         />
@@ -627,12 +613,5 @@ onShow(() => {
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--ld-text);
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ld-muted);
 }
 </style>

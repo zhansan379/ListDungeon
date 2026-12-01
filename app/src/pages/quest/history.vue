@@ -13,6 +13,7 @@ import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
+import { confirmModal } from '@/utils/confirm';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
@@ -147,14 +148,10 @@ function onTaskSheetSelect(key: string): void {
 }
 
 function askDeleteTask(task: TaskListItem): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title: '删除任务',
-      content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
-      confirmText: '删除',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
+  return confirmModal({
+    title: '删除任务',
+    content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
+    confirmText: '删除',
   });
 }
 

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -266,12 +267,10 @@ onLoad(async (options) => {
       title="插入图片"
       @close="showImage = false"
     >
-      <input
+      <PixelInput
         v-model="imageUrl"
-        class="pixel-input"
         placeholder="https://..."
         :maxlength="500"
-        confirm-type="done"
         @confirm="confirmImage"
       />
       <view class="modal-actions">
@@ -449,24 +448,6 @@ onLoad(async (options) => {
   padding: 9px 16px calc(10px + env(safe-area-inset-bottom));
   background-color: var(--ld-bg);
   border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 14px;
-  color: var(--ld-ink);
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: transparent;
 }
 
 .modal-actions {

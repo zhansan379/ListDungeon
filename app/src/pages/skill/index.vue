@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import TabBar from '@/components/TabBar.vue';
@@ -14,6 +15,7 @@ import type { DeckSummary } from '@/data/services/skillService';
 import { useSettingsStore } from '@/stores/settings';
 import { useSkillStore } from '@/stores/skill';
 import { useTabNavStore } from '@/stores/tabNav';
+import { confirmModal } from '@/utils/confirm';
 
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
@@ -162,15 +164,13 @@ function deleteAction(): void {
   askDelete(item);
 }
 
-function askDelete(item: DeckSummary): void {
-  uni.showModal({
+async function askDelete(item: DeckSummary): Promise<void> {
+  const ok = await confirmModal({
     title: '删除技能系',
     content: `将删除「${item.deck.name}」和 ${item.cardCount} 张卡片；复习历史与经验保留。`,
     confirmText: '删除',
-    success: async (result) => {
-      if (result.confirm) await skill.removeDeckById(item.deck.id);
-    },
   });
+  if (ok) await skill.removeDeckById(item.deck.id);
 }
 
 async function submitRename(): Promise<void> {
@@ -291,12 +291,10 @@ onShow(() => {
       title="重命名技能系"
       @close="showRename = false"
     >
-      <input
+      <PixelInput
         v-model="renameName"
-        class="pixel-input"
         placeholder="技能系名称"
         :maxlength="30"
-        confirm-type="done"
         @confirm="submitRename"
       />
       <view class="modal-actions">
@@ -610,24 +608,6 @@ onShow(() => {
   text-align: center;
   font-size: 12px;
   color: var(--ld-muted);
-}
-
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 14px;
-  color: var(--ld-ink);
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: transparent;
 }
 
 .modal-actions {

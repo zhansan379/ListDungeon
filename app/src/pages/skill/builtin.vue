@@ -392,11 +392,4 @@ onShow(() => {
   bottom: 0;
   z-index: 60;
 }
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ld-muted);
-}
 </style>

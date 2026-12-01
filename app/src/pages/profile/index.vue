@@ -25,6 +25,7 @@ import {
 import { makeCommandContext } from '@/platform/appContext';
 import { makeBackupFilename, saveBackupFile } from '@/platform/backup';
 import { getDatabase } from '@/platform/db';
+import { confirmModal, notifyModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 
 const status = ref('检测中…');
@@ -159,18 +160,11 @@ function readClipboard(): Promise<string> {
 }
 
 function askConfirm(title: string, content: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title,
-      content,
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
-  });
+  return confirmModal({ title, content });
 }
 
 function notify(title: string, content: string): void {
-  uni.showModal({ title, content, showCancel: false });
+  void notifyModal(title, content);
 }
 
 async function exportBackup(): Promise<void> {

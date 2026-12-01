@@ -6,6 +6,7 @@ import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -21,6 +22,7 @@ import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { vibrateShort } from '@/platform/feedback';
 import { useSkillStore } from '@/stores/skill';
+import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 import { navigateBackOr } from '@/utils/navigation';
@@ -243,14 +245,10 @@ async function submitChapter(): Promise<void> {
 }
 
 function askDeleteChapter(chapter: DeckRow): Promise<boolean> {
-  return new Promise((resolve) => {
-    uni.showModal({
-      title: '删除章节',
-      content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
-      confirmText: '删除',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
-    });
+  return confirmModal({
+    title: '删除章节',
+    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
+    confirmText: '删除',
   });
 }
 
@@ -688,12 +686,10 @@ onUnmounted(() => {
       title="修改牌组名"
       @close="showRenameDeck = false"
     >
-      <input
+      <PixelInput
         v-model="deckNameInput"
-        class="pixel-input"
         placeholder="牌组名称"
         :maxlength="30"
-        confirm-type="done"
         @confirm="submitRenameDeck"
       />
       <view class="modal-actions">
@@ -1009,24 +1005,6 @@ onUnmounted(() => {
   background-color: transparent;
 }
 
-.pixel-input {
-  height: 44px;
-  padding: 0 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: 14px;
-  color: var(--ld-ink);
-}
-
-.pixel-input :deep(input) {
-  width: 100%;
-  height: 100%;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: transparent;
-}
-
 .editor-empty-state {
   display: flex;
   align-items: center;
@@ -1037,12 +1015,5 @@ onUnmounted(() => {
 .editor-empty-text {
   font-size: 14px;
   color: var(--ld-faint);
-}
-
-.empty {
-  padding: 24px 0;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ld-muted);
 }
 </style>
