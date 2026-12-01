@@ -251,10 +251,9 @@ async function refreshQuota(): Promise<void> {
   await loadQuota();
 }
 
-/** 上限已调高时不再弹旧提示，只刷新数字。 */
+/** 提示前先刷新配额，保证弹窗里的数字是刚读到的。 */
 async function showQuotaNotice(): Promise<void> {
   await loadQuota();
-  if (remaining.value > 0) return;
   showQuotaModal.value = true;
 }
 
@@ -604,12 +603,12 @@ onShow(() => {
 
     <PixelModal
       :visible="showQuotaModal"
-      title="无法选取章节"
+      title="超出每日学习量"
       @close="showQuotaModal = false"
     >
       <text class="quota-modal-text">
-        今天已学 {{ quota.used }} /
-        {{ quota.limit }} 张新卡，达到每日上限。调高每日学习量，或者手动选卡。
+        今天还能加入 {{ remaining }} 张，当前已选 {{ pendingCount }}
+        张。可以先加入已选的卡片，或调高每日学习量。
       </text>
       <view class="modal-actions">
         <PixelButton variant="ghost" @click="showQuotaModal = false"
