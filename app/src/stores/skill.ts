@@ -9,6 +9,7 @@ import {
   moveChapter,
   moveDeck,
   reorderCards,
+  reorderChapters,
   reorderDecks,
   toggleCardFavorite,
   updateDeck,
@@ -262,6 +263,23 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
+  async function reorderChapterItems(orderedIds: string[]): Promise<boolean> {
+    if (!deck.value) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await reorderChapters(database, makeCommandContext(), orderedIds);
+      await loadDeck(deck.value.id);
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function createEmptyDeck(
     name = '未命名技能系',
   ): Promise<string | null> {
@@ -450,6 +468,7 @@ export const useSkillStore = defineStore('skill', () => {
     moveDeckItem,
     reorderDeckItems,
     reorderCardsInSection,
+    reorderChapterItems,
     createEmptyDeck,
     renameChapter,
     removeChapter,

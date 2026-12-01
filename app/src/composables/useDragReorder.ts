@@ -16,6 +16,11 @@ export interface DragReorderOptions {
   touchPressMs?: number;
   /** 触摸端允许的手指抖动范围（像素），超过则取消长按，默认 10 */
   touchSlopPx?: number;
+  /**
+   * 行与行之间夹着其他内容时，用测量到的真实 top，
+   * 而不是累加行高。章节头这种不连续列表需要开启。
+   */
+  useRectTops?: boolean;
 }
 
 interface RowRect {
@@ -97,6 +102,9 @@ export function useDragReorder(options: DragReorderOptions) {
   }
 
   function topOf(targetId: string): number {
+    if (options.useRectTops) {
+      return layout.get(targetId)?.top ?? listTop;
+    }
     const list = order.value ?? [];
     let top = listTop;
     for (const rowId of list) {

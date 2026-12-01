@@ -298,6 +298,28 @@ export async function moveCard(
   });
 }
 
+/** 按给定顺序重排同一技能系下的章节。 */
+export async function reorderChapters(
+  db: AppDatabase,
+  ctx: CommandContext,
+  orderedIds: string[],
+): Promise<void> {
+  if (orderedIds.length === 0) return;
+  await db.write(async (tx) => {
+    for (let position = 0; position < orderedIds.length; position += 1) {
+      const chapterId = orderedIds[position];
+      if (!chapterId) continue;
+      await tx.exec(
+        `UPDATE deck
+         SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ? AND parent_id IS NOT NULL AND deleted_at IS NULL`,
+        [position, ctx.now, ctx.deviceId, chapterId],
+      );
+      await enqueue(tx, 'entity', `deck:${chapterId}`, ctx.now);
+    }
+  });
+}
+
 /** 按给定顺序重排根技能系。 */
 export async function reorderDecks(
   db: AppDatabase,

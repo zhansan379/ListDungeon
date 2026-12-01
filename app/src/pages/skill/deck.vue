@@ -36,6 +36,10 @@ const editingChapterId = ref('');
 const chapterInput = ref('');
 const openChapters = ref<Record<string, boolean>>({});
 const showDeckSheet = ref(false);
+const showCardSheet = ref(false);
+const sheetCard = ref<CardWithState | null>(null);
+const showChapterSheet = ref(false);
+const sheetChapter = ref<DeckRow | null>(null);
 
 const filterOptions: Array<{ key: CardFilterKey; label: string }> = [
   { key: 'all', label: '全部' },
@@ -57,21 +61,16 @@ const filtering = computed(
   () => search.value.trim() !== '' || activeFilter.value !== 'all',
 );
 
-const sections = computed<
-  Array<{
-    key: string;
-    chapter: DeckRow | null;
-    name: string;
-    cards: CardWithState[];
-  }>
->(() => {
+interface DeckSection {
+  key: string;
+  chapter: DeckRow | null;
+  name: string;
+  cards: CardWithState[];
+}
+
+const sections = computed<DeckSection[]>(() => {
   const list = filteredCards.value;
-  const result: Array<{
-    key: string;
-    chapter: DeckRow | null;
-    name: string;
-    cards: CardWithState[];
-  }> = chapters.value.map((chapter) => ({
+  const result: DeckSection[] = chapters.value.map((chapter) => ({
     key: chapter.id,
     chapter,
     name: chapter.name,
@@ -152,6 +151,51 @@ function sectionCards(section: {
   return dragOrder.value
     .map((id) => byId.get(id))
     .filter((item): item is CardWithState => Boolean(item));
+}
+
+const {
+  order: chapterDragOrder,
+  draggingId: chapterDraggingId,
+  rowStyle: chapterRowStyle,
+  suppressClick: suppressChapterClick,
+  onTouchStart: onChapterTouchStartRaw,
+  onTouchMove: onChapterTouchMove,
+  onTouchEnd: onChapterTouchEnd,
+  onMouseDown: onChapterMouseDownRaw,
+} = useDragReorder({
+  rowSelector: '.chapter-drag-row',
+  ids: () => (filtering.value ? [] : chapters.value.map((item) => item.id)),
+  gap: 0,
+  useRectTops: true,
+  commit: (orderedIds) => skill.reorderChapterItems(orderedIds),
+});
+
+const displaySections = computed<DeckSection[]>(() => {
+  const order = chapterDragOrder.value;
+  if (!order) return sections.value;
+  const byKey = new Map(
+    sections.value.map((section) => [section.key, section]),
+  );
+  const ordered = order
+    .map((id) => byKey.get(id))
+    .filter((section): section is DeckSection => Boolean(section));
+  const unassigned = sections.value.filter((section) => !section.chapter);
+  return [...ordered, ...unassigned];
+});
+
+function onChapterTouchStart(chapter: DeckRow | null, event: any): void {
+  if (!chapter || filtering.value) return;
+  onChapterTouchStartRaw(chapter.id, event);
+}
+
+function onChapterMouseDown(chapter: DeckRow | null, event: MouseEvent): void {
+  if (!chapter || filtering.value) return;
+  onChapterMouseDownRaw(chapter.id, event);
+}
+
+function onChapterClick(section: DeckSection): void {
+  if (suppressChapterClick()) return;
+  toggleChapter(section.key);
 }
 
 function onCardTouchStart(
@@ -311,17 +355,61 @@ async function removeChapter(chapter: DeckRow): Promise<void> {
 }
 
 function openChapterActions(chapter: DeckRow): void {
-  uni.showActionSheet({
-    itemList: ['重命名', '上移', '下移', '删除'],
-    success: (result) => {
-      if (result.tapIndex === 0) openRenameChapter(chapter);
-      else if (result.tapIndex === 1)
-        void skill.moveChapterItem(chapter.id, 'up');
-      else if (result.tapIndex === 2)
-        void skill.moveChapterItem(chapter.id, 'down');
-      else if (result.tapIndex === 3) void removeChapter(chapter);
-    },
+  sheetChapter.value = chapter;
+  showChapterSheet.value = true;
+}
+
+function sheetAddCardToChapter(): void {
+  const chapter = sheetChapter.value;
+  if (!chapter || !deck.value) return;
+  showChapterSheet.value = false;
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?deckId=${deck.value.id}&chapterId=${chapter.id}`,
   });
+}
+
+function sheetRenameChapter(): void {
+  const chapter = sheetChapter.value;
+  if (!chapter) return;
+  showChapterSheet.value = false;
+  openRenameChapter(chapter);
+}
+
+function sheetDeleteChapter(): void {
+  const chapter = sheetChapter.value;
+  if (!chapter) return;
+  showChapterSheet.value = false;
+  void removeChapter(chapter);
+}
+
+function sheetEditCard(): void {
+  const item = sheetCard.value;
+  if (!item) return;
+  showCardSheet.value = false;
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?id=${item.card.id}`,
+  });
+}
+
+function sheetMoveCard(): void {
+  const item = sheetCard.value;
+  if (!item) return;
+  showCardSheet.value = false;
+  openCard(item.card.id);
+}
+
+function sheetFavoriteCard(): void {
+  const item = sheetCard.value;
+  if (!item) return;
+  showCardSheet.value = false;
+  void skill.toggleFavorite(item.card.id);
+}
+
+function sheetDeleteCard(): void {
+  const item = sheetCard.value;
+  if (!item) return;
+  showCardSheet.value = false;
+  void removeCardAction(item);
 }
 
 function openSectionActions(chapter: DeckRow | null): void {
@@ -373,23 +461,8 @@ async function removeCardAction(item: CardWithState): Promise<void> {
 }
 
 function openCardActions(item: CardWithState): void {
-  uni.showActionSheet({
-    itemList: [
-      '编辑卡片',
-      '移动分支',
-      item.card.is_favorite ? '取消收藏' : '收藏卡片',
-      '删除卡片',
-    ],
-    success: (result) => {
-      if (result.tapIndex === 0 || result.tapIndex === 1) {
-        openCard(item.card.id);
-      } else if (result.tapIndex === 2) {
-        void skill.toggleFavorite(item.card.id);
-      } else if (result.tapIndex === 3) {
-        void removeCardAction(item);
-      }
-    },
-  });
+  sheetCard.value = item;
+  showCardSheet.value = true;
 }
 
 function startReview(): void {
@@ -492,11 +565,24 @@ onShow(() => {
 
     <view v-else class="card-list">
       <view
-        v-for="section in sections"
+        v-for="section in displaySections"
         :key="section.key"
         class="chapter-section"
+        :class="{
+          'is-dragging': chapterDraggingId === section.chapter?.id,
+        }"
+        :style="chapterRowStyle(section.chapter?.id ?? '')"
       >
-        <view class="chapter-head" @click="toggleChapter(section.key)">
+        <view
+          class="chapter-head"
+          :class="{ 'chapter-drag-row': Boolean(section.chapter) }"
+          @click="onChapterClick(section)"
+          @touchstart="onChapterTouchStart(section.chapter, $event)"
+          @touchmove="onChapterTouchMove($event)"
+          @touchend="onChapterTouchEnd"
+          @touchcancel="onChapterTouchEnd"
+          @mousedown="onChapterMouseDown(section.chapter, $event)"
+        >
           <text class="caret">{{
             isChapterOpen(section.key) ? '⌄' : '›'
           }}</text>
@@ -506,6 +592,9 @@ onShow(() => {
             v-if="section.chapter"
             class="chapter-menu"
             @click.stop="openSectionActions(section.chapter)"
+            @longpress.stop.prevent="noop"
+            @touchstart.stop="noop"
+            @mousedown.stop="noop"
           >
             ⋯
           </text>
@@ -610,6 +699,66 @@ onShow(() => {
         <view class="sheet-icon is-danger">⌫</view>
         <view class="sheet-copy">
           <text class="sheet-title is-danger">删除牌组</text>
+        </view>
+      </view>
+    </view>
+
+    <view
+      v-if="showCardSheet"
+      class="sheet-mask"
+      @click="showCardSheet = false"
+    />
+    <view v-if="showCardSheet" class="sheet">
+      <view class="sheet-item" @click="sheetEditCard">
+        <view class="sheet-icon">✎</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">编辑卡片</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetMoveCard">
+        <view class="sheet-icon">⇄</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">移动分支</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetFavoriteCard">
+        <view class="sheet-icon">★</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">{{
+            sheetCard?.card.is_favorite ? '取消收藏' : '收藏卡片'
+          }}</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetDeleteCard">
+        <view class="sheet-icon is-danger">⌫</view>
+        <view class="sheet-copy">
+          <text class="sheet-title is-danger">删除卡片</text>
+        </view>
+      </view>
+    </view>
+
+    <view
+      v-if="showChapterSheet"
+      class="sheet-mask"
+      @click="showChapterSheet = false"
+    />
+    <view v-if="showChapterSheet" class="sheet">
+      <view class="sheet-item" @click="sheetAddCardToChapter">
+        <view class="sheet-icon">＋</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">新增卡片</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetRenameChapter">
+        <view class="sheet-icon">✎</view>
+        <view class="sheet-copy">
+          <text class="sheet-title">重命名章节</text>
+        </view>
+      </view>
+      <view class="sheet-item" @click="sheetDeleteChapter">
+        <view class="sheet-icon is-danger">⌫</view>
+        <view class="sheet-copy">
+          <text class="sheet-title is-danger">删除章节</text>
         </view>
       </view>
     </view>
@@ -824,6 +973,16 @@ onShow(() => {
 
 .chapter-section {
   margin-top: 12px;
+}
+
+.chapter-section.is-dragging {
+  position: relative;
+  z-index: 5;
+  opacity: 0.96;
+}
+
+.chapter-drag-row {
+  cursor: grab;
 }
 
 .chapter-head {
