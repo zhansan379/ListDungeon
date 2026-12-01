@@ -78,7 +78,7 @@ ListDungeon/
 │  │  ├─ stores/                 # character / quest / skill / review / settings / theme / tabNav
 │  │  ├─ domain/                 # 纯 TS，禁止 import uni / plus
 │  │  │  ├─ xp.ts                # needXP、等级换算、升级区间
-│  │  │  ├─ scheduler/           # schedule 接口 + mvp/v2 规则 + 预留 fsrs
+│  │  │  ├─ scheduler/           # schedule 接口 + FSRS-6 调度（保留 mvp/v2 作回退）
 │  │  │  ├─ reducers/            # 事件归约：应用/撤销/合并
 │  │  │  ├─ stats.ts             # 日统计、连续行动、来源分布
 │  │  │  └─ types.ts
@@ -234,14 +234,17 @@ CREATE TABLE memory_state (
   schedule_id      TEXT,
   last_rating      TEXT,
   review_count     INTEGER NOT NULL DEFAULT 0,
-  stability        REAL,                          -- 预留
-  difficulty       REAL,                          -- 预留
+  stability        REAL,                          -- FSRS 稳定性
+  difficulty       REAL,                          -- FSRS 难度
   retrievability   REAL,                          -- 预留
   updated_at       INTEGER NOT NULL,
   first_reviewed_at        INTEGER,               -- v2：首次复习时间
   first_review_local_date  TEXT,                  -- v2：首次复习本地日期
   in_study_pool    INTEGER NOT NULL DEFAULT 1,    -- v8：是否在学习卡池
-  study_added_local_date TEXT                     -- v8：最近加入学习卡池的本地日期
+  study_added_local_date TEXT,                    -- v8：最近加入学习卡池的本地日期
+  fsrs_state       INTEGER NOT NULL DEFAULT 0,    -- v11：0 New / 1 Learning / 2 Review / 3 Relearning
+  fsrs_lapses      INTEGER NOT NULL DEFAULT 0,    -- v11：FSRS 累计遗忘次数
+  fsrs_last_review INTEGER                        -- v11：FSRS 最近一次复习时间
 );
 CREATE INDEX ix_memory_due ON memory_state(due_at);
 CREATE INDEX ix_memory_first_new ON memory_state(first_review_local_date);
@@ -385,9 +388,9 @@ export interface Scheduler {
 }
 ```
 
-- `mvp/v1`：PRD 9.4 的透明规则（认识 1/3/7/14/30 天，模糊减半，忘记 10 分钟）。
-- `fsrs/v1`：P1 用 `ts-fsrs`，同一个接口，同一个测试向量格式。
-- 复习记录必须同时保存 `levelBefore/After`、`stabilityBefore/After`、`difficultyBefore/After`、`elapsedDays`、`scheduledInterval`、`reviewDurationMs`、`algoVersion`。
+- `fsrs-6`（当前默认）：`ts-fsrs`，目标保留率来自设置；忘记/新卡模糊进入 10 分钟学习步，沿用同一 `scheduleId`。
+- `mvp/v2`（保留回退）：认识 1/3/7/14/30 天，模糊减半，忘记 10 分钟。
+- 复习记录保存 `stabilityBefore/After`、`difficultyBefore/After`、`elapsedDays`、`scheduledInterval`、`reviewDurationMs`、`algoVersion`。
 - 算法版本只增不改：迁移时保留旧版本实现，历史复习仍用其原始版本重算。
 
 ### 5.4 技能等级
@@ -793,7 +796,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 ## 15. 待确认项
 
-1. FSRS 采用 `ts-fsrs` 还是其他实现，具体版本与切换时点（建议 M4 之后单独评估）。
+1. FSRS 已接入 `ts-fsrs` 6.x；后续是否开放自定义学习步长/最大间隔，待真机数据评估。
 2. iOS 上线时点，是否与 Android 同步。
 3. H5 是否作为正式分发渠道，还是仅调试。
 4. 是否需要桌面端；若需要，优先考虑同一套 Web 代码而非再开一端。
@@ -808,8 +811,8 @@ M3 阶段实测，超出先砍素材再砍字体。
 | 项 | 状态 |
 | --- | --- |
 | uni-app Vue3 + TS 工程 | 完成，H5 与 App 资源构建均通过 |
-| 领域层（XP / 等级 / 调度 / 统计） | 完成，纯 TS，无 `uni` 依赖；调度为 mvp/v2 |
-| SQLite schema v10 + 迁移 + 串行写队列 | 完成，含 v1→v10 迁移；新库不再创建未使用的 `deck.new_card_daily_limit`、`review.level_before/level_after`，旧库保留空列但代码不再读写 |
+| 领域层（XP / 等级 / 调度 / 统计） | 完成，纯 TS，无 `uni` 依赖；默认 FSRS-6 调度，保留 mvp/v2 |
+| SQLite schema v11 + 迁移 + 串行写队列 | 完成，含 v1→v11 迁移；v11 增加 FSRS 记忆参数；新库不再创建未使用的 `deck.new_card_daily_limit`、`review.level_before/level_after`，旧库保留空列但代码不再读写 |
 | 任务完成 / 撤销补偿 | 完成，含负数事件与统计回退 |
 | 复习记录 / 同周期 XP 幂等 / 提前复习 | 完成；技能系维度 XP 记录在 `action_event.deck_id` |
 | 导出 / 合并导入 / 替换导入 | 完成（数据层 + 「我的」页入口：剪贴板、文件回退、手动粘贴） |
@@ -836,7 +839,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 | 类型检查 | `tsc --noEmit` 通过 |
 | App 端 `plus.sqlite` 真机验证 | 用户已确认基础流程通过；字体、通知、导出分享与异常场景仍建议按清单补测 |
 | iOS 通知、导出分享、字体渲染 | **未做**，见 `docs/m0-device-verification.md` |
-| FSRS 调度（P1） | 未开始，当前为 mvp/v2 |
+| FSRS 调度（P1） | 完成：`ts-fsrs` 6.x，目标保留率 0.85/0.90/0.95，关闭 fuzz；旧数据迁移时用当前间隔近似稳定性 |
 | 云同步 M4（P1） | 未开始，仓库内没有 `server/` 与 `contracts/` |
 
 已处理的工具链兼容点（后续不要改回去）：
@@ -854,4 +857,4 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 1. 按 `docs/m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
 2. 卡片编辑器支持光标处插入与本地图片。
-3. P1：FSRS 调度、云同步、等级称号。
+3. P1：云同步、等级称号。

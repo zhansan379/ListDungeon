@@ -19,7 +19,7 @@ async function setup() {
 }
 
 describe('review → XP → memory state', () => {
-  it('AC-02: 认识 gives 4 XP and Lv.1 with 1-day interval', async () => {
+  it('AC-02: 认识 gives 4 XP and Lv.1 with a multi-day interval', async () => {
     const { db, card } = await setup();
 
     const result = await recordReview(db, ctxAt(T0), {
@@ -29,17 +29,19 @@ describe('review → XP → memory state', () => {
 
     expect(result.eligible).toBe(true);
     expect(result.xp).toBe(4);
-    expect(result.intervalDays).toBe(1);
-    expect(result.dueAt).toBe(T0 + DAY);
+    expect(result.intervalDays).toBe(2);
+    expect(result.dueAt).toBe(T0 + 2 * DAY);
     expect(result.level).toMatchObject({ level: 1, currentLevelXP: 4 });
 
     const state = await getMemoryState(db, card.id);
     expect(state).toMatchObject({
       review_count: 1,
-      due_at: T0 + DAY,
+      due_at: T0 + 2 * DAY,
       schedule_id: result.nextScheduleId,
       last_rating: 'good',
     });
+    expect(state?.stability).toBeGreaterThan(0);
+    expect(state?.difficulty).toBeGreaterThan(0);
     expect(state?.schedule_id).not.toBe(result.gradedScheduleId);
   });
 

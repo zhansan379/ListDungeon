@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -228,6 +228,46 @@ export async function migrate(raw: RawSql): Promise<void> {
       'INTEGER NOT NULL DEFAULT 0',
     );
     await writeVersion(raw, 10);
+  }
+
+  if (current < 11) {
+    // v11：FSRS 记忆参数。
+    // 旧数据用当前间隔近似稳定性（目标保留率 0.90 时间隔≈stability），
+    // 难度取中值，遗忘次数和最近复习时间从复习记录回填。
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'fsrs_state',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'fsrs_lapses',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'fsrs_last_review',
+      'INTEGER',
+    );
+    await raw.exec(
+      `UPDATE memory_state SET
+         stability = COALESCE(stability, MAX(last_interval_days, 1)),
+         difficulty = COALESCE(difficulty, 5),
+         fsrs_state = 2,
+         fsrs_lapses = (
+           SELECT COUNT(*) FROM review r
+           WHERE r.card_id = memory_state.card_id AND r.rating = 'again'
+         ),
+         fsrs_last_review = (
+           SELECT MAX(r.reviewed_at) FROM review r
+           WHERE r.card_id = memory_state.card_id
+         )
+       WHERE review_count > 0`,
+    );
+    await writeVersion(raw, 11);
   }
 }
 

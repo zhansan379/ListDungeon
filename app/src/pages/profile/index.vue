@@ -382,9 +382,6 @@ onShow(() => {
             <text class="retention-label">{{ option.label }}</text>
           </view>
         </view>
-        <text class="setting-note">
-          MVP 使用简化调度；保留率在 P1 接入 FSRS 后生效。
-        </text>
       </view>
 
       <view class="setting-row">

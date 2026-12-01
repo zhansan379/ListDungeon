@@ -1,5 +1,5 @@
 import { levelFromTotalXP } from '../../domain/level';
-import { mvpScheduler } from '../../domain/scheduler';
+import { createFsrsScheduler } from '../../domain/scheduler';
 import { DAY_MS, localDate } from '../../domain/time';
 import type { LevelInfo, MemorySnapshot, Rating } from '../../domain/types';
 import { xpForReview } from '../../domain/xp';
@@ -13,6 +13,7 @@ import type { AppDatabase } from '../sqlite/appDatabase';
 import { rebuildDailyStats } from '../services/statsService';
 import {
   enqueue,
+  getMetaNumber,
   insertEvent,
   nextSeq,
   totalXP,
@@ -68,6 +69,12 @@ export async function recordReview(
       lastRating: (stateRow?.last_rating as Rating | null) ?? null,
       scheduleId: stateRow?.schedule_id ?? null,
       dueAt: stateRow?.due_at ?? null,
+      stability: stateRow?.stability ?? null,
+      difficulty: stateRow?.difficulty ?? null,
+      reviewCount: stateRow?.review_count ?? 0,
+      lapses: stateRow?.fsrs_lapses ?? 0,
+      fsrsState: stateRow?.fsrs_state ?? null,
+      lastReviewedAt: stateRow?.fsrs_last_review ?? null,
     };
 
     const previous = await tx.get<{ reviewed_at: number }>(
@@ -78,7 +85,10 @@ export async function recordReview(
       [card.id],
     );
 
-    const schedule = mvpScheduler.schedule({
+    const retention = await getMetaNumber(tx, 'target_retention', 0.9);
+    const scheduler = createFsrsScheduler(retention);
+
+    const schedule = scheduler.schedule({
       rating,
       state: snapshot,
       now: ctx.now,
@@ -120,13 +130,13 @@ export async function recordReview(
       elapsed_days: elapsedDays,
       scheduled_interval_days: schedule.intervalDays,
       review_duration_ms: input.durationMs ?? null,
-      stability_before: null,
-      stability_after: null,
-      difficulty_before: null,
-      difficulty_after: null,
+      stability_before: stateRow?.stability ?? null,
+      stability_after: schedule.stability ?? null,
+      difficulty_before: stateRow?.difficulty ?? null,
+      difficulty_after: schedule.difficulty ?? null,
       next_due_at: schedule.dueAt,
       is_reward_eligible: eligible ? 1 : 0,
-      algo_version: mvpScheduler.version,
+      algo_version: scheduler.version,
       device_id: ctx.deviceId,
     };
 
@@ -174,7 +184,7 @@ export async function recordReview(
         local_date: reviewLocalDate,
         tz: ctx.tz,
         reverses_event_id: null,
-        algo_version: mvpScheduler.version,
+        algo_version: scheduler.version,
         app_version: ctx.appVersion,
         device_id: ctx.deviceId,
         seq,
@@ -196,14 +206,20 @@ export async function recordReview(
       `INSERT INTO memory_state (
          card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability, updated_at,
-         first_reviewed_at, first_review_local_date, in_study_pool
-       ) VALUES (?,?,?,?,?,1,NULL,NULL,NULL,?,?,?,1)
+         first_reviewed_at, first_review_local_date, in_study_pool,
+         fsrs_state, fsrs_lapses, fsrs_last_review
+       ) VALUES (?,?,?,?,?,1,?,?,NULL,?,?,?,1,?,?,?)
        ON CONFLICT(card_id) DO UPDATE SET
          last_interval_days = excluded.last_interval_days,
          due_at = excluded.due_at,
          schedule_id = excluded.schedule_id,
          last_rating = excluded.last_rating,
          review_count = memory_state.review_count + 1,
+         stability = excluded.stability,
+         difficulty = excluded.difficulty,
+         fsrs_state = excluded.fsrs_state,
+         fsrs_lapses = excluded.fsrs_lapses,
+         fsrs_last_review = excluded.fsrs_last_review,
          updated_at = excluded.updated_at,
          in_study_pool = 1,
          first_reviewed_at = COALESCE(memory_state.first_reviewed_at, excluded.first_reviewed_at),
@@ -214,9 +230,14 @@ export async function recordReview(
         schedule.dueAt,
         schedule.nextScheduleId,
         rating,
+        schedule.stability ?? null,
+        schedule.difficulty ?? null,
         ctx.now,
         firstReviewedAt,
         firstReviewLocalDate,
+        schedule.fsrsState ?? null,
+        schedule.lapses ?? null,
+        schedule.lastReviewedAt ?? null,
       ],
     );
 
@@ -265,16 +286,21 @@ export async function markCardKnown(
     await tx.exec(
       `INSERT INTO memory_state (
          card_id, last_interval_days, due_at, schedule_id, last_rating,
-         review_count, updated_at, in_study_pool
-       ) VALUES (?,?,?,?,'good',0,?,1)
+         review_count, stability, difficulty, updated_at, in_study_pool,
+         fsrs_state, fsrs_last_review
+       ) VALUES (?,?,?,?,'good',0,?,5,?,1,2,?)
        ON CONFLICT(card_id) DO UPDATE SET
          last_interval_days = excluded.last_interval_days,
          due_at = excluded.due_at,
          schedule_id = excluded.schedule_id,
          last_rating = 'good',
+         stability = excluded.stability,
+         difficulty = COALESCE(memory_state.difficulty, excluded.difficulty),
+         fsrs_state = 2,
+         fsrs_last_review = excluded.fsrs_last_review,
          updated_at = excluded.updated_at,
          in_study_pool = 1`,
-      [cardId, intervalDays, dueAt, scheduleId, ctx.now],
+      [cardId, intervalDays, dueAt, scheduleId, intervalDays, ctx.now, ctx.now],
     );
     await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
 

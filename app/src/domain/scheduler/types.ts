@@ -15,6 +15,12 @@ export interface ScheduleResult {
   nextScheduleId: string;
   intervalDays: number;
   dueAt: number;
+  /** FSRS 记忆参数；mvp 调度返回 null */
+  stability?: number | null;
+  difficulty?: number | null;
+  fsrsState?: number | null;
+  lapses?: number | null;
+  lastReviewedAt?: number | null;
   nextState: MemorySnapshot;
 }
 

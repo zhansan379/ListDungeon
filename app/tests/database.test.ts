@@ -78,7 +78,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(10);
+    expect(version?.user_version).toBe(11);
     await db.close();
 
     const second = new NodeSqlDriver(file);
@@ -96,7 +96,7 @@ describe('AppDatabase', () => {
     const schema = await reopened.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(schema?.user_version).toBe(10);
+    expect(schema?.user_version).toBe(11);
 
     await reopened.close();
     rmSync(file, { force: true });
@@ -146,7 +146,7 @@ describe('AppDatabase', () => {
         `SELECT value FROM meta WHERE key = 'schema_version'`,
       ),
     );
-    expect(version?.value).toBe('10');
+    expect(version?.value).toBe('11');
 
     const table = await db.read((tx) =>
       tx.get<{ name: string }>(
@@ -189,7 +189,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(10);
+    expect(version?.user_version).toBe(11);
 
     const reviewColumns = await db.read((tx) =>
       tx.all<{ name: string }>('PRAGMA table_info(review)'),

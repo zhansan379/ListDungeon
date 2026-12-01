@@ -24,6 +24,9 @@ function emptyState(card: CardRow): MemoryStateRow {
     first_review_local_date: null,
     in_study_pool: 1,
     study_added_local_date: null,
+    fsrs_state: null,
+    fsrs_lapses: null,
+    fsrs_last_review: null,
   };
 }
 

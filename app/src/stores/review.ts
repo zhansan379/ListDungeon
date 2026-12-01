@@ -17,11 +17,13 @@ import {
 import { useToast } from '@/composables/useToast';
 import { getDeck, getDeckProgress } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
-import { mvpScheduler } from '@/domain/scheduler';
+import { createFsrsScheduler } from '@/domain/scheduler';
+import { DAY_MS, MINUTE_MS } from '@/domain/time';
 import type { LevelInfo, MemorySnapshot, Rating } from '@/domain/types';
 import { xpForReview } from '@/domain/xp';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
+import { useSettingsStore } from '@/stores/settings';
 import { messageOf } from '@/utils/error';
 
 export interface RatingPreview {
@@ -65,12 +67,16 @@ function emptySummary(): ReviewSummary {
   };
 }
 
-function intervalText(rating: Rating, intervalDays: number): string {
-  if (rating === 'again' || intervalDays <= 0) return '10 分钟后';
-  return `${intervalDays} 天后`;
+function intervalText(dueAt: number, now: number): string {
+  const diff = Math.max(0, dueAt - now);
+  if (diff < DAY_MS) {
+    return `${Math.max(1, Math.round(diff / MINUTE_MS))} 分钟后`;
+  }
+  return `${Math.max(1, Math.round(diff / DAY_MS))} 天后`;
 }
 
 export const useReviewStore = defineStore('review', () => {
+  const settings = useSettingsStore();
   const db = shallowRef<AppDatabase | null>(null);
   const queue = ref<ReviewQueueItem[]>([]);
   const candidates = ref<NewCardCandidate[]>([]);
@@ -113,11 +119,18 @@ export const useReviewStore = defineStore('review', () => {
       lastRating: (item.state.last_rating as Rating | null) ?? null,
       scheduleId: item.state.schedule_id,
       dueAt: item.state.due_at,
+      stability: item.state.stability,
+      difficulty: item.state.difficulty,
+      reviewCount: item.state.review_count,
+      lapses: item.state.fsrs_lapses ?? 0,
+      fsrsState: item.state.fsrs_state,
+      lastReviewedAt: item.state.fsrs_last_review,
     };
     const now = Date.now();
+    const scheduler = createFsrsScheduler(settings.settings.targetRetention);
 
     return (['again', 'hard', 'good'] as Rating[]).map((rating) => {
-      const result = mvpScheduler.schedule({
+      const result = scheduler.schedule({
         rating,
         state: snapshot,
         now,
@@ -126,7 +139,7 @@ export const useReviewStore = defineStore('review', () => {
       return {
         rating,
         label: RATING_LABEL[rating],
-        intervalText: intervalText(rating, result.intervalDays),
+        intervalText: intervalText(result.dueAt, now),
         xpText: item.rewarded ? '本周期已结算' : `+${xpForReview()} XP`,
       };
     });
@@ -155,6 +168,7 @@ export const useReviewStore = defineStore('review', () => {
 
     try {
       const database = await ensureDb();
+      await settings.load();
 
       if (nextDeckId) {
         if (!deckName.value) {

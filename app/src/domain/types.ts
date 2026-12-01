@@ -26,6 +26,13 @@ export interface MemorySnapshot {
   lastRating: Rating | null;
   scheduleId: string | null;
   dueAt: number | null;
+  /** FSRS 记忆参数；mvp 调度不填 */
+  stability?: number | null;
+  difficulty?: number | null;
+  reviewCount?: number;
+  lapses?: number;
+  fsrsState?: number | null;
+  lastReviewedAt?: number | null;
 }
 
 export interface DailyStat {

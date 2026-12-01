@@ -422,8 +422,8 @@ async function importMemoryStates(
          card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability,
          updated_at, first_reviewed_at, first_review_local_date, in_study_pool,
-         study_added_local_date
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         study_added_local_date, fsrs_state, fsrs_lapses, fsrs_last_review
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         state.card_id,
         state.last_interval_days,
@@ -439,6 +439,9 @@ async function importMemoryStates(
         state.first_review_local_date ?? null,
         state.in_study_pool ?? 1,
         state.study_added_local_date ?? null,
+        state.fsrs_state ?? 0,
+        state.fsrs_lapses ?? 0,
+        state.fsrs_last_review ?? null,
       ],
     );
   }
@@ -516,27 +519,43 @@ export async function rebuildMemoryStates(tx: RawSql): Promise<void> {
   const last = new Map<string, ReviewRow>();
   const first = new Map<string, ReviewRow>();
   const counts = new Map<string, number>();
+  const lapses = new Map<string, number>();
 
   for (const review of reviews) {
     if (!first.has(review.card_id)) first.set(review.card_id, review);
     last.set(review.card_id, review);
     counts.set(review.card_id, (counts.get(review.card_id) ?? 0) + 1);
+    if (review.rating === 'again') {
+      lapses.set(review.card_id, (lapses.get(review.card_id) ?? 0) + 1);
+    }
   }
 
   for (const [cardId, review] of last) {
     const firstReview = first.get(cardId) ?? review;
+    // 旧复习记录没有 stability/difficulty 时，用当时排定的间隔近似。
+    const stability =
+      review.stability_after ??
+      Math.max(review.scheduled_interval_days ?? 0, 1);
+    const difficulty = review.difficulty_after ?? 5;
+    const fsrsState = review.rating === 'again' ? 3 : 2;
     await tx.exec(
       `INSERT INTO memory_state (
          card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability,
-         updated_at, first_reviewed_at, first_review_local_date, in_study_pool
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)
+         updated_at, first_reviewed_at, first_review_local_date, in_study_pool,
+         fsrs_state, fsrs_lapses, fsrs_last_review
+       ) VALUES (?,?,?,?,?,?,?,?,NULL,?,?,?,1,?,?,?)
        ON CONFLICT(card_id) DO UPDATE SET
          last_interval_days = excluded.last_interval_days,
          due_at = excluded.due_at,
          schedule_id = excluded.schedule_id,
          last_rating = excluded.last_rating,
          review_count = excluded.review_count,
+         stability = excluded.stability,
+         difficulty = excluded.difficulty,
+         fsrs_state = excluded.fsrs_state,
+         fsrs_lapses = excluded.fsrs_lapses,
+         fsrs_last_review = excluded.fsrs_last_review,
          updated_at = excluded.updated_at,
          first_reviewed_at = excluded.first_reviewed_at,
          first_review_local_date = excluded.first_review_local_date,
@@ -548,12 +567,14 @@ export async function rebuildMemoryStates(tx: RawSql): Promise<void> {
         review.next_schedule_id ?? review.schedule_id,
         review.rating,
         counts.get(cardId) ?? 0,
-        review.stability_after,
-        review.difficulty_after,
-        null,
+        stability,
+        difficulty,
         review.reviewed_at,
         firstReview.reviewed_at,
         firstReview.local_date || null,
+        fsrsState,
+        lapses.get(cardId) ?? 0,
+        review.reviewed_at,
       ],
     );
   }

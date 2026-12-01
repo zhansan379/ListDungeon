@@ -90,6 +90,12 @@ export interface MemoryStateRow {
   in_study_pool: number;
   /** 最近一次加入学习卡池的本地日期（YYYY-MM-DD），用于每日学习量 */
   study_added_local_date: string | null;
+  /** FSRS 状态：0 New / 1 Learning / 2 Review / 3 Relearning */
+  fsrs_state: number | null;
+  /** FSRS 累计遗忘次数 */
+  fsrs_lapses: number | null;
+  /** FSRS 最近一次复习时间 */
+  fsrs_last_review: number | null;
 }
 
 export interface ReviewRow {
