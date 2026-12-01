@@ -115,7 +115,8 @@ const {
   fill,
   clear: clearSelection,
 } = useCardSelection<CardWithState>({
-  items: () => filteredCards.value,
+  // 用屏幕上看到的顺序（按章节分组后）补位，而不是数据库的全局 sort_order
+  items: () => visibleCards.value,
   limit: () => remaining.value,
   unavailable: (item) => item.state.in_study_pool === 1,
   enabled: () => !busy.value,
@@ -134,6 +135,11 @@ function matchesTab(item: CardWithState): boolean {
   if (activeTab.value === 'selected') return item.state.in_study_pool === 1;
   return true;
 }
+
+/** 「已选」页只用来查看，不提供勾选和加入；搜索时回到可选状态。 */
+const canPick = computed(
+  () => searching.value || activeTab.value !== 'selected',
+);
 
 const visibleGroups = computed<StudyGroup[]>(() => {
   const groups: StudyGroup[] = [];
@@ -159,9 +165,10 @@ const visibleGroups = computed<StudyGroup[]>(() => {
   return groups;
 });
 
-function groupSelectedCount(group: StudyGroup): number {
-  return group.all.filter((item) => isSelected(item)).length;
-}
+/** 顺选/随机取数用：与列表分组后的顺序一致，先前面的章节再往后的章节。 */
+const visibleCards = computed(() =>
+  visibleGroups.value.flatMap((group) => group.items),
+);
 
 function groupUnselectedCards(group: StudyGroup): CardWithState[] {
   return group.all.filter((item) => !isSelected(item));
@@ -181,28 +188,6 @@ function groupAllPending(group: StudyGroup): boolean {
 function groupSomePending(group: StudyGroup): boolean {
   const count = groupPendingCount(group);
   return count > 0 && count < groupUnselectedCards(group).length;
-}
-
-function groupMarker(group: StudyGroup): 'pie' | 'check' {
-  if (searching.value) {
-    return groupSelectedCount(group) > 0 ? 'pie' : 'check';
-  }
-  if (activeTab.value === 'unselected') return 'check';
-  if (activeTab.value === 'selected') return 'pie';
-  return groupSelectedCount(group) > 0 ? 'pie' : 'check';
-}
-
-/** 分组头的圆只表示「已加入比例」，不再借用组内最紧急卡片的颜色。 */
-function groupSelectedPercent(group: StudyGroup): number {
-  if (group.all.length === 0) return 0;
-  return Math.round((groupSelectedCount(group) / group.all.length) * 100);
-}
-
-function groupRingStyle(group: StudyGroup): Record<string, string> {
-  const percent = groupSelectedPercent(group);
-  return {
-    background: `conic-gradient(var(--ld-accent) 0 ${percent}%, transparent ${percent}% 100%)`,
-  };
 }
 
 function piePercent(item: CardWithState): number {
@@ -503,32 +488,24 @@ onShow(() => {
             class="study-group"
           >
             <view class="study-group-head" @click="toggleGroupOpen(group.key)">
-              <template v-if="groupMarker(group) === 'pie'">
-                <view
-                  class="study-mark is-pie is-group"
-                  :style="groupRingStyle(group)"
-                  @click.stop="toggleGroupPending(group)"
-                ></view>
-              </template>
-              <template v-else>
-                <view
-                  class="study-mark is-check"
-                  :class="{
-                    'is-pending': groupAllPending(group),
-                    'is-partial': groupSomePending(group),
-                  }"
-                  @click.stop="toggleGroupPending(group)"
+              <view
+                v-if="canPick"
+                class="study-mark is-check"
+                :class="{
+                  'is-pending': groupAllPending(group),
+                  'is-partial': groupSomePending(group),
+                }"
+                @click.stop="toggleGroupPending(group)"
+              >
+                <text v-if="groupAllPending(group)" class="study-mark-check"
+                  >✓</text
                 >
-                  <text v-if="groupAllPending(group)" class="study-mark-check"
-                    >✓</text
-                  >
-                  <text
-                    v-else-if="groupSomePending(group)"
-                    class="study-mark-dash"
-                    >–</text
-                  >
-                </view>
-              </template>
+                <text
+                  v-else-if="groupSomePending(group)"
+                  class="study-mark-dash"
+                  >–</text
+                >
+              </view>
               <text class="study-group-name">{{ group.name }}</text>
               <text class="study-group-count">{{ group.all.length }}</text>
               <text class="study-group-caret">{{
@@ -587,7 +564,7 @@ onShow(() => {
       </template>
     </template>
 
-    <view class="bottom-bar study-bottom">
+    <view v-if="canPick" class="bottom-bar study-bottom">
       <view class="study-tools">
         <text class="study-tool" @click="fillPending('order')">顺选</text>
         <text class="study-tool" @click="fillPending('random')">随机</text>
@@ -859,10 +836,6 @@ onShow(() => {
 .study-mark.is-pie.is-new {
   position: relative;
   border-color: var(--ld-success);
-}
-
-.study-mark.is-pie.is-group {
-  border-color: var(--ld-accent);
 }
 
 .study-mark.is-pie.is-new::after {

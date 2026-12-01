@@ -33,20 +33,10 @@ const message = computed(
   <PixelModal :visible="visible" title="超出每日学习量" @close="emit('close')">
     <text class="quota-modal-text">{{ message }}</text>
     <view class="modal-actions">
-      <PixelButton variant="ghost" @click="emit('close')">取消</PixelButton>
+      <PixelButton variant="ghost" @click="emit('adjust')"
+        >调整学习量</PixelButton
+      >
       <PixelButton @click="emit('confirm')">继续加入</PixelButton>
     </view>
-    <text class="quota-adjust" @click="emit('adjust')">调整每日学习量</text>
   </PixelModal>
 </template>
-
-<style scoped>
-/* 三个按钮挤不下 360px 弹窗，调整入口改成次级文字 */
-.quota-adjust {
-  display: block;
-  margin-top: 12px;
-  text-align: center;
-  font-size: var(--ld-fs-caption);
-  color: var(--ld-accent-deep);
-}
-</style>
