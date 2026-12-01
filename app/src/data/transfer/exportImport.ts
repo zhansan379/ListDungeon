@@ -439,8 +439,8 @@ async function importMemoryStates(
         state.first_review_local_date ?? null,
         state.in_study_pool ?? 1,
         state.study_added_local_date ?? null,
-        state.fsrs_state ?? 0,
-        state.fsrs_lapses ?? 0,
+        state.fsrs_state ?? null,
+        state.fsrs_lapses ?? null,
         state.fsrs_last_review ?? null,
       ],
     );

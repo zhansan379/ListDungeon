@@ -57,13 +57,12 @@ function buildCard(state: MemorySnapshot, now: number): Card {
       : reviewedBefore
         ? DEFAULT_DIFFICULTY
         : 0;
-  const fsrsState: FsrsState =
-    !reviewedBefore || stability <= 0
-      ? FsrsState.New
-      : state.fsrsState === FsrsState.Learning ||
-          state.fsrsState === FsrsState.Relearning
-        ? (state.fsrsState as FsrsState)
-        : FsrsState.Review;
+  const fsrsState =
+    state.fsrsState != null
+      ? (state.fsrsState as FsrsState)
+      : stability > 0
+        ? FsrsState.Review
+        : FsrsState.New;
   const lastReviewedAt =
     state.lastReviewedAt ??
     (reviewedBefore && state.dueAt !== null
