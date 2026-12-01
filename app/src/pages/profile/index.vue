@@ -394,8 +394,11 @@ onShow(() => {
 }
 
 .retention-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-left: 6px;
-  padding: 6px 8px;
+  padding: 4px 8px;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
@@ -408,6 +411,7 @@ onShow(() => {
 
 .retention-label {
   font-size: var(--ld-fs-micro);
+  line-height: 1.2;
   color: var(--ld-ink);
 }
 
