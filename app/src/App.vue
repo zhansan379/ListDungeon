@@ -11,6 +11,21 @@ import {
 import { useThemeStore } from '@/stores/theme';
 import { resetSceneryForLaunch } from '@/platform/scenery';
 
+/**
+ * App 端 app-service 没有 requestAnimationFrame，
+ * 但 @vueuse/core 的 useTransition（底部导航指示器）依赖它。
+ * 不补这个 polyfill，每次切换 tab 都会抛 ReferenceError。
+ */
+if (typeof globalThis.requestAnimationFrame !== 'function') {
+  const raf = globalThis as unknown as {
+    requestAnimationFrame?: (callback: (time: number) => void) => number;
+    cancelAnimationFrame?: (handle: number) => void;
+  };
+  raf.requestAnimationFrame = (callback) =>
+    setTimeout(() => callback(Date.now()), 16) as unknown as number;
+  raf.cancelAnimationFrame = (handle) => clearTimeout(handle);
+}
+
 const themeStore = useThemeStore();
 themeStore.syncChrome();
 
