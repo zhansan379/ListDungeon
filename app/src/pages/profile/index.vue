@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app';
-import { onMounted, ref } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
@@ -13,7 +13,6 @@ import {
   openExactAlarmSettings,
   openNotificationSettings,
   probeNativeReminder,
-  reminderSupportText,
   scheduleTestReminder,
 } from '@/platform/reminder';
 import {
@@ -23,23 +22,28 @@ import {
   serializeBundle,
 } from '@/data/transfer/exportImport';
 import { makeCommandContext } from '@/platform/appContext';
-import { makeBackupFilename, saveBackupFile } from '@/platform/backup';
-import { getDatabase } from '@/platform/db';
-import { confirmModal, notifyModal } from '@/utils/confirm';
+import {
+  exportBackupFile,
+  makeBackupFilename,
+  markBackupExported,
+  pickBackupFile,
+  readLastBackupAt,
+} from '@/platform/backup';
+import { getDatabase, getDatabaseBytes } from '@/platform/db';
+import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 
-const status = ref('检测中…');
-const detail = ref('正在打开本地数据库');
-const ok = ref(false);
-const pending = ref(0);
 const busy = ref<'' | 'export' | 'import'>('');
 const dataMessage = ref('');
+const dataError = ref('');
 const reminderNotice = ref('');
 const showReminderHelp = ref(false);
 const reminderNeedsPermission = ref(false);
 const reminderNeedsExactAlarm = ref(false);
-const showImport = ref(false);
-const importText = ref('');
+
+const stats = reactive({ task: 0, card: 0, review: 0 });
+const sizeText = ref('—');
+const lastBackupText = ref('—');
 
 const onApp = typeof (globalThis as { plus?: unknown }).plus !== 'undefined';
 
@@ -49,14 +53,13 @@ const tabNav = useTabNavStore();
 const themeOptions = THEME_OPTIONS;
 const {
   settings,
-  saving: settingsSaving,
   error: settingsError,
   savedHint,
 } = storeToRefs(settingsStore);
 
 const retentionOptions = [
-  { value: 0.85, label: '0.85 轻量' },
-  { value: 0.9, label: '0.90 默认' },
+  { value: 0.85, label: '0.85 轻松' },
+  { value: 0.9, label: '0.90 均衡' },
   { value: 0.95, label: '0.95 稳固' },
 ];
 
@@ -109,62 +112,69 @@ function goExactAlarmSettings(): void {
   showReminderHelp.value = false;
 }
 
-function platformSummary(): string {
-  const plus = (globalThis as { plus?: { sqlite?: unknown } }).plus;
-  if (!plus) return 'H5 / 浏览器';
-  return `App 基座 · SQLite 模块${plus.sqlite ? '已加载' : '未加载'}`;
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '—';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-async function refreshStatus(): Promise<void> {
+function formatCount(value: number): string {
+  if (value < 10000) return String(value);
+  const unit = value / 10000;
+  return `${unit >= 10 ? Math.round(unit) : unit.toFixed(1)} 万`;
+}
+
+function formatTime(epoch: number): string {
+  const date = new Date(epoch);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+function refreshBackupTime(): void {
+  const last = readLastBackupAt();
+  lastBackupText.value = last ? formatTime(last) : '从未备份';
+}
+
+function importErrorText(error: unknown): string {
+  if (error instanceof SyntaxError) return '文件不是有效的 JSON';
+  const message = messageOf(error);
+  if (message === 'IMPORT_FORMAT_INVALID') {
+    return '这不是 ListDungeon 备份文件';
+  }
+  if (message === 'IMPORT_DATA_MISSING') return '备份文件缺少数据';
+  if (message.startsWith('IMPORT_DATA_INVALID')) {
+    return '备份文件的数据格式不正确';
+  }
+  if (message.startsWith('IMPORT_SCHEMA_UNSUPPORTED')) {
+    return '备份来自更新的版本，请先升级 App';
+  }
+  return message;
+}
+
+async function refreshData(): Promise<void> {
   try {
     const db = await getDatabase();
     const info = await db.read(async (tx) => ({
       task: await tx.get<{ n: number }>(
         'SELECT COUNT(*) AS n FROM task WHERE deleted_at IS NULL',
       ),
-      version: await tx.get<{ value: string }>(
-        `SELECT value FROM meta WHERE key = 'schema_version'`,
+      card: await tx.get<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM card WHERE deleted_at IS NULL',
       ),
-      outbox: await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM outbox'),
+      review: await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM review'),
     }));
 
-    status.value = '本地数据库已就绪';
-    detail.value = `${platformSummary()} · schema v${info.version?.value ?? '?'} · 任务 ${info.task?.n ?? 0} 条`;
-    pending.value = Number(info.outbox?.n ?? 0);
-    ok.value = true;
+    stats.task = Number(info.task?.n ?? 0);
+    stats.card = Number(info.card?.n ?? 0);
+    stats.review = Number(info.review?.n ?? 0);
+    sizeText.value = formatBytes(await getDatabaseBytes());
+    dataError.value = '';
   } catch (error) {
-    status.value = '未连接本地数据库';
-    detail.value = `${platformSummary()} · ${messageOf(error)}`;
-    pending.value = 0;
-    ok.value = false;
+    dataError.value = messageOf(error);
   }
-}
-
-function writeClipboard(data: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    uni.setClipboardData({
-      data,
-      success: () => resolve(),
-      fail: () => reject(new Error('剪贴板写入失败')),
-    });
-  });
-}
-
-function readClipboard(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    uni.getClipboardData({
-      success: (result) => resolve(String(result.data ?? '')),
-      fail: () => reject(new Error('剪贴板读取失败')),
-    });
-  });
-}
-
-function askConfirm(title: string, content: string): Promise<boolean> {
-  return confirmModal({ title, content });
-}
-
-function notify(title: string, content: string): void {
-  void notifyModal(title, content);
 }
 
 async function exportBackup(): Promise<void> {
@@ -176,93 +186,51 @@ async function exportBackup(): Promise<void> {
     const db = await getDatabase();
     const bundle = await exportBundle(db, makeCommandContext());
     const json = serializeBundle(bundle);
+    const location = await exportBackupFile(makeBackupFilename(), json);
 
-    let location = '剪贴板';
-    try {
-      await writeClipboard(json);
-    } catch {
-      location = await saveBackupFile(makeBackupFilename(), json);
+    if (!location) {
+      dataMessage.value = '已取消导出';
+      return;
     }
 
-    const sizeKb = Math.max(1, Math.round(json.length / 1024));
-    dataMessage.value = `已导出 ${bundle.data.actionEvent.length} 条事件、${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡 · ${sizeKb} KB · ${location}`;
-    notify('备份已导出', `JSON 已保存到${location}。请妥善保管。`);
+    markBackupExported();
+    refreshBackupTime();
+    dataMessage.value = `已导出 ${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡、${bundle.data.actionEvent.length} 条记录 · ${formatBytes(json.length)}`;
   } catch (error) {
-    const message = messageOf(error);
-    dataMessage.value = `导出失败：${message}`;
-    notify('导出失败', message);
+    dataMessage.value = `导出失败：${messageOf(error)}`;
   } finally {
     busy.value = '';
   }
-}
-
-async function doImport(raw: string): Promise<boolean> {
-  const bundle = parseBundle(raw);
-  const confirmed = await askConfirm(
-    '导入数据',
-    `将合并 ${bundle.data.actionEvent.length} 条事件、${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡。重复事件不会重复发经验。`,
-  );
-  if (!confirmed) return false;
-
-  const db = await getDatabase();
-  const summary = await importBundle(db, bundle, 'merge');
-  dataMessage.value = `导入完成：事件 +${summary.eventsAdded}，复习 +${summary.reviewsAdded}，实体更新 ${summary.entitiesUpdated}`;
-  await refreshStatus();
-  notify('导入完成', dataMessage.value);
-  return true;
 }
 
 async function importBackup(): Promise<void> {
   if (busy.value) return;
   busy.value = 'import';
-  dataMessage.value = '正在读取剪贴板…';
-
-  let raw = '';
-  try {
-    raw = await readClipboard();
-  } catch {
-    busy.value = '';
-    dataMessage.value = '剪贴板不可用，请手动粘贴备份 JSON';
-    showImport.value = true;
-    return;
-  }
-
-  if (!raw.trim()) {
-    busy.value = '';
-    dataMessage.value = '剪贴板为空，请手动粘贴备份 JSON';
-    showImport.value = true;
-    return;
-  }
+  dataMessage.value = '选择备份文件…';
 
   try {
-    const imported = await doImport(raw);
-    if (!imported) dataMessage.value = '已取消导入';
-  } catch (error) {
-    importText.value = raw;
-    showImport.value = true;
-    dataMessage.value = `导入失败：${messageOf(error)}`;
-  } finally {
-    busy.value = '';
-  }
-}
-
-async function submitImport(): Promise<void> {
-  if (busy.value) return;
-  const raw = importText.value.trim();
-  if (!raw) {
-    dataMessage.value = '请粘贴备份 JSON';
-    return;
-  }
-
-  busy.value = 'import';
-  try {
-    const imported = await doImport(raw);
-    if (imported) {
-      showImport.value = false;
-      importText.value = '';
+    const picked = await pickBackupFile();
+    if (!picked) {
+      dataMessage.value = '已取消导入';
+      return;
     }
+
+    const bundle = parseBundle(picked.text);
+    const confirmed = await confirmModal({
+      title: '导入数据',
+      content: `将合并 ${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡。重复记录不会重复发经验。`,
+    });
+    if (!confirmed) {
+      dataMessage.value = '已取消导入';
+      return;
+    }
+
+    const db = await getDatabase();
+    const summary = await importBundle(db, bundle, 'merge');
+    dataMessage.value = `导入完成：新记录 ${summary.eventsAdded} 条，复习 ${summary.reviewsAdded} 条，更新 ${summary.entitiesUpdated} 项`;
+    await refreshData();
   } catch (error) {
-    dataMessage.value = `导入失败：${messageOf(error)}`;
+    dataMessage.value = `导入失败：${importErrorText(error)}`;
   } finally {
     busy.value = '';
   }
@@ -270,12 +238,14 @@ async function submitImport(): Promise<void> {
 
 onMounted(() => {
   probeNativeReminder();
-  void refreshStatus();
+  refreshBackupTime();
+  void refreshData();
   void settingsStore.load();
 });
 
 onShow(() => {
   tabNav.show('profile');
+  void refreshData();
   if (uni.getStorageSync('listdungeon.focusStudyPlan')) {
     uni.removeStorageSync('listdungeon.focusStudyPlan');
     setTimeout(() => {
@@ -290,46 +260,8 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page has-tabbar" :class="theme.themeClass">
-    <text class="ld-eyebrow">LISTDUNGEON / M2</text>
-    <text class="ld-title">我的</text>
-    <text class="ld-sub">本地优先：未登录也能完整使用，云同步放到 P1。</text>
-
-    <view class="ld-panel">
-      <text class="ld-panel-title">运行状态</text>
-      <view class="status-line">
-        <view class="status-dot" :class="ok ? 'status-ok' : 'status-off'" />
-        <text class="status-text">{{ status }}</text>
-      </view>
-      <text class="status-detail">{{ detail }}</text>
-    </view>
-
-    <view class="ld-panel">
-      <text class="ld-panel-title">外观配色</text>
-      <view class="theme-row">
-        <view
-          v-for="item in themeOptions"
-          :key="item.id"
-          class="theme-card"
-          :class="{ 'is-active': theme.theme === item.id }"
-          @click="theme.setTheme(item.id)"
-        >
-          <view class="theme-swatches">
-            <view
-              v-for="(color, index) in item.swatches"
-              :key="`${item.id}-${index}`"
-              class="theme-swatch"
-              :style="{ backgroundColor: color }"
-            />
-          </view>
-          <text class="theme-name">{{ item.name }}</text>
-          <text class="theme-hint">{{ item.hint }}</text>
-        </view>
-      </view>
-      <text class="setting-note">
-        只改变界面配色，不影响任务、卡片与等级数据。
-      </text>
-    </view>
+  <view class="ld-page has-tabbar settings-page" :class="theme.themeClass">
+    <text class="ld-title">设置</text>
 
     <view class="ld-panel study-plan-panel">
       <view class="panel-head">
@@ -338,10 +270,7 @@ onShow(() => {
       </view>
 
       <view class="setting-row">
-        <view class="setting-copy">
-          <text class="setting-label">每日学习量</text>
-          <text class="setting-hint">0–100 张，每天可加入学习的新卡</text>
-        </view>
+        <text class="setting-label">每日学习量</text>
         <view class="stepper">
           <text class="step-btn" @click="adjustDailyLimit(-1)"
             ><text class="icon-minus">−</text></text
@@ -354,10 +283,7 @@ onShow(() => {
       </view>
 
       <view class="setting-row">
-        <view class="setting-copy">
-          <text class="setting-label">每轮复习数量</text>
-          <text class="setting-hint">1–100 张</text>
-        </view>
+        <text class="setting-label">每轮复习数量</text>
         <view class="stepper">
           <text class="step-btn" @click="adjustRound(-1)"
             ><text class="icon-minus">−</text></text
@@ -369,7 +295,7 @@ onShow(() => {
         </view>
       </view>
 
-      <view class="setting-block">
+      <view class="setting-row">
         <text class="setting-label">目标保留率</text>
         <view class="retention-row">
           <view
@@ -382,27 +308,7 @@ onShow(() => {
             <text class="retention-label">{{ option.label }}</text>
           </view>
         </view>
-        <text class="setting-note">
-          MVP 使用简化调度；保留率在 P1 接入 FSRS 后生效。
-        </text>
       </view>
-
-      <view class="setting-row">
-        <view class="setting-copy">
-          <text class="setting-label">本地提醒</text>
-          <text class="setting-hint">{{ reminderSupportText() }}</text>
-        </view>
-        <view class="reminder-actions">
-          <text v-if="onApp" class="reminder-test" @click="openReminderHelp"
-            >通知设置</text
-          >
-          <text class="reminder-test" @click="testLocalReminder">测试提醒</text>
-        </view>
-      </view>
-
-      <text v-if="reminderNotice" class="data-message">{{
-        reminderNotice
-      }}</text>
 
       <text v-if="settingsError" class="setting-error">{{
         settingsError
@@ -410,15 +316,66 @@ onShow(() => {
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">数据与备份</text>
-      <text class="data-note">
-        导出会优先复制 JSON
-        到剪贴板，失败时保存为文件；导入支持剪贴板或手动粘贴，重复事件不会重复发经验。
-      </text>
+      <text class="ld-panel-title">外观</text>
+      <view class="option-list">
+        <view
+          v-for="item in themeOptions"
+          :key="item.id"
+          class="option-row"
+          :class="{ 'is-active': theme.theme === item.id }"
+          @click="theme.setTheme(item.id)"
+        >
+          <text class="option-label">{{ item.name }}</text>
+          <view class="option-radio" />
+        </view>
+      </view>
+    </view>
+
+    <view class="ld-panel">
+      <text class="ld-panel-title">提醒</text>
+      <view class="action-row" @click="testLocalReminder">
+        <text class="action-label">发送测试提醒</text>
+      </view>
+      <view v-if="onApp" class="action-row" @click="openReminderHelp">
+        <text class="action-label">通知权限设置</text>
+      </view>
+      <text v-if="reminderNotice" class="data-message">{{
+        reminderNotice
+      }}</text>
+    </view>
+
+    <view class="ld-panel">
+      <text class="ld-panel-title">数据</text>
+
+      <view class="data-stats">
+        <view class="data-stat">
+          <text class="data-num">{{ formatCount(stats.task) }}</text>
+          <text class="data-label">任务</text>
+        </view>
+        <view class="data-stat">
+          <text class="data-num">{{ formatCount(stats.card) }}</text>
+          <text class="data-label">卡片</text>
+        </view>
+        <view class="data-stat">
+          <text class="data-num">{{ formatCount(stats.review) }}</text>
+          <text class="data-label">复习记录</text>
+        </view>
+      </view>
+
+      <view class="data-row">
+        <text class="data-row-label">占用</text>
+        <text class="data-row-value">{{ sizeText }}</text>
+      </view>
+      <view class="data-row">
+        <text class="data-row-label">上次备份</text>
+        <text class="data-row-value">{{ lastBackupText }}</text>
+      </view>
+
+      <text v-if="dataError" class="setting-error">{{ dataError }}</text>
 
       <view class="data-actions">
         <PixelButton :disabled="busy !== ''" block @click="exportBackup">
-          {{ busy === 'export' ? '导出中…' : '导出备份' }}
+          {{ busy === 'export' ? '导出中…' : '导出为文件' }}
         </PixelButton>
         <PixelButton
           variant="ghost"
@@ -426,55 +383,12 @@ onShow(() => {
           :disabled="busy !== ''"
           @click="importBackup"
         >
-          {{ busy === 'import' ? '导入中…' : '从剪贴板导入' }}
+          {{ busy === 'import' ? '导入中…' : '从文件导入' }}
         </PixelButton>
       </view>
 
       <text v-if="dataMessage" class="data-message">{{ dataMessage }}</text>
-
-      <view class="data-meta">
-        <text class="data-meta-text">待同步 {{ pending }} 条</text>
-        <text class="data-meta-text">仅本机 · 未上传</text>
-      </view>
     </view>
-
-    <view class="ld-panel">
-      <text class="ld-panel-title">下一步</text>
-      <view class="ld-row">
-        <text class="ld-row-text">P1：登录、云同步与双设备合并</text>
-      </view>
-      <view class="ld-row">
-        <text class="ld-row-text">P1：文件导出、提醒与算法设置</text>
-      </view>
-    </view>
-
-    <text class="ld-footer">数据属于用户</text>
-
-    <PixelModal
-      :visible="showImport"
-      title="粘贴备份数据"
-      @close="showImport = false"
-    >
-      <textarea
-        v-model="importText"
-        class="backup-textarea"
-        placeholder="粘贴导出的 JSON…"
-      />
-      <text class="backup-hint">
-        合并导入不会重复发经验；导入前请先导出当前数据。
-      </text>
-      <view class="backup-actions">
-        <PixelButton variant="ghost" @click="showImport = false"
-          >取消</PixelButton
-        >
-        <PixelButton
-          :disabled="!importText.trim() || busy !== ''"
-          @click="submitImport"
-        >
-          {{ busy === 'import' ? '导入中…' : '合并导入' }}
-        </PixelButton>
-      </view>
-    </PixelModal>
 
     <PixelModal
       :visible="showReminderHelp"
@@ -512,97 +426,10 @@ onShow(() => {
 </template>
 
 <style scoped>
-.status-line {
-  display: flex;
-  align-items: center;
-}
-
-.status-dot {
-  width: 10px;
-  height: 10px;
-  margin-right: 10px;
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.status-ok {
-  background-color: var(--ld-accent);
-}
-
-.status-off {
-  background-color: var(--ld-danger);
-}
-
-.status-text {
-  font-size: var(--ld-fs-body);
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.status-detail {
-  display: block;
-  margin-top: 8px;
-  font-size: var(--ld-fs-caption);
-  line-height: 1.6;
-  color: var(--ld-text-soft);
-}
-
 .panel-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.theme-row {
-  display: flex;
-}
-
-.theme-card {
-  flex: 1;
-  margin-right: 8px;
-  padding: 8px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.theme-card:last-child {
-  margin-right: 0;
-}
-
-.theme-card.is-active {
-  background-color: var(--ld-accent-soft);
-  box-shadow: inset 0 0 0 2px var(--ld-accent);
-}
-
-.theme-swatches {
-  display: flex;
-}
-
-.theme-swatch {
-  width: 16px;
-  height: 16px;
-  margin-right: 4px;
-  border: 1px solid var(--ld-ink);
-}
-
-.theme-swatch:last-child {
-  margin-right: 0;
-}
-
-.theme-name {
-  display: block;
-  margin-top: 8px;
-  font-size: var(--ld-fs-caption);
-  color: var(--ld-ink);
-}
-
-.theme-hint {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--ld-fs-micro);
-  line-height: 1.4;
-  color: var(--ld-muted);
 }
 
 .saved-hint {
@@ -622,45 +449,16 @@ onShow(() => {
   border-top: none;
 }
 
-.setting-copy {
-  flex: 1;
-}
-
 .setting-label {
-  display: block;
   font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
 }
 
-.setting-hint {
+.setting-error {
   display: block;
-  margin-top: 2px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-muted);
-}
-
-.reminder-test {
-  font-size: var(--ld-fs-note);
-  color: var(--ld-accent);
-}
-
-.reminder-actions {
-  display: flex;
-  align-items: center;
-}
-
-.reminder-actions .reminder-test + .reminder-test {
-  margin-left: 12px;
-}
-
-.reminder-modal-actions {
-  display: flex;
-  flex-direction: column;
-  margin-top: 12px;
-}
-
-.reminder-modal-actions > * + * {
   margin-top: 8px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-danger-text);
 }
 
 .step-btn {
@@ -684,28 +482,16 @@ onShow(() => {
   color: var(--ld-ink);
 }
 
-.setting-block {
-  padding-top: 10px;
-  border-top: 1px dashed var(--ld-line);
-}
-
 .retention-row {
   display: flex;
-  margin-top: 8px;
 }
 
 .retention-chip {
-  flex: 1;
-  margin-right: 6px;
-  padding: 7px 0;
-  text-align: center;
+  margin-left: 6px;
+  padding: 6px 8px;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-}
-
-.retention-chip:last-child {
-  margin-right: 0;
 }
 
 .retention-chip.is-active {
@@ -718,27 +504,110 @@ onShow(() => {
   color: var(--ld-ink);
 }
 
-.setting-note {
-  display: block;
-  margin-top: 8px;
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 2px;
+  border-top: 1px dashed var(--ld-line);
+}
+
+.option-row:first-child {
+  border-top: none;
+}
+
+.option-label {
+  font-size: var(--ld-fs-body);
+  color: var(--ld-ink);
+}
+
+.option-row.is-active .option-label {
+  font-weight: 700;
+}
+
+.option-radio {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  background-color: var(--ld-surface);
+  border: 2px solid var(--ld-accent);
+  border-radius: 999px;
+}
+
+.option-row.is-active .option-radio {
+  background-color: var(--ld-accent);
+  box-shadow: inset 0 0 0 4px var(--ld-surface);
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  border-top: 1px dashed var(--ld-line);
+}
+
+.action-row:first-of-type {
+  border-top: none;
+}
+
+.action-row:active {
+  opacity: 0.6;
+}
+
+.action-label {
+  font-size: var(--ld-fs-body-sm);
+}
+
+.data-stats {
+  display: flex;
+}
+
+.data-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 0 10px;
+}
+
+.data-stat + .data-stat {
+  border-left: 1px dashed var(--ld-line);
+}
+
+.data-num {
+  font-size: var(--ld-fs-number);
+  font-weight: 700;
+  color: var(--ld-ink);
+}
+
+.data-label {
+  margin-top: 2px;
   font-size: var(--ld-fs-micro);
-  line-height: 1.5;
   color: var(--ld-muted);
 }
 
-.setting-error {
-  display: block;
-  margin-top: 8px;
-  font-size: var(--ld-fs-note);
-  color: var(--ld-danger-text);
+.data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-top: 1px dashed var(--ld-line);
 }
 
-.data-note {
-  display: block;
-  margin-bottom: 12px;
-  font-size: var(--ld-fs-caption);
-  line-height: 1.6;
-  color: var(--ld-text-soft);
+.data-row-label {
+  font-size: var(--ld-fs-body-sm);
+  color: var(--ld-text);
+}
+
+.data-row-value {
+  font-size: var(--ld-fs-body-sm);
+  color: var(--ld-ink);
+}
+
+.data-actions {
+  margin-top: 14px;
 }
 
 .data-actions > * {
@@ -753,38 +622,6 @@ onShow(() => {
   color: var(--ld-success);
 }
 
-.data-meta {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 10px;
-}
-
-.data-meta-text {
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-muted);
-}
-
-.backup-textarea {
-  width: 100%;
-  height: 180px;
-  padding: 10px 12px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: var(--ld-fs-body-sm);
-  line-height: 1.5;
-  color: var(--ld-ink);
-}
-
-.backup-textarea :deep(textarea) {
-  width: 100%;
-  height: 100%;
-  font-size: var(--ld-fs-note);
-  line-height: 1.5;
-  color: var(--ld-ink);
-  background-color: transparent;
-}
-
 .backup-hint {
   display: block;
   margin-top: 8px;
@@ -793,16 +630,13 @@ onShow(() => {
   color: var(--ld-text-soft);
 }
 
-.backup-actions {
+.reminder-modal-actions {
   display: flex;
+  flex-direction: column;
   margin-top: 12px;
 }
 
-.backup-actions > * {
-  flex: 1;
-}
-
-.backup-actions > *:first-child {
-  margin-right: 8px;
+.reminder-modal-actions > * + * {
+  margin-top: 8px;
 }
 </style>

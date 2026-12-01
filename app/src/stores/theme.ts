@@ -1,34 +1,21 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 
-export type ThemeId = 'paper' | 'adaptly' | 'neon';
+export type ThemeId = 'paper' | 'adaptly';
 
 export interface ThemeOption {
   id: ThemeId;
   name: string;
-  hint: string;
-  /** 三个色块，仅用于设置页预览 */
-  swatches: [string, string, string];
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'paper',
-    name: '纸页',
-    hint: '米白 · 复古像素',
-    swatches: ['#F5F0E6', '#6B7F63', '#3B3A36'],
+    name: '羊皮卷',
   },
   {
     id: 'adaptly',
-    name: '亮蓝',
-    hint: '白底 · 淡紫卡片',
-    swatches: ['#4357F8', '#E8E6FA', '#DDFF49'],
-  },
-  {
-    id: 'neon',
-    name: '霓虹夜',
-    hint: '深底 · 荧光绿',
-    swatches: ['#0E1024', '#DDFF49', '#4357F8'],
+    name: '晴空',
   },
 ];
 
@@ -37,7 +24,6 @@ const STORAGE_KEY = 'listdungeon.theme';
 const PAGE_BACKGROUND: Record<ThemeId, string> = {
   paper: '#F5F0E6',
   adaptly: '#F5F8F7',
-  neon: '#0D0F22',
 };
 
 const TAB_BAR: Record<
@@ -61,16 +47,10 @@ const TAB_BAR: Record<
     backgroundColor: '#FFFFFF',
     borderStyle: 'black',
   },
-  neon: {
-    color: '#7E85AE',
-    selectedColor: '#DDFF49',
-    backgroundColor: '#0D0F22',
-    borderStyle: 'white',
-  },
 };
 
 function isThemeId(value: unknown): value is ThemeId {
-  return value === 'paper' || value === 'adaptly' || value === 'neon';
+  return value === 'paper' || value === 'adaptly';
 }
 
 function readStoredTheme(): ThemeId {
@@ -90,7 +70,7 @@ export const useThemeStore = defineStore('theme', () => {
   function applyDocumentTheme(): void {
     if (typeof document === 'undefined' || !document.body) return;
     const body = document.body;
-    body.classList.remove('theme-paper', 'theme-adaptly', 'theme-neon');
+    body.classList.remove('theme-paper', 'theme-adaptly');
     body.classList.add(`theme-${theme.value}`);
   }
 
@@ -118,9 +98,8 @@ export const useThemeStore = defineStore('theme', () => {
     }
     const plus = (globalThis as { plus?: any }).plus;
     try {
-      plus?.navigator?.setStatusBarStyle(
-        theme.value === 'neon' ? 'light' : 'dark',
-      );
+      // 两套主题都是浅色底，状态栏统一用深色文字
+      plus?.navigator?.setStatusBarStyle('dark');
     } catch {
       // 非 App 环境或 navigator 不可用
     }

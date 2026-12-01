@@ -42,7 +42,7 @@ npm run build:app # 生成 dist/build/app，用 HBuilderX 导入运行
 - 学习计划：每日新卡上限、每轮复习数量、目标保留率
 - 复习页：到期优先队列、每日新卡上限、查看答案、三档评分、本轮总结
 - 成长页：真实等级、经验来源、30 天热力图、7 天 XP、技能掌握
-- 数据备份：剪贴板导出、文件回退、剪贴板/手动粘贴导入
+- 数据备份：导出为文件、从文件导入
 - ULID 主键、IANA 时区 `localDate`
 - XP：任务 10/20/40，复习统一 4
 - 等级：`needXP(L)=50+30×(L-1)`，Lv.99 封顶
@@ -59,7 +59,7 @@ npm run build:app # 生成 dist/build/app，用 HBuilderX 导入运行
 src/domain/        纯 TS 业务规则（禁止 import uni/plus）
 src/data/          SQLite、Repository、命令、导出导入
 src/platform/      plus.sqlite 适配与数据库门面
-src/pages/         讨伐、技能库、技能系、复习、成长、我的
+src/pages/         讨伐、技能库、技能系、复习、成长、设置
 tests/             Vitest 用例
 ```
 

@@ -53,6 +53,19 @@ function readStored(key: string): Uint8Array | null {
   }
 }
 
+/** 估算 H5 快照占用：localStorage 存的是 base64，每 4 个字符对应 3 字节。 */
+export function getStoredDatabaseBytes(name = 'listdungeon'): number {
+  try {
+    const value = (
+      globalThis as { localStorage?: Storage }
+    ).localStorage?.getItem(storageKey(name));
+    if (!value) return 0;
+    return Math.round((value.length * 3) / 4);
+  } catch {
+    return 0;
+  }
+}
+
 /**
  * H5 调试用 SQLite：sql.js + localStorage 快照。
  * 只用于浏览器预览与手动验收，正式持久化仍以 App 端 plus.sqlite 为准。

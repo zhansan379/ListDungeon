@@ -1,6 +1,6 @@
 /**
  * 主题色板：界面只引用语义变量，换肤只改这里。
- * 默认「纸页」写在 body / .ld-page 上，body 或页面根节点加 .theme-* 覆盖。
+ * 默认「羊皮卷」写在 body / .ld-page 上，body 或页面根节点加 .theme-* 覆盖。
  * 注意：原生 tabBar 与页面底色由 stores/theme.ts 在运行时同步。
  */
 
@@ -76,14 +76,14 @@ body,
   --ld-fs-icon: 20px;
   --ld-fs-icon-sm: 18px;
   --ld-fs-icon-xs: 16px;
-  /* 形态：纸页与霓虹夜保持像素直角和深描边 */
+  /* 形态：羊皮卷保持像素直角和深描边 */
   --ld-stroke-w: 2px;
   --ld-stroke: var(--ld-ink);
   --ld-radius: 0px;
   --ld-bevel-light: #fffdf7;
 }
 
-/* 亮蓝：白底 + 淡紫卡片 + 亮蓝主卡 + 荧光绿小标签（参考 Adaptly） */
+/* 晴空：白底 + 淡紫卡片 + 晴空主卡 + 荧光绿小标签（参考 Adaptly） */
 .theme-adaptly {
   --ld-bg: #f5f8f7;
   --ld-bg-alt: #f2f1fc;
@@ -138,7 +138,7 @@ body,
   --ld-radius: 14px;
 }
 
-/* 亮蓝主题的主卡：整体反转为亮蓝底，进度条改荧光绿 */
+/* 晴空主题的主卡：整体反转为晴空底，进度条改荧光绿 */
 .theme-adaptly .hud {
   --ld-ink: #ffffff;
   --ld-text-soft: rgba(255, 255, 255, 0.78);
@@ -165,7 +165,7 @@ body,
   background-repeat: no-repeat;
 }
 
-/* 亮蓝主题：浅色卡片也带一点柔和圆形底纹，避免整块死平 */
+/* 晴空主题：浅色卡片也带一点柔和圆形底纹，避免整块死平 */
 .theme-adaptly.ld-page .ld-panel,
 .theme-adaptly.ld-page .pixel-panel,
 .theme-adaptly.ld-page .panel,
@@ -187,7 +187,7 @@ body,
   background-repeat: no-repeat;
 }
 
-/* 亮蓝主题：待办做成圆角胶囊行，未完成浅灰底，已完成整行亮蓝 */
+/* 晴空主题：待办做成圆角胶囊行，未完成浅灰底，已完成整行晴空 */
 .theme-adaptly.ld-page .task-row {
   margin: 0 0 8px;
   padding: 12px;
@@ -282,7 +282,7 @@ body,
   color: #4357f8;
 }
 
-/* 亮蓝主题：新增/编辑冒险任务表单改成参考图的白色圆角卡片 */
+/* 晴空主题：新增/编辑冒险任务表单改成参考图的白色圆角卡片 */
 .theme-adaptly.editor-page .field-label {
   margin: 14px 0 6px;
   font-size: var(--ld-fs-body);
@@ -382,7 +382,7 @@ body,
   border-color: transparent;
 }
 
-/* 字段滚动进入时淡入上移，只作用于亮蓝主题 */
+/* 字段滚动进入时淡入上移，只作用于晴空主题 */
 @keyframes ld-form-reveal {
   from {
     opacity: 0;
@@ -404,7 +404,7 @@ body,
   }
 }
 
-/* 亮蓝主题：主卡片白色，次要信息块淡紫（参考图的面积比例） */
+/* 晴空主题：主卡片白色，次要信息块淡紫（参考图的面积比例） */
 .theme-adaptly.ld-page .stat,
 .theme-adaptly.ld-page .summary-item,
 .theme-adaptly.ld-page .chapter-chip:not(.is-active),
@@ -424,60 +424,9 @@ body,
   margin-bottom: 8px;
 }
 
-/* 霓虹夜：深底 + 荧光绿主色，亮蓝作辅助色 */
-.theme-neon {
-  --ld-bg: #0d0f22;
-  --ld-bg-alt: #151831;
-  --ld-panel: #171a33;
-  --ld-surface: #2c3159;
-  --ld-ink: #edf0ff;
-  --ld-text: #dde1f7;
-  --ld-text-soft: #a9afd6;
-  --ld-muted: #7e85ae;
-  --ld-faint: #5a6088;
-  --ld-disabled: #565c82;
-  --ld-line: #2a2f55;
-  --ld-track: #232847;
-  --ld-bevel-dark: #0a0c1a;
-  --ld-bevel-light: #2c3159;
-  --ld-accent: #ddff49;
-  --ld-accent-strong: #efff8d;
-  --ld-accent-dark: #bfe01f;
-  --ld-accent-deep: #94b600;
-  --ld-accent-soft: #2e3a14;
-  --ld-accent-2: #6c7bff;
-  --ld-on-accent: #10122b;
-  --ld-on-ink: #10122b;
-  --ld-success: #a5e37f;
-  --ld-warn: #f0b04f;
-  --ld-warn-deep: #d0912f;
-  --ld-on-warn: #10122b;
-  --ld-danger: #e0685c;
-  --ld-danger-strong: #d24e44;
-  --ld-danger-text: #ff9a8c;
-  --ld-danger-deep: #ffb8ad;
-  --ld-danger-soft: #3a1b18;
-  --ld-on-danger: #10122b;
-  --ld-mask: rgba(4, 6, 16, 0.7);
-  --ld-shadow: rgba(0, 0, 0, 0.5);
-  --ld-btn-shade: rgba(0, 0, 0, 0.35);
-  --ld-btn-gloss: rgba(255, 255, 255, 0.08);
-  --ld-drag-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(221, 255, 73, 0.28);
-  --ld-nav-bg: #171a33;
-  --ld-nav-icon: #a9afd6;
-  --ld-nav-border: #2a2f55;
-  --ld-nav-item-bg: #232847;
-  --ld-nav-active-bg: #ddff49;
-  --ld-nav-active-icon: #10122b;
-  --ld-add-bg: #232847;
-  --ld-add-circle: #2c3159;
-  --ld-add-ink: #edf0ff;
-}
-
 /* ============================================================
- * 纸页主题 · 冒险任务页：羊皮纸 / 古典档案
- * 只作用于纸页主题，亮蓝与霓虹夜保持原样。
+ * 羊皮卷主题 · 冒险任务页：羊皮纸 / 古典档案
+ * 只作用于羊皮卷主题，晴空保持原样。
  * ============================================================ */
 
 .theme-paper {
@@ -499,7 +448,7 @@ body,
 }
 
 /* 列表承载面板：自然内页 + 带内缘渐隐的九宫格边框 */
-/* 纸页主题让面板一直铺到页面最底部，边框压在悬浮底栏下方 */
+/* 羊皮卷主题让面板一直铺到页面最底部，边框压在悬浮底栏下方 */
 .theme-paper.quest-page.has-tabbar {
   padding-bottom: 0;
 }
@@ -663,12 +612,10 @@ body,
   letter-spacing: 0.5px;
 }
 
-/* 亮蓝 / 霓虹夜：恢复之前的 Inter + Noto Sans SC，只有纸页主题用像素字体。
+/* 晴空：恢复之前的 Inter + Noto Sans SC，只有羊皮卷主题用像素字体。
    类挂在页面根节点上（App 端没有全局 body），所以这里不能只写 body.theme-*。 */
 .theme-adaptly,
-.theme-adaptly uni-page-body,
-.theme-neon,
-.theme-neon uni-page-body {
+.theme-adaptly uni-page-body {
   font-family:
     'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
     sans-serif;

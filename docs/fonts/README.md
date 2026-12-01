@@ -4,14 +4,14 @@ App 打包时内置三套开源字体，按主题切换：
 
 | 字体 | 文件 | 用途 | 体积 |
 | --- | --- | --- | --- |
-| Fusion Pixel 12px Proportional（简体中文） | `app/src/assets/fonts/FusionPixel-12px-subset.woff2` | 纸页主题的全局像素字体 | 约 130 KB |
-| Inter Variable | `app/src/assets/fonts/Inter-subset.woff2` | 亮蓝 / 霓虹夜：英文、数字、拉丁符号 | 约 104 KB |
-| Noto Sans SC Variable | `app/src/assets/fonts/NotoSansSC-subset.woff2` | 亮蓝 / 霓虹夜：中文、中文标点 | 约 1.04 MB |
+| Fusion Pixel 12px Proportional（简体中文） | `app/src/assets/fonts/FusionPixel-12px-subset.woff2` | 羊皮卷主题的全局像素字体 | 约 130 KB |
+| Inter Variable | `app/src/assets/fonts/Inter-subset.woff2` | 晴空：英文、数字、拉丁符号 | 约 104 KB |
+| Noto Sans SC Variable | `app/src/assets/fonts/NotoSansSC-subset.woff2` | 晴空：中文、中文标点 | 约 1.04 MB |
 
 ## 主题规则
 
-- `theme-paper`（纸页）：`Fusion Pixel`，全局 `font-synthesis: none`，避免像素字被合成加粗。
-- `theme-adaptly`（亮蓝）与 `theme-neon`（霓虹夜）：恢复 `Inter + Noto Sans SC`，保留原来的字重与排版。
+- `theme-paper`（羊皮卷）：`Fusion Pixel`，全局 `font-synthesis: none`，避免像素字被合成加粗。
+- `theme-adaptly`（晴空）：恢复 `Inter + Noto Sans SC`，保留原来的字重与排版。
 - 字体切换在 `src/styles/theme.css` 里按 `body.theme-*` 覆盖，H5 同时覆盖 `uni-page-body`。
 
 ## 子集范围

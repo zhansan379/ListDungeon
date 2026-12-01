@@ -8,7 +8,7 @@ import { createPlusDriver } from './db-app';
 // #endif
 
 // #ifdef H5
-import { createSqlJsDriver } from './db-h5';
+import { createSqlJsDriver, getStoredDatabaseBytes } from './db-h5';
 // #endif
 
 let opening: Promise<AppDatabase> | null = null;
@@ -50,4 +50,32 @@ export function getDatabase(): Promise<AppDatabase> {
     });
   }
   return opening;
+}
+
+/** 数据库实际占用字节数，读不到时返回 0。 */
+export async function getDatabaseBytes(): Promise<number> {
+  // #ifdef APP-PLUS
+  const plus = (globalThis as { plus?: { io?: any } }).plus;
+  if (!plus?.io) return 0;
+  return new Promise<number>((resolve) => {
+    plus.io.resolveLocalFileSystemURL(
+      `_doc/${MOCK_DATABASE_NAME}.db`,
+      (entry: any) => {
+        entry.getMetadata(
+          (metadata: { size?: number }) => resolve(Number(metadata?.size ?? 0)),
+          () => resolve(0),
+        );
+      },
+      () => resolve(0),
+    );
+  });
+  // #endif
+
+  // #ifdef H5
+  return getStoredDatabaseBytes(MOCK_DATABASE_NAME);
+  // #endif
+
+  // #ifndef APP-PLUS || H5
+  return 0;
+  // #endif
 }

@@ -421,7 +421,7 @@ async function runSync(
 /**
  * 把未来任务的提醒排入系统通知。
  * App 使用原生插件（AlarmManager / UNUserNotificationCenter），可按任务精确取消；
- * 原生插件没编进基座时不做任何调度，并在「我的 → 测试提醒」给出明确提示。
+ * 原生插件没编进基座时不做任何调度，并在「设置 → 测试提醒」给出明确提示。
  * H5 使用页面内定时器 + Notification，页面关闭即失效。
  */
 export function syncReminders(

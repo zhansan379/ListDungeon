@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti';
 
-type ConfettiTheme = 'paper' | 'adaptly' | 'neon';
+type ConfettiTheme = 'paper' | 'adaptly';
 
 interface Palette {
   colors: string[];
@@ -15,10 +15,6 @@ const PALETTES: Record<ConfettiTheme, Palette> = {
   adaptly: {
     colors: ['#4357f8', '#ddff49', '#8b7cff', '#ffffff'],
     shapes: ['circle', 'square'],
-  },
-  neon: {
-    colors: ['#ddff49', '#6c7bff', '#efff8d', '#ffffff'],
-    shapes: ['square', 'circle'],
   },
 };
 

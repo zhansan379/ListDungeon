@@ -152,7 +152,7 @@ uni-page-body {
   font-display: swap;
 }
 
-/* 亮蓝 / 霓虹夜沿用之前的 Inter + Noto Sans SC */
+/* 晴空沿用之前的 Inter + Noto Sans SC */
 @font-face {
   font-family: 'Inter';
   src: url('./assets/fonts/Inter-subset.woff2') format('woff2');

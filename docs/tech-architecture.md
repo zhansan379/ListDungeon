@@ -35,12 +35,12 @@
 ┌──────────────────────────────────────────────────────────┐
 │ uni-app 客户端（Android / iOS / H5 调试）                  │
 │                                                          │
-│  pages/          像素风页面：冒险任务 / 技能 / 复习 / 成长 / 我的 │
+│  pages/          像素风页面：冒险任务 / 技能 / 复习 / 成长 / 设置 │
 │  components/     自绘组件：Panel/Button/Progress/Modal/ActionSheet/闪卡 │
 │  stores/         Pinia：只存界面状态与派生快照                │
 │  domain/         纯 TS：XP、等级、调度、事件归约（零 uni.*）   │
 │  data/           命令 + 查询 + 迁移 + 导入导出                 │
-│  platform/       各端适配：SQLite / 通知 / 文件 / 剪贴板        │
+│  platform/       各端适配：SQLite / 通知 / 文件               │
 └───────────────┬──────────────────────────────────────────┘
                 │ 可选：登录后同步（P1，尚未实现）
                 ▼
@@ -72,7 +72,7 @@ ListDungeon/
 │  │  │  ├─ skill/               # 技能库：首页 / 技能系详情 / 学习选卡 / 内容编辑 / 章节 / 内置库 / 收藏夹 / 卡片编辑与预览
 │  │  │  ├─ review/              # 复习 / 选择新卡
 │  │  │  ├─ growth/              # 成长
-│  │  │  └─ profile/             # 我的
+│  │  │  └─ profile/             # 设置
 │  │  ├─ components/             # ActionSheet、TabBar、FlashcardView、ImageViewer、DragScrollLock 等
 │  │  ├─ components/pixel/       # 像素按钮、输入、进度、弹层
 │  │  ├─ stores/                 # character / quest / skill / review / settings / theme / tabNav
@@ -88,7 +88,7 @@ ListDungeon/
 │  │  │  ├─ sqlite/              # DDL、迁移、事务队列
 │  │  │  └─ transfer/            # 导出 / 合并导入 / 替换导入
 │  │  ├─ platform/               # db、reminder、backup、scenery、confetti、device
-│  │  └─ styles/                 # shared.css、theme.css（三套主题变量）
+│  │  └─ styles/                 # shared.css、theme.css（两套主题变量）
 │  ├─ vite.config.ts
 │  └─ package.json
 ├─ server/                       # Spring Boot 3（计划中，未创建）
@@ -584,7 +584,7 @@ remote.updated_at > local.updated_at            -> 应用远端
 
 ### 8.6 同步 UI
 
-- 「我的」页显示：上次同步时间、待上传条数、当前状态（已同步 / 同步中 / 失败）。
+- 设置页显示：任务 / 卡片 / 复习记录数量、数据库占用与上次备份时间（同步信息留到 P1 接入后再加）。
 - 失败不阻塞任何本地功能，只显示可重试提示。
 - 同步只在 Wi-Fi 或用户手动触发时进行，避免流量与耗电问题。
 
@@ -728,7 +728,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 | --- | --- | --- | --- |
 | 1 | `plus.sqlite` 事务与性能 | Android 10/13/15 上建表、WAL、10 万行插入与聚合查询、事务回滚 | 改用手写 `BEGIN IMMEDIATE` 队列；仍不行则评估原生插件 |
 | 2 | iOS 本地定时通知 | 后台到点提醒、权限拒绝、时区变化 | 降级为「打开应用时提示今日到期」 |
-| 3 | 导出/导入文件 | Android 分享到文件管理器；iOS 分享到「文件」App | iOS 用系统分享面板插件；再不行用剪贴板 + 文本 |
+| 3 | 导出/导入文件 | Android 系统「另存为」/ 文件选择器；H5 浏览器下载与文件选择 | iOS 用系统文档选择器插件 |
 | 4 | 自定义字体 | App WebView 加载 woff2、首屏闪烁、字号缩放 | 数字改用 SVG 图标或位图数字 |
 | 5 | WebView 字号缩放 | MIUI/EMUI 大字体模式下 12px 是否被放大 | rem 基准 + 校准系数 |
 | 6 | 合规 | App 备案、隐私政策、权限说明、商店软著要求 | 提前准备材料，Android 先上架 |
@@ -815,7 +815,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 | SQLite schema v11 + 迁移 + 串行写队列 | 完成，含 v1→v11 迁移；v11 增加 FSRS 记忆参数；新库不再创建未使用的 `deck.new_card_daily_limit`、`review.level_before/level_after`，旧库保留空列但代码不再读写 |
 | 任务完成 / 撤销补偿 | 完成，含负数事件与统计回退 |
 | 复习记录 / 同周期 XP 幂等 / 提前复习 | 完成；技能系维度 XP 记录在 `action_event.deck_id` |
-| 导出 / 合并导入 / 替换导入 | 完成（数据层 + 「我的」页入口：剪贴板、文件回退、手动粘贴） |
+| 导出 / 合并导入 / 替换导入 | 完成（数据层 + 设置页入口：导出为文件、从文件导入） |
 | H5 调试数据库 | 完成，`sql.js + localStorage`，已浏览器实测新增/完成/撤销/刷新持久化 |
 | 冒险任务页 | 完成：折叠头图、标签筛选、未来分区、已完成档案、长按拖拽、完成/撤销、升级弹层 |
 | 任务编辑 / 删除 | 完成：独立新增/编辑页、三档难度、截止日期、备注、标签、子步骤、提醒、重复、tombstone 删除 |
@@ -830,11 +830,11 @@ M3 阶段实测，超出先砍素材再砍字体。
 | 底部导航 | 完成：自定义悬浮胶囊 `components/TabBar.vue`，全局 `stores/tabNav.ts` 管理滑动指示器 |
 | 操作面板 | 完成：`components/pixel/ActionSheet.vue`，图标/纯文字两种样式，底部滑入滑出动画 |
 | 本地提醒调度 | 完成：UTS 原生插件（Android AlarmManager/BroadcastReceiver/BOOT、iOS UNUserNotificationCenter）、精确取消、权限诊断；未完成真机全量验证 |
-| 主题与字体 | 完成：米白复古 / 亮蓝 / 霓虹夜三套主题；纸页用 Fusion Pixel 子集，另两套用 Inter + Noto Sans SC 子集 |
+| 主题与字体 | 完成：羊皮卷 / 晴空两套主题；羊皮卷用 Fusion Pixel 子集，晴空用 Inter + Noto Sans SC 子集 |
 | 学习计划设置 | 完成：每日学习量、每轮复习数量、目标保留率 |
 | 收藏夹 | 完成：跨技能系聚合、长按拖拽排序、取消收藏、卡片预览跳转 |
 | 成长页 | 完成：真实等级、经验来源、30 天热力图、7 天 XP、技能掌握、到期统计 |
-| 数据备份 | 完成：剪贴板导出、文件回退、剪贴板/手动粘贴导入、合并幂等 |
+| 数据备份 | 完成：导出为文件（Android 系统「另存为」/ H5 下载）、从文件导入、合并幂等 |
 | 测试 | 27 个文件、118 个用例全部通过 |
 | 类型检查 | `tsc --noEmit` 通过 |
 | App 端 `plus.sqlite` 真机验证 | 用户已确认基础流程通过；字体、通知、导出分享与异常场景仍建议按清单补测 |

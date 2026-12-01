@@ -81,7 +81,7 @@
     {
       "path": "pages/profile/index",
       "style": {
-        "navigationBarTitleText": "我的"
+        "navigationBarTitleText": "设置"
       }
     },
     {
@@ -124,7 +124,7 @@
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "设置"
       }
     ]
   }

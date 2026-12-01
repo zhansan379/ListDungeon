@@ -121,7 +121,7 @@ async function addToStudy(force = false): Promise<void> {
   adding.value = true;
   try {
     const db = await getDatabase();
-    // 「我的 → 学习计划」可能刚改过，先取一次最新配额再判断
+    // 「设置 → 学习计划」可能刚改过，先取一次最新配额再判断
     quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
     if (!force && remaining.value <= 0) {
       overCount.value = 1;
