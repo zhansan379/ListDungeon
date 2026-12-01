@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -218,6 +220,31 @@ function openCardMenu(): void {
   showCardMenu.value = true;
 }
 
+const cardMenuItems = computed<ActionSheetItem[]>(() => {
+  const items: ActionSheetItem[] = [
+    {
+      key: 'favorite',
+      label: detail.value?.card.is_favorite ? '取消收藏' : '收藏卡片',
+      icon: detail.value?.card.is_favorite ? '★' : '☆',
+    },
+  ];
+  if (isSelected.value) {
+    items.push({ key: 'remove', label: '移出学习', icon: '→' });
+  }
+  items.push(
+    { key: 'edit', label: '编辑卡片', icon: '✎' },
+    { key: 'delete', label: '删除卡片', icon: '⌫', danger: true },
+  );
+  return items;
+});
+
+function onCardMenuSelect(key: string): void {
+  if (key === 'favorite') sheetFavorite();
+  else if (key === 'remove') sheetRemoveStudy();
+  else if (key === 'edit') sheetEdit();
+  else if (key === 'delete') void sheetDelete();
+}
+
 async function toggleFavorite(): Promise<void> {
   if (!detail.value) return;
   try {
@@ -427,41 +454,13 @@ onShow(() => {
       >
     </view>
 
-    <view
-      v-if="!builtinMode && showCardMenu"
-      class="sheet-mask"
-      @click="showCardMenu = false"
+    <ActionSheet
+      :visible="!builtinMode && showCardMenu"
+      :items="cardMenuItems"
+      cancel-text=""
+      @select="onCardMenuSelect"
+      @close="showCardMenu = false"
     />
-    <view v-if="!builtinMode && showCardMenu" class="sheet">
-      <view class="sheet-item" @click="sheetFavorite">
-        <view class="sheet-icon">{{
-          detail?.card.is_favorite ? '★' : '☆'
-        }}</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">{{
-            detail?.card.is_favorite ? '取消收藏' : '收藏卡片'
-          }}</text>
-        </view>
-      </view>
-      <view v-if="isSelected" class="sheet-item" @click="sheetRemoveStudy">
-        <view class="sheet-icon">→</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">移出学习</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetEdit">
-        <view class="sheet-icon">✎</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">编辑卡片</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetDelete">
-        <view class="sheet-icon is-danger">⌫</view>
-        <view class="sheet-copy">
-          <text class="sheet-title is-danger">删除卡片</text>
-        </view>
-      </view>
-    </view>
 
     <PixelModal
       :visible="showQuotaModal"
@@ -697,76 +696,6 @@ onShow(() => {
   font-size: 12.5px;
   line-height: 1.7;
   color: var(--ld-text);
-}
-
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.sheet-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 4px;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.sheet-item:last-child {
-  border-bottom: 0;
-}
-
-.sheet-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  margin-right: 12px;
-  font-size: 20px;
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-accent-soft);
-  border: 1px solid var(--ld-accent);
-}
-
-.sheet-icon.is-danger {
-  color: var(--ld-danger-text);
-  background-color: var(--ld-danger-soft);
-  border-color: var(--ld-danger);
-}
-
-.sheet-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.sheet-title.is-danger {
-  color: var(--ld-danger-text);
 }
 
 .empty {

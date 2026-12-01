@@ -3,6 +3,8 @@ import { computed, onUnmounted, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -149,6 +151,20 @@ function openChapterActions(section: EditorSection): void {
   sheetChapter.value = section.chapter;
   sheetChapterCount.value = section.cards.length;
   showChapterSheet.value = true;
+}
+
+const chapterSheetItems: ActionSheetItem[] = [
+  { key: 'create', label: '新建卡片', icon: '＋' },
+  { key: 'rename', label: '章节名修改', icon: '✎' },
+  { key: 'delete', label: '删除章节', icon: '⌫' },
+  { key: 'below', label: '往下添加章节', icon: '＋' },
+];
+
+function onChapterSheetSelect(key: string): void {
+  if (key === 'create') sheetCreateCard();
+  else if (key === 'rename') sheetRenameChapter();
+  else if (key === 'delete') sheetDeleteChapter();
+  else if (key === 'below') sheetAddBelow();
 }
 
 function sheetCreateCard(): void {
@@ -622,41 +638,15 @@ onUnmounted(() => {
       :style="{ top: dragInsertY + 'px' }"
     />
 
-    <view
-      v-if="showChapterSheet"
-      class="sheet-mask"
-      @click="showChapterSheet = false"
+    <ActionSheet
+      :visible="showChapterSheet"
+      :items="chapterSheetItems"
+      :title="sheetChapter?.name"
+      :note="`${sheetChapterCount} 张卡片`"
+      cancel-text=""
+      @select="onChapterSheetSelect"
+      @close="showChapterSheet = false"
     />
-    <view v-if="showChapterSheet" class="sheet">
-      <view class="chapter-sheet-head">
-        <text class="chapter-sheet-name">{{ sheetChapter?.name }}</text>
-        <text class="chapter-sheet-count">({{ sheetChapterCount }})</text>
-      </view>
-      <view class="sheet-item" @click="sheetCreateCard">
-        <view class="sheet-icon"><text class="icon-plus-wide">＋</text></view>
-        <view class="sheet-copy">
-          <text class="sheet-title">新建卡片</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetRenameChapter">
-        <view class="sheet-icon">✎</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">章节名修改</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetDeleteChapter">
-        <view class="sheet-icon">⌫</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">删除章节</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="sheetAddBelow">
-        <view class="sheet-icon">＋</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">往下添加章节</text>
-        </view>
-      </view>
-    </view>
 
     <view
       v-if="showChapterModal"
@@ -955,82 +945,6 @@ onUnmounted(() => {
   inset: 0;
   z-index: 70;
   background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.chapter-sheet-head {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 14px 0 10px;
-  border-bottom: 1px solid var(--ld-line);
-}
-
-.chapter-sheet-name {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  color: var(--ld-text-soft);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.chapter-sheet-count {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--ld-muted);
-}
-
-.sheet-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--ld-line);
-}
-
-.sheet-item:last-child {
-  border-bottom: 0;
-}
-
-.sheet-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-right: 12px;
-  font-size: 18px;
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-accent-soft);
-  border: 1px solid var(--ld-accent);
-}
-
-.sheet-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ld-ink);
 }
 
 .chapter-modal {

@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -38,6 +40,7 @@ const deckId = ref('');
 const activeTab = ref<StudyTab>('unselected');
 const openGroups = ref<Record<string, boolean>>({});
 const pendingIds = ref<string[]>([]);
+const autoIds = ref<string[]>([]);
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
 const showQuotaModal = ref(false);
 const showPieHelp = ref(false);
@@ -50,6 +53,10 @@ const now = ref(Date.now());
 
 const pendingSet = computed(() => new Set(pendingIds.value));
 const pendingCount = computed(() => pendingIds.value.length);
+const manualIds = computed(() => {
+  const auto = new Set(autoIds.value);
+  return pendingIds.value.filter((id) => !auto.has(id));
+});
 
 const selectedCards = computed(() =>
   cards.value.filter((item) => item.state.in_study_pool === 1),
@@ -192,7 +199,8 @@ function groupPieStyle(group: StudyGroup): Record<string, string> {
 
 function piePercent(item: CardWithState): number {
   if (!isSelected(item)) return 0;
-  if (item.state.review_count === 0) return 100;
+  // 新卡还没开始复习，没有倒计时，先显示空心圆。
+  if (item.state.review_count === 0) return 0;
   const dueAt = item.state.due_at;
   if (dueAt === null) return 100;
   if (dueAt <= now.value + DAY_MS) return 0;
@@ -243,11 +251,17 @@ function showQuotaNotice(): void {
   showQuotaModal.value = true;
 }
 
+function removeAuto(ids: string[]): void {
+  const drop = new Set(ids);
+  autoIds.value = autoIds.value.filter((id) => !drop.has(id));
+}
+
 function togglePending(item: CardWithState): void {
   if (isSelected(item) || busy.value) return;
   const index = pendingIds.value.indexOf(item.card.id);
   if (index >= 0) {
     pendingIds.value.splice(index, 1);
+    removeAuto([item.card.id]);
     return;
   }
   if (pendingCount.value >= remaining.value) {
@@ -265,6 +279,7 @@ function toggleGroupPending(group: StudyGroup): void {
   if (groupAllPending(group)) {
     const ids = new Set(unselected.map((item) => item.card.id));
     pendingIds.value = pendingIds.value.filter((id) => !ids.has(id));
+    removeAuto([...ids]);
     return;
   }
 
@@ -280,33 +295,44 @@ function toggleGroupPending(group: StudyGroup): void {
   ];
 }
 
+/**
+ * 顺选固定取最前面的几张；随机每次点击重新抽一批。
+ * 手动勾选的卡片会保留，只替换自动选中的部分。
+ */
 function fillPending(mode: 'order' | 'random'): void {
   if (busy.value) return;
-  const room = remaining.value - pendingCount.value;
-  if (room <= 0) {
-    showQuotaNotice();
-    return;
-  }
+  const manual = manualIds.value;
+  const manualSet = new Set(manual);
+  const room = Math.max(remaining.value - manual.length, 0);
 
   const pool = filteredCards.value.filter(
-    (item) => !isSelected(item) && !isPending(item),
+    (item) => !isSelected(item) && !manualSet.has(item.card.id),
   );
   if (pool.length === 0) {
     uni.showToast({ title: '没有未选卡片', icon: 'none' });
     return;
   }
 
-  if (mode === 'random') {
-    for (let i = pool.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
+  const desired = Math.min(room > 0 ? room : autoIds.value.length, pool.length);
+  if (desired <= 0) {
+    showQuotaNotice();
+    return;
   }
 
-  pendingIds.value = [
-    ...pendingIds.value,
-    ...pool.slice(0, room).map((item) => item.card.id),
-  ];
+  let picks: string[];
+  if (mode === 'random') {
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    picks = shuffled.slice(0, desired).map((item) => item.card.id);
+  } else {
+    picks = pool.slice(0, desired).map((item) => item.card.id);
+  }
+
+  autoIds.value = picks;
+  pendingIds.value = [...manual, ...picks];
   if (activeTab.value === 'selected') activeTab.value = 'unselected';
 }
 
@@ -321,6 +347,7 @@ async function submitPending(): Promise<void> {
   const ok = await skill.setCardsStudyPool(ids, true);
   if (ok) {
     pendingIds.value = [];
+    autoIds.value = [];
     await loadQuota();
     activeTab.value = 'selected';
     uni.showToast({ title: `已加入 ${ids.length} 张`, icon: 'none' });
@@ -359,6 +386,22 @@ function closeSearch(): void {
 
 function openDeckActions(): void {
   showDeckSheet.value = true;
+}
+
+const deckSheetItems: ActionSheetItem[] = [
+  { key: 'edit', label: '编辑内容', icon: '✎' },
+  { key: 'create', label: '新建卡片', icon: '＋' },
+  { key: 'rename', label: '重命名', icon: '✎' },
+  { key: 'chapters', label: '管理章节', icon: '≡' },
+  { key: 'delete', label: '删除牌组', icon: '⌫', danger: true },
+];
+
+function onDeckSheetSelect(key: string): void {
+  if (key === 'edit') openEditor();
+  else if (key === 'create') openCreateCard();
+  else if (key === 'rename') openRename();
+  else if (key === 'chapters') openChapters();
+  else if (key === 'delete') void removeDeckAction();
 }
 
 function openCreateCard(): void {
@@ -428,12 +471,14 @@ watch(cards, (list) => {
       .map((item) => item.card.id),
   );
   pendingIds.value = pendingIds.value.filter((id) => available.has(id));
+  autoIds.value = autoIds.value.filter((id) => available.has(id));
 });
 
 onLoad((options) => {
   deckId.value = typeof options?.deckId === 'string' ? options.deckId : '';
   openGroups.value = {};
   pendingIds.value = [];
+  autoIds.value = [];
 });
 
 onShow(() => {
@@ -605,7 +650,7 @@ onShow(() => {
         <text class="study-tool" @click="fillPending('order')">顺选</text>
         <text class="study-tool" @click="fillPending('random')">随机</text>
         <text class="study-quota-text"
-          >已选 {{ quota.used }} | 建议选 {{ quota.limit }}</text
+          >已选 {{ pendingCount }} | 建议选 {{ remaining }}</text
         >
       </view>
       <PixelButton
@@ -632,43 +677,13 @@ onShow(() => {
       </view>
     </PixelModal>
 
-    <view
-      v-if="showDeckSheet"
-      class="sheet-mask"
-      @click="showDeckSheet = false"
+    <ActionSheet
+      :visible="showDeckSheet"
+      :items="deckSheetItems"
+      cancel-text=""
+      @select="onDeckSheetSelect"
+      @close="showDeckSheet = false"
     />
-    <view v-if="showDeckSheet" class="sheet">
-      <view class="sheet-item" @click="openEditor">
-        <view class="sheet-icon">✎</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">编辑内容</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="openCreateCard">
-        <view class="sheet-icon"><text class="icon-plus-wide">＋</text></view>
-        <view class="sheet-copy">
-          <text class="sheet-title">新建卡片</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="openRename">
-        <view class="sheet-icon">✎</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">重命名</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="openChapters">
-        <view class="sheet-icon">≡</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">管理章节</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="removeDeckAction">
-        <view class="sheet-icon is-danger">⌫</view>
-        <view class="sheet-copy">
-          <text class="sheet-title is-danger">删除牌组</text>
-        </view>
-      </view>
-    </view>
 
     <PixelModal
       :visible="showRename"
@@ -1079,69 +1094,6 @@ onShow(() => {
   inset: 0;
   z-index: 70;
   background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.sheet-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 4px;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.sheet-item:last-child {
-  border-bottom: 0;
-}
-
-.sheet-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  margin-right: 12px;
-  font-size: 20px;
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-accent-soft);
-  border: 1px solid var(--ld-accent);
-}
-
-.sheet-icon.is-danger {
-  color: var(--ld-danger-text);
-  background-color: var(--ld-danger-soft);
-  border-color: var(--ld-danger);
-}
-
-.sheet-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.sheet-title.is-danger {
-  color: var(--ld-danger-text);
 }
 
 .pixel-input {

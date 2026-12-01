@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
@@ -112,6 +114,16 @@ function openChapterActions(chapter: DeckRow): void {
   showChapterSheet.value = true;
 }
 
+const chapterActionItems: ActionSheetItem[] = [
+  { key: 'rename', label: '重命名章节' },
+  { key: 'delete', label: '删除章节', danger: true },
+];
+
+function onChapterAction(key: string): void {
+  if (key === 'rename') sheetRenameChapter();
+  else if (key === 'delete') sheetDeleteChapter();
+}
+
 function sheetRenameChapter(): void {
   const chapter = sheetChapter.value;
   if (!chapter) return;
@@ -210,18 +222,12 @@ onShow(() => {
       >
     </view>
 
-    <view
-      v-if="showChapterSheet"
-      class="sheet-mask"
-      @click="showChapterSheet = false"
+    <ActionSheet
+      :visible="showChapterSheet"
+      :items="chapterActionItems"
+      @select="onChapterAction"
+      @close="showChapterSheet = false"
     />
-    <view v-if="showChapterSheet" class="sheet">
-      <view class="sheet-row" @click="sheetRenameChapter">重命名章节</view>
-      <view class="sheet-row is-danger" @click="sheetDeleteChapter">
-        删除章节
-      </view>
-      <view class="sheet-cancel" @click="showChapterSheet = false">取消</view>
-    </view>
 
     <PixelModal
       :visible="showChapter"
@@ -337,54 +343,6 @@ onShow(() => {
   font-size: 16px;
   line-height: 1;
   color: var(--ld-muted);
-}
-
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.sheet-row {
-  display: flex;
-  align-items: center;
-  height: 50px;
-  padding: 0 16px;
-  font-size: 14px;
-  color: var(--ld-ink);
-  border-bottom: 1px solid var(--ld-line);
-}
-
-.sheet-row.is-danger {
-  color: var(--ld-danger-text);
-}
-
-.sheet-cancel {
-  margin-top: 8px;
-  padding: 14px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-line);
 }
 
 .pixel-input {

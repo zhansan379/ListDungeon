@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import TaskSteps from '@/components/TaskSteps.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -133,14 +135,24 @@ function openEdit(task: TaskListItem): void {
   uni.navigateTo({ url: `/pages/quest/editor?mode=edit&id=${task.id}` });
 }
 
+const taskSheetVisible = ref(false);
+const sheetTask = ref<TaskListItem | null>(null);
+
+const taskSheetItems: ActionSheetItem[] = [
+  { key: 'edit', label: '编辑任务' },
+  { key: 'delete', label: '删除任务', danger: true },
+];
+
 function openTaskActions(task: TaskListItem): void {
-  uni.showActionSheet({
-    itemList: ['编辑任务', '删除任务'],
-    success: (result) => {
-      if (result.tapIndex === 0) openEdit(task);
-      else if (result.tapIndex === 1) void removeTask(task);
-    },
-  });
+  sheetTask.value = task;
+  taskSheetVisible.value = true;
+}
+
+function onTaskSheetSelect(key: string): void {
+  const task = sheetTask.value;
+  if (!task) return;
+  if (key === 'edit') openEdit(task);
+  else if (key === 'delete') void removeTask(task);
 }
 
 function askDeleteTask(task: TaskListItem): Promise<boolean> {
@@ -250,6 +262,13 @@ onShow(() => {
         </template>
       </view>
     </view>
+
+    <ActionSheet
+      :visible="taskSheetVisible"
+      :items="taskSheetItems"
+      @select="onTaskSheetSelect"
+      @close="taskSheetVisible = false"
+    />
   </view>
 </template>
 

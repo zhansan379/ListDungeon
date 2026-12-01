@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
   createTask,
@@ -92,6 +94,23 @@ const reminderLabels = [
   '选择日期和时间',
 ];
 
+const remindSheetVisible = ref(false);
+const repeatSheetVisible = ref(false);
+
+const remindItems: ActionSheetItem[] = reminderLabels.map((label, index) => ({
+  key: String(index),
+  label,
+}));
+
+const repeatItems: ActionSheetItem[] = repeatRules.map((rule) => ({
+  key: rule,
+  label: REPEAT_LABELS[rule],
+}));
+
+const repeatSelectedKey = computed(() =>
+  repeatRule.value.startsWith('custom') ? 'custom' : repeatRule.value,
+);
+
 const customUnits: Array<{ value: CustomRepeatUnit; label: string }> = [
   { value: 'day', label: '天' },
   { value: 'week', label: '周' },
@@ -165,34 +184,33 @@ function onDueChange(event: { detail: { value: string } }): void {
 }
 
 function chooseReminder(): void {
-  uni.showActionSheet({
-    itemList: reminderLabels,
-    success: (result) => {
-      switch (result.tapIndex) {
-        case 0:
-          remindAt.value = null;
-          showCustomRemind.value = false;
-          break;
-        case 1:
-          remindAt.value = todayAt(12);
-          showCustomRemind.value = false;
-          break;
-        case 2:
-          remindAt.value = dayAt(1, 9);
-          showCustomRemind.value = false;
-          break;
-        case 3:
-          remindAt.value = dayAt(7, 9);
-          showCustomRemind.value = false;
-          break;
-        case 4:
-          openCustomReminder();
-          break;
-        default:
-          break;
-      }
-    },
-  });
+  remindSheetVisible.value = true;
+}
+
+function onRemindSelect(key: string): void {
+  switch (Number(key)) {
+    case 0:
+      remindAt.value = null;
+      showCustomRemind.value = false;
+      break;
+    case 1:
+      remindAt.value = todayAt(12);
+      showCustomRemind.value = false;
+      break;
+    case 2:
+      remindAt.value = dayAt(1, 9);
+      showCustomRemind.value = false;
+      break;
+    case 3:
+      remindAt.value = dayAt(7, 9);
+      showCustomRemind.value = false;
+      break;
+    case 4:
+      openCustomReminder();
+      break;
+    default:
+      break;
+  }
 }
 
 function openCustomReminder(): void {
@@ -232,21 +250,20 @@ function reminderText(value: number | null): string {
 }
 
 function chooseRepeat(): void {
-  uni.showActionSheet({
-    itemList: repeatRules.map((rule) => REPEAT_LABELS[rule]),
-    success: (result) => {
-      const rule = repeatRules[result.tapIndex];
-      if (!rule) return;
-      if (rule === 'custom') {
-        const parsed = parseCustomRepeat(repeatRule.value);
-        customInterval.value = parsed?.interval ?? 1;
-        customUnit.value = parsed?.unit ?? 'day';
-        applyCustomRepeat();
-        return;
-      }
-      repeatRule.value = rule;
-    },
-  });
+  repeatSheetVisible.value = true;
+}
+
+function onRepeatSelect(key: string): void {
+  const rule = repeatRules.find((item) => item === key);
+  if (!rule) return;
+  if (rule === 'custom') {
+    const parsed = parseCustomRepeat(repeatRule.value);
+    customInterval.value = parsed?.interval ?? 1;
+    customUnit.value = parsed?.unit ?? 'day';
+    applyCustomRepeat();
+    return;
+  }
+  repeatRule.value = rule;
 }
 
 function applyCustomRepeat(): void {
@@ -639,6 +656,21 @@ onUnmounted(() => {
 
       <text v-if="error" class="form-error">{{ error }}</text>
     </view>
+
+    <ActionSheet
+      :visible="remindSheetVisible"
+      :items="remindItems"
+      @select="onRemindSelect"
+      @close="remindSheetVisible = false"
+    />
+
+    <ActionSheet
+      :visible="repeatSheetVisible"
+      :items="repeatItems"
+      :selected-key="repeatSelectedKey"
+      @select="onRepeatSelect"
+      @close="repeatSheetVisible = false"
+    />
   </view>
 </template>
 

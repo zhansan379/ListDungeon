@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
@@ -37,9 +39,13 @@ const filteredDecks = computed(() => {
 });
 
 const dueTotal = computed(() =>
-  decks.value.reduce((sum, item) => sum + item.dueCount, 0),
+  decks.value.reduce((sum, item) => sum + item.dueCount + item.newCount, 0),
 );
 const roundLimit = computed(() => appSettings.value.reviewRoundLimit);
+
+function pendingCount(item: DeckSummary): number {
+  return item.dueCount + item.newCount;
+}
 
 const {
   order: dragOrder,
@@ -110,6 +116,36 @@ function openDeckActions(item: DeckSummary): void {
   showDeckActions.value = true;
 }
 
+const deckActionItems: ActionSheetItem[] = [
+  { key: 'rename', label: '重命名', icon: '✎' },
+  { key: 'delete', label: '删除技能系', icon: '⌫', danger: true },
+];
+
+const createItems: ActionSheetItem[] = [
+  {
+    key: 'empty',
+    label: '新建技能系',
+    desc: '创建一个空技能系',
+    icon: '＋',
+  },
+  {
+    key: 'catalog',
+    label: '搜索内置技能系',
+    desc: '从内置库添加',
+    icon: '⌕',
+  },
+];
+
+function onDeckAction(key: string): void {
+  if (key === 'rename') renameAction();
+  else if (key === 'delete') deleteAction();
+}
+
+function onCreateSelect(key: string): void {
+  if (key === 'empty') void createEmptyDeck();
+  else if (key === 'catalog') openCatalog();
+}
+
 function renameAction(): void {
   const item = actionDeck.value;
   if (!item) return;
@@ -164,7 +200,7 @@ onShow(() => {
           <text class="train-label">今日训练</text>
           <text class="train-meta">本轮上限 {{ roundLimit }}</text>
         </view>
-        <view class="train-big"> {{ dueTotal }}<text>张到期</text> </view>
+        <view class="train-big"> {{ dueTotal }}<text>张待训练</text> </view>
       </view>
       <PixelButton block @click="startToday">开始训练</PixelButton>
     </view>
@@ -214,8 +250,8 @@ onShow(() => {
         <view class="deck-top">
           <text class="deck-lv">Lv.{{ item.deckLevel.level }}</text>
           <text class="deck-name">{{ item.deck.name }}</text>
-          <text v-if="item.dueCount > 0" class="due"
-            >到期 <b>{{ item.dueCount }}</b></text
+          <text v-if="pendingCount(item) > 0" class="due"
+            >待训练 <b>{{ pendingCount(item) }}</b></text
           >
           <text v-else class="due is-done">✓ 今日已清</text>
           <text
@@ -275,43 +311,21 @@ onShow(() => {
       </view>
     </PixelModal>
 
-    <view
-      v-if="showDeckActions"
-      class="sheet-mask"
-      @click="showDeckActions = false"
+    <ActionSheet
+      :visible="showDeckActions"
+      :items="deckActionItems"
+      cancel-text=""
+      @select="onDeckAction"
+      @close="showDeckActions = false"
     />
-    <view v-if="showDeckActions" class="sheet">
-      <view class="sheet-item" @click="renameAction">
-        <view class="sheet-icon">✎</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">重命名</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="deleteAction">
-        <view class="sheet-icon is-danger">⌫</view>
-        <view class="sheet-copy">
-          <text class="sheet-title is-danger">删除技能系</text>
-        </view>
-      </view>
-    </view>
 
-    <view v-if="showCreate" class="sheet-mask" @click="showCreate = false" />
-    <view v-if="showCreate" class="sheet">
-      <view class="sheet-item" @click="createEmptyDeck">
-        <view class="sheet-icon"><text class="icon-plus-wide">＋</text></view>
-        <view class="sheet-copy">
-          <text class="sheet-title">新建技能系</text>
-          <text class="sheet-desc">创建一个空技能系</text>
-        </view>
-      </view>
-      <view class="sheet-item" @click="openCatalog">
-        <view class="sheet-icon">⌕</view>
-        <view class="sheet-copy">
-          <text class="sheet-title">搜索内置技能系</text>
-          <text class="sheet-desc">从内置库添加</text>
-        </view>
-      </view>
-    </view>
+    <ActionSheet
+      :visible="showCreate"
+      :items="createItems"
+      cancel-text=""
+      @select="onCreateSelect"
+      @close="showCreate = false"
+    />
 
     <TabBar />
   </view>
@@ -544,82 +558,6 @@ onShow(() => {
   text-align: center;
   font-size: 10px;
   color: var(--ld-faint);
-}
-
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.sheet-item {
-  display: flex;
-  align-items: center;
-  padding: 12px 4px;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.sheet-item:last-child {
-  border-bottom: 0;
-}
-
-.sheet-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  margin-right: 12px;
-  font-size: 20px;
-  color: var(--ld-accent-deep);
-  background-color: var(--ld-accent-soft);
-  border: 1px solid var(--ld-accent);
-}
-
-.sheet-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.sheet-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.sheet-desc {
-  margin-top: 3px;
-  font-size: 10px;
-  color: var(--ld-muted);
-}
-
-.sheet-icon.is-danger {
-  color: var(--ld-danger-text);
-  background-color: var(--ld-danger-soft);
-  border-color: var(--ld-danger);
-}
-
-.sheet-title.is-danger {
-  color: var(--ld-danger-text);
 }
 
 .deck-bottom {
