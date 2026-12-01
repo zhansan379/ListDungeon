@@ -78,13 +78,18 @@ function masteryPercent(item: DeckSummary): number {
 
 function onDeckClick(deckId: string): void {
   if (suppressClick()) return;
+  const item = decks.value.find((entry) => entry.deck.id === deckId);
+  if (item && item.cardCount === 0) {
+    uni.navigateTo({ url: `/pages/skill/editor?deckId=${deckId}` });
+    return;
+  }
   uni.navigateTo({ url: `/pages/skill/study?deckId=${deckId}` });
 }
 
 async function createEmptyDeck(): Promise<void> {
   showCreate.value = false;
   const id = await skill.createEmptyDeck();
-  if (id) uni.navigateTo({ url: `/pages/skill/study?deckId=${id}` });
+  if (id) uni.navigateTo({ url: `/pages/skill/editor?deckId=${id}` });
 }
 
 function openCatalog(): void {

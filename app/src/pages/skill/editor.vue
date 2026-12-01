@@ -100,12 +100,7 @@ function toggleChapter(key: string): void {
 }
 
 function goBack(): void {
-  navigateBackOr({
-    url: deckId.value
-      ? `/pages/skill/study?deckId=${deckId.value}`
-      : '/pages/skill/index',
-    tab: !deckId.value,
-  });
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 function openChaptersPage(): void {
@@ -114,6 +109,13 @@ function openChaptersPage(): void {
 
 function openCreateCard(): void {
   uni.navigateTo({ url: `/pages/skill/card-edit?deckId=${deckId.value}` });
+}
+
+function openCreateCardForSection(section: EditorSection): void {
+  const chapterId = section.chapter?.id;
+  uni.navigateTo({
+    url: `/pages/skill/card-edit?deckId=${deckId.value}${chapterId ? `&chapterId=${chapterId}` : ''}`,
+  });
 }
 
 function openRenameDeck(): void {
@@ -590,14 +592,22 @@ onUnmounted(() => {
               >›</text
             >
           </view>
-          <view v-if="section.cards.length === 0" class="editor-empty">
+          <view
+            v-if="section.cards.length === 0"
+            class="editor-empty"
+            @click="openCreateCardForSection(section)"
+          >
             这个章节还没有卡片。
           </view>
         </template>
       </view>
 
-      <view v-if="sections.length === 0" class="empty">
-        还没有章节，先去「编辑章节」新增一个。
+      <view
+        v-if="sections.length === 0"
+        class="editor-empty-state"
+        @click="openCreateCard"
+      >
+        <text class="editor-empty-text">暂无卡片，点击新增卡片</text>
       </view>
     </view>
 
@@ -1101,6 +1111,18 @@ onUnmounted(() => {
   font-size: 14px;
   color: var(--ld-ink);
   background-color: transparent;
+}
+
+.editor-empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56vh;
+}
+
+.editor-empty-text {
+  font-size: 14px;
+  color: var(--ld-faint);
 }
 
 .empty {
