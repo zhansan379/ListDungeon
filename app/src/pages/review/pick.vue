@@ -4,6 +4,7 @@ import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import { useCardSelection } from '@/composables/useCardSelection';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
 import { useReviewStore } from '@/stores/review';
@@ -14,19 +15,26 @@ const review = useReviewStore();
 const { candidates, remainingSlots, queue, deckName, deckId, error } =
   storeToRefs(review);
 
-const selectedIds = ref<string[]>([]);
-const autoIds = ref<string[]>([]);
-const openGroups = ref<Record<string, boolean>>({});
+const {
+  selectedIds,
+  selectedSet,
+  groupOpen,
+  toggleGroup,
+  toggleId,
+  toggleGroupItems,
+  fill,
+} = useCardSelection<NewCardCandidate>({
+  items: () => candidates.value,
+  limit: () => remainingSlots.value,
+  allowOverLimit: true,
+  onEmpty: () => uni.showToast({ title: '没有更多未学卡片', icon: 'none' }),
+});
+
 const fillMode = ref<'order' | 'random'>('order');
 const loading = ref(true);
 const submitting = ref(false);
 const showOverModal = ref(false);
 
-const selectedSet = computed(() => new Set(selectedIds.value));
-const manualIds = computed(() => {
-  const auto = new Set(autoIds.value);
-  return selectedIds.value.filter((id) => !auto.has(id));
-});
 const overCount = computed(() =>
   Math.max(0, selectedIds.value.length - remainingSlots.value),
 );
@@ -66,84 +74,21 @@ const backLabel = computed(() =>
   deckName.value ? `← ${deckName.value}` : '← 复习',
 );
 
-function groupOpen(key: string): boolean {
-  return openGroups.value[key] ?? true;
-}
-
-function toggleGroup(key: string): void {
-  openGroups.value = {
-    ...openGroups.value,
-    [key]: !groupOpen(key),
-  };
-}
-
 function groupAllSelected(group: PickGroup): boolean {
   return group.items.every((item) => selectedSet.value.has(item.card.id));
 }
 
-function removeAuto(ids: string[]): void {
-  const drop = new Set(ids);
-  autoIds.value = autoIds.value.filter((id) => !drop.has(id));
-}
-
 function togglePick(cardId: string): void {
-  const index = selectedIds.value.indexOf(cardId);
-  if (index >= 0) {
-    selectedIds.value.splice(index, 1);
-    removeAuto([cardId]);
-    return;
-  }
-  selectedIds.value.push(cardId);
+  toggleId(cardId);
 }
 
 function toggleGroupAll(group: PickGroup): void {
-  const ids = group.items.map((item) => item.card.id);
-  if (groupAllSelected(group)) {
-    selectedIds.value = selectedIds.value.filter((id) => !ids.includes(id));
-    removeAuto(ids);
-    return;
-  }
-
-  const missing = ids.filter((id) => !selectedSet.value.has(id));
-  selectedIds.value = [...selectedIds.value, ...missing];
+  toggleGroupItems(group.items);
 }
 
-/**
- * 顺选/随机：保留手动勾选的卡片，重新抽取一批自动选中。
- * 顺选固定取最前面的几张；随机每次点击重新抽一批。
- */
 function fillSlots(mode: 'order' | 'random'): void {
   fillMode.value = mode;
-  const manual = manualIds.value;
-  const manualSet = new Set(manual);
-  const pool = candidates.value
-    .map((item) => item.card.id)
-    .filter((id) => !manualSet.has(id));
-  if (pool.length === 0) {
-    uni.showToast({ title: '没有更多未学卡片', icon: 'none' });
-    return;
-  }
-
-  const room = Math.max(remainingSlots.value - manual.length, 0);
-  const desired = Math.min(
-    Math.max(room > 0 ? room : autoIds.value.length, 1),
-    pool.length,
-  );
-
-  let picks: string[];
-  if (mode === 'random') {
-    const shuffled = [...pool];
-    for (let i = shuffled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    picks = shuffled.slice(0, desired);
-  } else {
-    picks = pool.slice(0, desired);
-  }
-
-  autoIds.value = picks;
-  selectedIds.value = [...manual, ...picks];
+  fill(mode);
 }
 
 async function loadCandidates(): Promise<void> {

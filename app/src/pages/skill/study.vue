@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
+import { useCardSelection } from '@/composables/useCardSelection';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -38,9 +39,6 @@ const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
 const activeTab = ref<StudyTab>('unselected');
-const openGroups = ref<Record<string, boolean>>({});
-const pendingIds = ref<string[]>([]);
-const autoIds = ref<string[]>([]);
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
 const showQuotaModal = ref(false);
 const showPieHelp = ref(false);
@@ -50,13 +48,6 @@ const deckNameInput = ref('');
 const search = ref('');
 const searching = ref(false);
 const now = ref(Date.now());
-
-const pendingSet = computed(() => new Set(pendingIds.value));
-const pendingCount = computed(() => pendingIds.value.length);
-const manualIds = computed(() => {
-  const auto = new Set(autoIds.value);
-  return pendingIds.value.filter((id) => !auto.has(id));
-});
 
 const selectedCards = computed(() =>
   cards.value.filter((item) => item.state.in_study_pool === 1),
@@ -98,12 +89,29 @@ const filteredCards = computed(() =>
   }),
 );
 
+const {
+  selectedIds: pendingIds,
+  selectedCount: pendingCount,
+  autoIds,
+  openGroups,
+  groupOpen,
+  toggleGroup: toggleGroupOpen,
+  isChosenItem: isPending,
+  toggleItem: togglePending,
+  toggleGroupItems,
+  fill,
+  clear: clearSelection,
+} = useCardSelection<CardWithState>({
+  items: () => filteredCards.value,
+  limit: () => remaining.value,
+  unavailable: (item) => item.state.in_study_pool === 1,
+  enabled: () => !busy.value,
+  onOverLimit: showQuotaNotice,
+  onEmpty: () => uni.showToast({ title: '没有未选卡片', icon: 'none' }),
+});
+
 function isSelected(item: CardWithState): boolean {
   return item.state.in_study_pool === 1;
-}
-
-function isPending(item: CardWithState): boolean {
-  return pendingSet.value.has(item.card.id);
 }
 
 function matchesTab(item: CardWithState): boolean {
@@ -136,17 +144,6 @@ const visibleGroups = computed<StudyGroup[]>(() => {
 
   return groups;
 });
-
-function groupOpen(key: string): boolean {
-  return openGroups.value[key] ?? true;
-}
-
-function toggleGroupOpen(key: string): void {
-  openGroups.value = {
-    ...openGroups.value,
-    [key]: !groupOpen(key),
-  };
-}
 
 function groupSelectedCount(group: StudyGroup): number {
   return group.all.filter((item) => isSelected(item)).length;
@@ -251,48 +248,8 @@ function showQuotaNotice(): void {
   showQuotaModal.value = true;
 }
 
-function removeAuto(ids: string[]): void {
-  const drop = new Set(ids);
-  autoIds.value = autoIds.value.filter((id) => !drop.has(id));
-}
-
-function togglePending(item: CardWithState): void {
-  if (isSelected(item) || busy.value) return;
-  const index = pendingIds.value.indexOf(item.card.id);
-  if (index >= 0) {
-    pendingIds.value.splice(index, 1);
-    removeAuto([item.card.id]);
-    return;
-  }
-  if (pendingCount.value >= remaining.value) {
-    showQuotaNotice();
-    return;
-  }
-  pendingIds.value.push(item.card.id);
-}
-
 function toggleGroupPending(group: StudyGroup): void {
-  if (busy.value) return;
-  const unselected = groupUnselectedCards(group);
-  if (unselected.length === 0) return;
-
-  if (groupAllPending(group)) {
-    const ids = new Set(unselected.map((item) => item.card.id));
-    pendingIds.value = pendingIds.value.filter((id) => !ids.has(id));
-    removeAuto([...ids]);
-    return;
-  }
-
-  const missing = unselected.filter((item) => !isPending(item));
-  const room = remaining.value - pendingCount.value;
-  if (missing.length > room) {
-    showQuotaNotice();
-    return;
-  }
-  pendingIds.value = [
-    ...pendingIds.value,
-    ...missing.map((item) => item.card.id),
-  ];
+  toggleGroupItems(group.all);
 }
 
 /**
@@ -300,40 +257,9 @@ function toggleGroupPending(group: StudyGroup): void {
  * 手动勾选的卡片会保留，只替换自动选中的部分。
  */
 function fillPending(mode: 'order' | 'random'): void {
-  if (busy.value) return;
-  const manual = manualIds.value;
-  const manualSet = new Set(manual);
-  const room = Math.max(remaining.value - manual.length, 0);
-
-  const pool = filteredCards.value.filter(
-    (item) => !isSelected(item) && !manualSet.has(item.card.id),
-  );
-  if (pool.length === 0) {
-    uni.showToast({ title: '没有未选卡片', icon: 'none' });
-    return;
+  if (fill(mode) && activeTab.value === 'selected') {
+    activeTab.value = 'unselected';
   }
-
-  const desired = Math.min(room > 0 ? room : autoIds.value.length, pool.length);
-  if (desired <= 0) {
-    showQuotaNotice();
-    return;
-  }
-
-  let picks: string[];
-  if (mode === 'random') {
-    const shuffled = [...pool];
-    for (let i = shuffled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    picks = shuffled.slice(0, desired).map((item) => item.card.id);
-  } else {
-    picks = pool.slice(0, desired).map((item) => item.card.id);
-  }
-
-  autoIds.value = picks;
-  pendingIds.value = [...manual, ...picks];
-  if (activeTab.value === 'selected') activeTab.value = 'unselected';
 }
 
 async function submitPending(): Promise<void> {
@@ -346,8 +272,7 @@ async function submitPending(): Promise<void> {
   const ids = pendingIds.value.slice();
   const ok = await skill.setCardsStudyPool(ids, true);
   if (ok) {
-    pendingIds.value = [];
-    autoIds.value = [];
+    clearSelection();
     await loadQuota();
     activeTab.value = 'selected';
     uni.showToast({ title: `已加入 ${ids.length} 张`, icon: 'none' });
@@ -477,8 +402,7 @@ watch(cards, (list) => {
 onLoad((options) => {
   deckId.value = typeof options?.deckId === 'string' ? options.deckId : '';
   openGroups.value = {};
-  pendingIds.value = [];
-  autoIds.value = [];
+  clearSelection();
 });
 
 onShow(() => {
