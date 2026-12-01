@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
-import PixelProgress from '@/components/pixel/PixelProgress.vue';
+import XpProgress from '@/components/XpProgress.vue';
 import LevelUpDialog from '@/components/LevelUpDialog.vue';
 import LdToast from '@/components/LdToast.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
@@ -523,10 +523,7 @@ onShow(() => {
         <view class="progress-row">
           <text class="progress-level">Lv.{{ character.level.level }}</text>
           <view class="progress-bar">
-            <PixelProgress
-              :value="character.level.currentLevelXP"
-              :max="character.level.needXP"
-            />
+            <XpProgress :level="character.level" />
           </view>
           <text class="progress-value">
             {{
