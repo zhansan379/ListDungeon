@@ -246,7 +246,7 @@ onShow(() => {
         </view>
       </view>
 
-      <view class="setting-row">
+      <view class="setting-block">
         <text class="setting-label">目标保留率</text>
         <view class="retention-row">
           <view
@@ -356,6 +356,17 @@ onShow(() => {
   border-top: none;
 }
 
+.setting-block {
+  padding: 10px 0;
+  border-top: 1px dashed var(--ld-line);
+}
+
+.settings-page .ld-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
 .setting-label {
   font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
@@ -391,17 +402,22 @@ onShow(() => {
 
 .retention-row {
   display: flex;
+  margin-top: 8px;
 }
 
 .retention-chip {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-left: 6px;
-  padding: 4px 8px;
+  padding: 7px 0;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
+}
+
+.retention-chip + .retention-chip {
+  margin-left: 6px;
 }
 
 .retention-chip.is-active {
@@ -410,8 +426,9 @@ onShow(() => {
 }
 
 .retention-label {
-  font-size: var(--ld-fs-micro);
+  font-size: var(--ld-fs-caption);
   line-height: 1.2;
+  white-space: nowrap;
   color: var(--ld-ink);
 }
 
