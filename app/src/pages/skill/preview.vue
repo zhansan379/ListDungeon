@@ -115,14 +115,16 @@ async function load(): Promise<void> {
 
 async function addToStudy(): Promise<void> {
   if (!detail.value || isSelected.value || adding.value) return;
-  if (remaining.value <= 0) {
-    showQuotaModal.value = true;
-    return;
-  }
 
   adding.value = true;
   try {
     const db = await getDatabase();
+    // 「我的 → 学习计划」可能刚改过，先取一次最新配额再判断
+    quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
+    if (remaining.value <= 0) {
+      showQuotaModal.value = true;
+      return;
+    }
     await setCardStudyPool(
       db,
       makeCommandContext(),
@@ -386,7 +388,8 @@ onShow(() => {
       @close="showQuotaModal = false"
     >
       <text class="quota-modal-text">
-        你已经达到每日学习量上限，加入学习需调高每日学习量。
+        今天已学 {{ quota.used }} /
+        {{ quota.limit }} 张新卡，达到每日上限。调高每日学习量后再加入。
       </text>
       <view class="modal-actions">
         <PixelButton variant="ghost" @click="showQuotaModal = false"

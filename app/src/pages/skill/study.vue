@@ -243,19 +243,39 @@ async function loadQuota(): Promise<void> {
   }
 }
 
-function showQuotaNotice(): void {
+/**
+ * 配额是跨页面共享的「我的 → 学习计划」改完后，页面可能还拿着旧值
+ * （尤其是 H5 用浏览器返回时不会触发 onShow），所以每次触发选择前先刷新。
+ */
+async function refreshQuota(): Promise<void> {
+  await loadQuota();
+}
+
+/** 上限已调高时不再弹旧提示，只刷新数字。 */
+async function showQuotaNotice(): Promise<void> {
+  await loadQuota();
+  if (remaining.value > 0) return;
   showQuotaModal.value = true;
 }
 
-function toggleGroupPending(group: StudyGroup): void {
+async function toggleGroupPending(group: StudyGroup): Promise<void> {
+  await refreshQuota();
   toggleGroupItems(group.all);
+}
+
+async function togglePendingCard(item: CardWithState): Promise<void> {
+  if (!isPending(item) && pendingCount.value >= remaining.value) {
+    await refreshQuota();
+  }
+  togglePending(item);
 }
 
 /**
  * 顺选固定取最前面的几张；随机每次点击重新抽一批。
  * 手动勾选的卡片会保留，只替换自动选中的部分。
  */
-function fillPending(mode: 'order' | 'random'): void {
+async function fillPending(mode: 'order' | 'random'): Promise<void> {
+  await refreshQuota();
   if (fill(mode) && activeTab.value === 'selected') {
     activeTab.value = 'unselected';
   }
@@ -263,8 +283,9 @@ function fillPending(mode: 'order' | 'random'): void {
 
 async function submitPending(): Promise<void> {
   if (pendingIds.value.length === 0 || busy.value) return;
+  await loadQuota();
   if (remaining.value < pendingIds.value.length) {
-    showQuotaNotice();
+    void showQuotaNotice();
     return;
   }
 
@@ -531,7 +552,7 @@ onShow(() => {
                   <view
                     class="study-mark is-check"
                     :class="{ 'is-pending': isPending(item) }"
-                    @click.stop="togglePending(item)"
+                    @click.stop="togglePendingCard(item)"
                   >
                     <text v-if="isPending(item)" class="study-mark-check"
                       >✓</text
@@ -568,7 +589,9 @@ onShow(() => {
         <text class="study-tool" @click="fillPending('order')">顺选</text>
         <text class="study-tool" @click="fillPending('random')">随机</text>
         <text class="study-quota-text"
-          >已选 {{ pendingCount }} | 建议选 {{ remaining }}</text
+          >已选 {{ pendingCount }} | 今日 {{ quota.used }}/{{
+            quota.limit
+          }}</text
         >
       </view>
       <PixelButton
@@ -585,7 +608,8 @@ onShow(() => {
       @close="showQuotaModal = false"
     >
       <text class="quota-modal-text">
-        你已经达到每日学习量上限，选取章节需调高每日学习量，或你可以手动选卡。
+        今天已学 {{ quota.used }} /
+        {{ quota.limit }} 张新卡，达到每日上限。调高每日学习量，或者手动选卡。
       </text>
       <view class="modal-actions">
         <PixelButton variant="ghost" @click="showQuotaModal = false"
