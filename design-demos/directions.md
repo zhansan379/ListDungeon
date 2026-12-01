@@ -1,7 +1,7 @@
 # ListDungeon · 设计 Spec 与方向记录
 
 > **2026-11-29 已确认：方向 D「像素远征」为正式方向。**  
-> 正式原型：`prototype/ListDungeon-Pixel.html`；确认原话见根目录 `direction-approved.md`。
+> 正式原型已删除，界面以 `app/` 实现和 `prototype/shots/` 截图为准；确认原话见根目录 `direction-approved.md`。
 
 ## 项目
 

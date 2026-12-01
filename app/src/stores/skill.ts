@@ -6,9 +6,6 @@ import {
   createDeckFromBuiltin,
   deleteChapter,
   deleteDeck,
-  moveCard,
-  moveChapter,
-  moveDeck,
   reorderCards,
   reorderChapters,
   reorderDecks,
@@ -16,7 +13,6 @@ import {
   setDeckBuiltinSource,
   toggleCardFavorite,
   updateDeck,
-  type MoveDirection,
 } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
 import type { LevelInfo } from '@/domain/types';
@@ -267,28 +263,6 @@ export const useSkillStore = defineStore('skill', () => {
       }
       await loadDecks();
       return removedCards >= 0;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    } finally {
-      busy.value = false;
-    }
-  }
-
-  async function moveDeckItem(
-    deckId: string,
-    direction: MoveDirection,
-  ): Promise<boolean> {
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      const moved = await moveDeck(database, makeCommandContext(), {
-        deckId,
-        direction,
-      });
-      if (moved) await loadDecks();
-      return moved;
     } catch (errorValue) {
       error.value = messageOf(errorValue);
       return false;
@@ -625,50 +599,6 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
-  async function moveCardItem(
-    cardId: string,
-    direction: MoveDirection,
-  ): Promise<boolean> {
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      const moved = await moveCard(database, makeCommandContext(), {
-        cardId,
-        direction,
-      });
-      if (moved && deck.value) await loadDeck(deck.value.id);
-      return moved;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    } finally {
-      busy.value = false;
-    }
-  }
-
-  async function moveChapterItem(
-    chapterId: string,
-    direction: MoveDirection,
-  ): Promise<boolean> {
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      const moved = await moveChapter(database, makeCommandContext(), {
-        chapterId,
-        direction,
-      });
-      if (moved && deck.value) await loadDeck(deck.value.id);
-      return moved;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
-    } finally {
-      busy.value = false;
-    }
-  }
-
   return {
     decks,
     deck,
@@ -688,7 +618,6 @@ export const useSkillStore = defineStore('skill', () => {
     removeDeck,
     renameDeckById,
     removeDeckById,
-    moveDeckItem,
     reorderDeckItems,
     reorderCardsInSection,
     reorderChapterItems,
@@ -700,7 +629,5 @@ export const useSkillStore = defineStore('skill', () => {
     renameChapter,
     removeChapter,
     toggleFavorite,
-    moveCardItem,
-    moveChapterItem,
   };
 });

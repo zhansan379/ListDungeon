@@ -44,7 +44,6 @@ export interface DeckRow {
   id: string;
   name: string;
   parent_id: string | null;
-  new_card_daily_limit: number;
   /** 内置技能系来源 ID；用户自建为 null */
   builtin_id: string | null;
   /** 导入时的内置内容版本 */
@@ -104,8 +103,6 @@ export interface ReviewRow {
   elapsed_days: number | null;
   scheduled_interval_days: number | null;
   review_duration_ms: number | null;
-  level_before: number | null;
-  level_after: number | null;
   stability_before: number | null;
   stability_after: number | null;
   difficulty_before: number | null;

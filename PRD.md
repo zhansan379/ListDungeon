@@ -571,7 +571,7 @@ P2 才展示需要较大样本的遗忘曲线与记忆持久度。
 
 ### 10.7 视觉方向（已确认）
 
-- 正式方向：**D｜像素远征**；确认记录见 `direction-approved.md`，正式原型见 `prototype/ListDungeon-Pixel.html`。
+- 正式方向：**D｜像素远征**；确认记录见 `direction-approved.md`；静态原型已随实现稳定删除，界面以 `app/` 实现和 `prototype/shots/` 截图为准。
 - 字体：英文标签、数字与 12px 小字使用 Fusion Pixel；中文大字号使用系统无衬线（Microsoft YaHei / PingFang SC），避免把 12px 点阵字体放大后出现断笔和粗细不均。
 - App 实际字体：纸页主题使用 Fusion Pixel 12px Proportional 像素字体子集；亮蓝 / 霓虹夜主题使用 Inter + Noto Sans SC 子集（GB2312 一级常用字 + 项目文案，共 3908 字）。均为 OFL 授权并随包内置，生僻字回退系统字体。
 - 配色「米白复古」：低饱和米白纸面负责整体安静，灰绿只给 XP/当前行动，陶土红只给到期/注意，灰青用于复习/成功；使用米白像素槽与暖灰描边承托图标。

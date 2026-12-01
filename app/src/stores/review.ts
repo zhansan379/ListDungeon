@@ -5,7 +5,6 @@ import {
   recordReview,
   setCardsStudyPool,
   setCardStudyPool,
-  updateCard,
 } from '@/data/commands/skillCommands';
 import {
   getNewCardsByIds,
@@ -18,12 +17,10 @@ import {
 import { getDeck, getDeckProgress } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { mvpScheduler } from '@/domain/scheduler';
-import { localDate } from '@/domain/time';
 import type { LevelInfo, MemorySnapshot, Rating } from '@/domain/types';
 import { xpForReview } from '@/domain/xp';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
-import { getTimeZone } from '@/platform/device';
 import { messageOf } from '@/utils/error';
 
 export interface RatingPreview {
@@ -180,7 +177,6 @@ export const useReviewStore = defineStore('review', () => {
       roundLimit.value = await getReviewRoundLimit(database);
       queue.value = await getReviewQueue(database, {
         now: Date.now(),
-        today: localDate(Date.now(), getTimeZone()),
         deckId: nextDeckId,
       });
       empty.value = queue.value.length === 0;
@@ -246,33 +242,6 @@ export const useReviewStore = defineStore('review', () => {
       advance();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
-    } finally {
-      busy.value = false;
-    }
-  }
-
-  async function updateCurrentCard(
-    front: string,
-    back: string,
-  ): Promise<boolean> {
-    const item = current.value;
-    if (!item || busy.value) return false;
-    busy.value = true;
-    error.value = '';
-    try {
-      const database = await ensureDb();
-      const updated = await updateCard(database, makeCommandContext(), {
-        cardId: item.card.id,
-        front,
-        back,
-      });
-      item.card.front = updated.front;
-      item.card.back = updated.back;
-      showToast('卡片已保存');
-      return true;
-    } catch (errorValue) {
-      error.value = messageOf(errorValue);
-      return false;
     } finally {
       busy.value = false;
     }
@@ -405,7 +374,6 @@ export const useReviewStore = defineStore('review', () => {
     skip,
     markKnown,
     removeFromStudy,
-    updateCurrentCard,
     switchDeck,
     loadCandidates,
     appendNewCards,

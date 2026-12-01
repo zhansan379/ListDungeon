@@ -174,11 +174,11 @@ describe('AppDatabase', () => {
       `INSERT INTO review (
          id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
          elapsed_days, scheduled_interval_days, review_duration_ms,
-         level_before, level_after, stability_before, stability_after,
+         stability_before, stability_after,
          difficulty_before, difficulty_after, next_due_at,
          is_reward_eligible, algo_version, device_id
        ) VALUES ('r1','c1','s1','s2','good',1000,
-         NULL,NULL,NULL,0,1,NULL,NULL,NULL,NULL,2000,1,'mvp/v1','dev')`,
+         NULL,NULL,NULL,NULL,NULL,NULL,NULL,2000,1,'mvp/v1','dev')`,
     );
 
     const db = await AppDatabase.open(driver, {

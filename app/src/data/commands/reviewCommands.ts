@@ -120,8 +120,6 @@ export async function recordReview(
       elapsed_days: elapsedDays,
       scheduled_interval_days: schedule.intervalDays,
       review_duration_ms: input.durationMs ?? null,
-      level_before: null,
-      level_after: null,
       stability_before: null,
       stability_after: null,
       difficulty_before: null,
@@ -136,10 +134,10 @@ export async function recordReview(
       `INSERT INTO review (
          id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
          local_date, elapsed_days, scheduled_interval_days, review_duration_ms,
-         level_before, level_after, stability_before, stability_after,
+         stability_before, stability_after,
          difficulty_before, difficulty_after, next_due_at,
          is_reward_eligible, algo_version, device_id
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         review.id,
         review.card_id,
@@ -151,8 +149,6 @@ export async function recordReview(
         review.elapsed_days,
         review.scheduled_interval_days,
         review.review_duration_ms,
-        review.level_before,
-        review.level_after,
         review.stability_before,
         review.stability_after,
         review.difficulty_before,

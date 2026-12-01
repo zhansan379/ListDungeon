@@ -2,14 +2,14 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.0 |
-| 更新日期 | 2026-11-29 |
+| 文档版本 | v1.1 |
+| 更新日期 | 2026-12-01 |
 | 对应需求 | `PRD.md` v0.3 |
-| 当前阶段 | MVP 技术设计，可直接进入脚手架 |
+| 当前阶段 | MVP 已实现，进入打磨与真机验证 |
 | 客户端 | uni-app（Vue3 + TypeScript + Vite + Pinia），Android 优先，iOS 后置 |
 | 本地存储 | SQLite（App：`plus.sqlite`；H5 调试：`sql.js` + localStorage 快照） |
-| 后端 | Spring Boot 3 + PostgreSQL，仅做同步，不做业务重算 |
-| 同步模型 | 不可变事件求并集 + 实体最后写入者胜（LWW） |
+| 后端 | Spring Boot 3 + PostgreSQL，仅做同步，不做业务重算（P1，尚未实现） |
+| 同步模型 | 不可变事件求并集 + 实体最后写入者胜（LWW）（P1，尚未实现） |
 
 ---
 
@@ -35,17 +35,17 @@
 ┌──────────────────────────────────────────────────────────┐
 │ uni-app 客户端（Android / iOS / H5 调试）                  │
 │                                                          │
-│  pages/          像素风页面：讨伐 / 技能 / 复习 / 成长 / 我的 │
-│  components/     自绘基础组件（Panel/Button/Progress/Modal） │
+│  pages/          像素风页面：冒险任务 / 技能 / 复习 / 成长 / 我的 │
+│  components/     自绘组件：Panel/Button/Progress/Modal/ActionSheet/闪卡 │
 │  stores/         Pinia：只存界面状态与派生快照                │
 │  domain/         纯 TS：XP、等级、调度、事件归约（零 uni.*）   │
-│  data/           Repository 接口 + 事务 + 迁移 + Outbox      │
-│  platform/       各端适配：SQLite / 通知 / 文件 / 分享         │
+│  data/           命令 + 查询 + 迁移 + 导入导出                 │
+│  platform/       各端适配：SQLite / 通知 / 文件 / 剪贴板        │
 └───────────────┬──────────────────────────────────────────┘
-                │ 可选：登录后同步
+                │ 可选：登录后同步（P1，尚未实现）
                 ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Spring Boot 3 + PostgreSQL                               │
+│ Spring Boot 3 + PostgreSQL（未实现）                       │
 │  /auth        登录、刷新、注销                              │
 │  /sync/push   批量事件 + 实体版本，按 eventId 幂等            │
 │  /sync/pull   按 serverSeq 游标下发变更流                    │
@@ -68,49 +68,44 @@ ListDungeon/
 ├─ app/                          # uni-app CLI 工程（package.json 在这层）
 │  ├─ src/
 │  │  ├─ pages/
-│  │  │  ├─ quest/               # 讨伐
-│  │  │  ├─ skill/               # 技能库
-│  │  │  ├─ review/              # 复习
+│  │  │  ├─ quest/               # 冒险任务：列表 / 档案 / 新增编辑
+│  │  │  ├─ skill/               # 技能库：首页 / 技能系详情 / 学习选卡 / 内容编辑 / 章节 / 内置库 / 收藏夹 / 卡片编辑与预览
+│  │  │  ├─ review/              # 复习 / 选择新卡
 │  │  │  ├─ growth/              # 成长
 │  │  │  └─ profile/             # 我的
-│  │  ├─ components/pixel/       # 九宫格面板、像素按钮、进度条、弹层
-│  │  ├─ stores/                 # character / quest / skill / review / settings
+│  │  ├─ components/             # ActionSheet、TabBar、FlashcardView、ImageViewer、DragScrollLock 等
+│  │  ├─ components/pixel/       # 像素按钮、输入、进度、弹层
+│  │  ├─ stores/                 # character / quest / skill / review / settings / theme / tabNav
 │  │  ├─ domain/                 # 纯 TS，禁止 import uni / plus
 │  │  │  ├─ xp.ts                # needXP、等级换算、升级区间
-│  │  │  ├─ scheduler/           # schedule 接口 + mvp 规则 + 预留 fsrs
+│  │  │  ├─ scheduler/           # schedule 接口 + mvp/v2 规则 + 预留 fsrs
 │  │  │  ├─ reducers/            # 事件归约：应用/撤销/合并
 │  │  │  ├─ stats.ts             # 日统计、连续行动、来源分布
 │  │  │  └─ types.ts
 │  │  ├─ data/
-│  │  │  ├─ repository/          # 接口定义（TaskRepo/CardRepo/EventRepo...）
-│  │  │  ├─ sqlite/              # DDL、迁移、事务队列、查询
-│  │  │  └─ sync/                # Outbox、push/pull、冲突应用
-│  │  ├─ platform/
-│  │  │  ├─ db-app.ts            # plus.sqlite 适配
-│  │  │  ├─ db-h5.ts             # sql.js + localStorage 适配
-│  │  │  ├─ notify.ts            # 本地提醒
-│  │  │  └─ file.ts              # 导出/导入/分享
-│  │  └─ styles/
+│  │  │  ├─ commands/            # 写路径：任务 / 技能系 / 卡片 / 复习 / 导入
+│  │  │  ├─ services/            # 查询：任务、技能、成长、复习队列
+│  │  │  ├─ sqlite/              # DDL、迁移、事务队列
+│  │  │  └─ transfer/            # 导出 / 合并导入 / 替换导入
+│  │  ├─ platform/               # db、reminder、backup、scenery、confetti、device
+│  │  └─ styles/                 # shared.css、theme.css（三套主题变量）
 │  ├─ vite.config.ts
 │  └─ package.json
-├─ server/                       # Spring Boot 3（Maven）
-├─ contracts/                    # 同步 DTO JSON Schema + 测试向量
-│  ├─ sync-push.schema.json
-│  ├─ sync-pull.schema.json
-│  └─ fixtures/                  # AC-01 ~ AC-07 的输入输出
+├─ server/                       # Spring Boot 3（计划中，未创建）
+├─ contracts/                    # 同步 DTO JSON Schema + 测试向量（计划中，未创建）
 ├─ docs/
-├─ prototype/
+├─ prototype/shots/              # 当前实现截图（旧静态原型已删除）
 └─ PRD.md
 ```
 
-`contracts/fixtures` 是客户端与服务端共同的验收基线：同一组事件输入必须得到同一份 XP、等级、到期时间。Java 端读同一批 JSON 做断言，防止两端规则漂移。
+`contracts/` 是后续同步阶段的验收基线：同一组事件输入必须得到同一份 XP、等级、到期时间。当前 MVP 阶段尚未创建，两端一致性依靠 `app/tests` 覆盖。
 
 ---
 
 ## 3. 客户端分层与依赖规则
 
 ```text
-pages ──► stores ──► commands ──► repository ──► SQLite
+pages ──► stores ──► commands ──► SQLite
   │                    │
   └──────► domain ◄────┘        （纯函数，无 IO）
 ```
@@ -197,12 +192,13 @@ CREATE TABLE task_step (
 );
 CREATE INDEX ix_task_step ON task_step(task_id, sort_order);
 
--- 技能系（牌组）
+-- 技能系（牌组；章节也是 deck，parent_id 指向技能系）
 CREATE TABLE deck (
   id                   TEXT PRIMARY KEY,
   name                 TEXT NOT NULL,
-  parent_id            TEXT,
-  new_card_daily_limit INTEGER NOT NULL DEFAULT 10,
+  parent_id            TEXT,                    -- 章节时指向所属技能系
+  builtin_id           TEXT,                    -- 内置技能系来源 ID
+  builtin_version      INTEGER NOT NULL DEFAULT 0,
   sort_order           INTEGER NOT NULL DEFAULT 0,
   created_at           INTEGER NOT NULL,
   updated_at           INTEGER NOT NULL,
@@ -225,14 +221,14 @@ CREATE TABLE card (
   updated_by TEXT NOT NULL,
   deleted_at INTEGER,
   rev        INTEGER NOT NULL DEFAULT 1,
-  is_favorite INTEGER NOT NULL DEFAULT 0   -- v3：收藏
+  is_favorite INTEGER NOT NULL DEFAULT 0,   -- v3：收藏
+  favorite_order INTEGER NOT NULL DEFAULT 0 -- 收藏夹拖拽排序
 );
 CREATE INDEX ix_card_deck ON card(deck_id, deleted_at);
 
 -- 记忆状态（派生 + 物化，便于查到期队列）
 CREATE TABLE memory_state (
   card_id          TEXT PRIMARY KEY,
-  skill_level      INTEGER NOT NULL DEFAULT 0,   -- 0..5
   last_interval_days REAL NOT NULL DEFAULT 0,
   due_at           INTEGER,
   schedule_id      TEXT,
@@ -243,7 +239,9 @@ CREATE TABLE memory_state (
   retrievability   REAL,                          -- 预留
   updated_at       INTEGER NOT NULL,
   first_reviewed_at        INTEGER,               -- v2：首次复习时间
-  first_review_local_date  TEXT                   -- v2：首次复习本地日期，用于每日新卡上限
+  first_review_local_date  TEXT,                  -- v2：首次复习本地日期
+  in_study_pool    INTEGER NOT NULL DEFAULT 1,    -- v8：是否在学习卡池
+  study_added_local_date TEXT                     -- v8：最近加入学习卡池的本地日期
 );
 CREATE INDEX ix_memory_due ON memory_state(due_at);
 CREATE INDEX ix_memory_first_new ON memory_state(first_review_local_date);
@@ -260,8 +258,6 @@ CREATE TABLE review (
   elapsed_days          REAL,
   scheduled_interval_days REAL,
   review_duration_ms    INTEGER,
-  level_before          INTEGER,
-  level_after           INTEGER,
   stability_before      REAL,
   stability_after       REAL,
   difficulty_before     REAL,
@@ -807,36 +803,41 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 ## 16. M1 / M2 实现状态（2026-11-29）
 
-已完成 `app/` 工程、数据层与讨伐页纵切：
+已完成 `app/` 工程、数据层与全部核心页面（截至 2026-12-01）：
 
 | 项 | 状态 |
 | --- | --- |
 | uni-app Vue3 + TS 工程 | 完成，H5 与 App 资源构建均通过 |
-| 领域层（XP / 等级 / 调度 / 统计） | 完成，纯 TS，无 `uni` 依赖 |
-| SQLite v1 schema + 迁移 + 串行写队列 | 完成 |
+| 领域层（XP / 等级 / 调度 / 统计） | 完成，纯 TS，无 `uni` 依赖；调度为 mvp/v2 |
+| SQLite schema v10 + 迁移 + 串行写队列 | 完成，含 v1→v10 迁移；新库不再创建未使用的 `deck.new_card_daily_limit`、`review.level_before/level_after`，旧库保留空列但代码不再读写 |
 | 任务完成 / 撤销补偿 | 完成，含负数事件与统计回退 |
-| 复习记录 / 同周期 XP 幂等 / 提前复习 | 完成 |
-| SQLite schema v7 | 完成，含 v1→v7 迁移、首次复习日期、复习本地日期、卡片收藏、收藏夹排序、章节排序、任务提醒/重复/步骤、任务标签 |
+| 复习记录 / 同周期 XP 幂等 / 提前复习 | 完成；技能系维度 XP 记录在 `action_event.deck_id` |
 | 导出 / 合并导入 / 替换导入 | 完成（数据层 + 「我的」页入口：剪贴板、文件回退、手动粘贴） |
 | H5 调试数据库 | 完成，`sql.js + localStorage`，已浏览器实测新增/完成/撤销/刷新持久化 |
-| 讨伐页真实交互 | 完成：真实列表、新增弹窗、三档难度、完成/撤销、XP toast、升级弹层 |
-| 任务编辑 / 删除 | 完成：标题、难度、截止日期、备注、tombstone 删除；重做沿用首次奖励防刷 |
-| 任务高级表单 / 多步骤 / 重复 | 完成：独立新增/编辑页、提醒时间（含自定义日期时间）、自定义重复间隔、步骤勾选、备注展示、重复任务生成下期实例 |
-| 拖拽排序 | 完成：未完成任务长按拖动（H5 鼠标长按同样可用）、收藏夹长按拖动；顺序落库 `task.sort_order` / `card.favorite_order`，拖拽中拦截误点击 |
-| 底部导航 | 完成：隐藏原生 tabBar，改用自定义悬浮胶囊 `components/TabBar.vue`；四个 tab 图标 + 文字，选中项实心圆，颜色由主题变量 `--ld-nav-*` 控制；讨伐/技能页固定 CTA 上移到胶囊上方 |
-| 本地提醒调度 | 完成：UTS 原生插件（Android AlarmManager/BroadcastReceiver/BOOT、iOS UNUserNotificationCenter）、精确取消、回退 uni.createPushMessage；未上真机验证 |
-| 技能库 / 复习页 | 完成：技能系列表、卡片新增、每日新卡上限、到期优先队列、三档评分、本轮总结、升级弹层 |
-| 卡片详情 / 编辑 / 删除 / 搜索筛选 | 完成：详情页、编辑、tombstone 删除、按题面/答案搜索、新卡/到期/薄弱/掌握/收藏筛选 |
-| 牌组编辑 / 删除 / 卡片收藏 | 完成：重命名、删除牌组（卡片 tombstone）、收藏切换 |
-| 章节层级 / 手动排序 | 完成：技能分支、卡片归组、章节改名/上下移/删除、卡片上下移、卡片移动分支 |
-| 学习计划设置 | 完成：每日新卡上限、每轮复习数量、目标保留率 |
-| 收藏夹 | 完成：跨技能系聚合、取消收藏、卡片详情跳转 |
+| 冒险任务页 | 完成：折叠头图、标签筛选、未来分区、已完成档案、长按拖拽、完成/撤销、升级弹层 |
+| 任务编辑 / 删除 | 完成：独立新增/编辑页、三档难度、截止日期、备注、标签、子步骤、提醒、重复、tombstone 删除 |
+| 技能首页 | 完成：训练入口、技能系列表、长按拖拽、搜索、内置库入口、收藏夹入口 |
+| 技能系详情 | 完成：统计、搜索筛选、章节折叠、卡片长按拖拽、卡片操作面板 |
+| 章节管理 | 完成：独立页面、章节长按拖拽、改名/删除、卡片归属 |
+| 内容编辑 | 完成：技能系内容编辑页、章节与卡片排序、跨章节移动 |
+| 内置技能系 | 完成：目录与详情、稳定去重、副本、内容更新 |
+| 卡片编辑 / 预览 | 完成：Markdown 编辑与预览、高亮/答案线/挖空/选择题工具条、图片（URL）与查看器 |
+| 选卡 / 学习 | 完成：独立选卡页、按章节分组、全选、顺选/随机、加入学习卡池 |
+| 复习页 | 完成：到期优先队列、技能系切换、评分固定底部、标记熟识、跳过、移出学习 |
+| 底部导航 | 完成：自定义悬浮胶囊 `components/TabBar.vue`，全局 `stores/tabNav.ts` 管理滑动指示器 |
+| 操作面板 | 完成：`components/pixel/ActionSheet.vue`，图标/纯文字两种样式，底部滑入滑出动画 |
+| 本地提醒调度 | 完成：UTS 原生插件（Android AlarmManager/BroadcastReceiver/BOOT、iOS UNUserNotificationCenter）、精确取消、权限诊断；未完成真机全量验证 |
+| 主题与字体 | 完成：米白复古 / 亮蓝 / 霓虹夜三套主题；纸页用 Fusion Pixel 子集，另两套用 Inter + Noto Sans SC 子集 |
+| 学习计划设置 | 完成：每日学习量、每轮复习数量、目标保留率 |
+| 收藏夹 | 完成：跨技能系聚合、长按拖拽排序、取消收藏、卡片预览跳转 |
 | 成长页 | 完成：真实等级、经验来源、30 天热力图、7 天 XP、技能掌握、到期统计 |
 | 数据备份 | 完成：剪贴板导出、文件回退、剪贴板/手动粘贴导入、合并幂等 |
-| 测试 | 21 个文件、95 个用例全部通过 |
+| 测试 | 27 个文件、118 个用例全部通过 |
 | 类型检查 | `tsc --noEmit` 通过 |
-| App 端 `plus.sqlite` 真机验证 | 用户已确认基础讨伐流程通过；plus.sqlite 性能与异常场景仍建议按清单补测 |
+| App 端 `plus.sqlite` 真机验证 | 用户已确认基础流程通过；字体、通知、导出分享与异常场景仍建议按清单补测 |
 | iOS 通知、导出分享、字体渲染 | **未做**，见 `docs/m0-device-verification.md` |
+| FSRS 调度（P1） | 未开始，当前为 mvp/v2 |
+| 云同步 M4（P1） | 未开始，仓库内没有 `server/` 与 `contracts/` |
 
 已处理的工具链兼容点（后续不要改回去）：
 
@@ -847,10 +848,10 @@ M3 阶段实测，超出先砍素材再砍字体。
 5. H5 的 `sql.js` 适配器必须放在 `#ifdef H5` 条件编译内，**否则 App 包会把 688 KB wasm 打进去**；已实测 `app-service.js` 不含 `initSqlJs`。
 6. App 基座的 JS 环境可能没有 `Intl`，时间层必须用 `typeof Intl` 守卫，并提供固定 UTC 偏移回退；否则 store 初始化会直接抛错，页面渲染再报 `character.level` undefined。
 7. App 端使用 `plus.sqlite` 必须在 `manifest.json` 的 `app-plus.modules` 中启用 `SQLite`，并使用自定义基座或云打包；标准基座可能不包含该模块。
-8. 本地提醒优先使用 `src/uni_modules/listdungeon-notify` UTS 原生插件（Kotlin/Swift 混编）：Android `AlarmManager + BroadcastReceiver + BOOT_COMPLETED`，iOS `UNUserNotificationCenter`，支持按 taskId 精确取消；回退到 `uni.createPushMessage`。UTS 插件需要 HBuilderX 4.25+、自定义基座和 `@dcloudio/uni-uts-v1` 编译器；Android 12+ 需要「闹钟和提醒」特殊权限，Android 13+ 需要 `POST_NOTIFICATIONS`。
+8. 本地提醒使用 `src/uni_modules/listdungeon-notify` UTS 原生插件（Kotlin/Swift 混编）：Android `AlarmManager + BroadcastReceiver + BOOT_COMPLETED`，iOS `UNUserNotificationCenter`，支持按 taskId 精确取消。**不再使用 `uni.createPushMessage` 兜底**（基座未打包 Push 时会弹模块缺失提示）。UTS 插件需要 HBuilderX 4.25+、自定义基座和 `@dcloudio/uni-uts-v1` 编译器；Android 12+ 需要「闹钟和提醒」特殊权限，Android 13+ 需要 `POST_NOTIFICATIONS`。
 
-下一阶段剩余 M2 工作：
+下一阶段待办：
 
-1. 本地提醒原生插件的真机验证与厂商省电策略适配。
-2. 像素组件补齐：系统大字体下的真机走查、更多空状态文案。
-3. 按 `docs/m0-device-verification.md` 补测通知、文件分享和字体风险。
+1. 按 `docs/m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
+2. 卡片编辑器支持光标处插入与本地图片。
+3. P1：FSRS 调度、云同步、等级称号。

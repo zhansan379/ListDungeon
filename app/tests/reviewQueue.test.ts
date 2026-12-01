@@ -49,13 +49,12 @@ describe('getReviewQueue', () => {
     const { db, deck } = await setupDeck();
     const [first] = await addCards(db, deck.id, 3);
 
-    let queue = await getReviewQueue(db, { now: T0, today: '2026-11-29' });
+    let queue = await getReviewQueue(db, { now: T0 });
     expect(queue).toHaveLength(0);
 
     await makeDue(db, first?.id ?? '');
     queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
-      today: '2026-11-29',
     });
     expect(queue).toHaveLength(1);
     expect(queue[0]?.card.id).toBe(first?.id);
@@ -72,7 +71,6 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0,
-      today: '2026-11-29',
       limit: 2,
     });
 
@@ -87,7 +85,6 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
-      today: '2026-11-29',
       limit: 2,
     });
 
@@ -104,7 +101,6 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
-      today: '2026-11-29',
       deckId: deck.id,
     });
 
@@ -149,7 +145,6 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
-      today: '2026-11-29',
     });
     expect(queue[0]?.card.id).toBe(card?.id);
     expect(queue[0]?.rewarded).toBe(false);

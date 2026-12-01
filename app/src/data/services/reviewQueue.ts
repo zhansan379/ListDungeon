@@ -18,7 +18,6 @@ export interface NewCardCandidate extends ReviewQueueItem {
 
 export interface ReviewQueueOptions {
   now: number;
-  today: string;
   limit?: number;
   deckId?: string;
 }

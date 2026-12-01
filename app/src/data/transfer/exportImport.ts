@@ -218,10 +218,10 @@ async function importReviews(
       `INSERT INTO review (
          id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
          local_date, elapsed_days, scheduled_interval_days, review_duration_ms,
-         level_before, level_after, stability_before, stability_after,
+         stability_before, stability_after,
          difficulty_before, difficulty_after, next_due_at,
          is_reward_eligible, algo_version, device_id
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         review.id,
         review.card_id,
@@ -233,8 +233,6 @@ async function importReviews(
         review.elapsed_days,
         review.scheduled_interval_days,
         review.review_duration_ms,
-        review.level_before,
-        review.level_after,
         review.stability_before,
         review.stability_after,
         review.difficulty_before,
@@ -357,14 +355,13 @@ async function importEntities(
     if (await localWins(tx, 'deck', deck)) continue;
     await tx.exec(
       `INSERT OR REPLACE INTO deck (
-         id, name, parent_id, new_card_daily_limit, builtin_id, builtin_version,
+         id, name, parent_id, builtin_id, builtin_version,
          sort_order, created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
       [
         deck.id,
         deck.name,
         deck.parent_id,
-        deck.new_card_daily_limit,
         deck.builtin_id ?? null,
         deck.builtin_version ?? 0,
         deck.sort_order,
