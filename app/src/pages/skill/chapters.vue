@@ -174,7 +174,6 @@ onShow(() => {
     </view>
 
     <text class="ld-title">章节管理</text>
-    <text class="chapters-hint">长按拖动排序，点按章节重命名或删除。</text>
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
@@ -261,14 +260,6 @@ onShow(() => {
 .chapters-page .bottom-bar {
   bottom: 0;
   z-index: 60;
-}
-
-.chapters-hint {
-  display: block;
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--ld-muted);
 }
 
 .chapter-list {

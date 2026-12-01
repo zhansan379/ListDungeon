@@ -71,7 +71,6 @@ onShow(() => {
 
     <text class="ld-title">收藏夹</text>
     <text class="ld-sub">从不同技能系里挑出来的重点卡片。</text>
-    <text v-if="items.length > 1" class="drag-hint">长按拖动排序</text>
 
     <view v-if="loading && items.length === 0" class="empty">
       正在加载收藏…
@@ -139,14 +138,6 @@ onShow(() => {
 
 .favorite-list {
   margin-top: 18px;
-}
-
-.drag-hint {
-  display: block;
-  margin-top: 6px;
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: var(--ld-disabled);
 }
 
 .favorite-row {

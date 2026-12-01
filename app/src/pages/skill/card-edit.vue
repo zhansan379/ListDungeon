@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
@@ -15,6 +15,7 @@ import type { DeckRow } from '@/data/rows';
 import { getCardDetail, getDeckDetail } from '@/data/services/skillService';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
+import { pickImageAsDataUrl } from '@/platform/image';
 import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 
@@ -34,8 +35,16 @@ const saving = ref(false);
 const error = ref('');
 const previewRevealed = ref(false);
 const activeField = ref<'front' | 'back'>('front');
+const frontCursor = ref(0);
+const backCursor = ref(0);
+const frontCursorKnown = ref(false);
+const backCursorKnown = ref(false);
 const showImage = ref(false);
 const imageUrl = ref('');
+const pickingImage = ref(false);
+
+const FRONT_MAX = 200000;
+const BACK_MAX = 200000;
 
 const charCount = computed(() => front.value.length + back.value.length);
 const canSave = computed(() => front.value.trim().length > 0 && !saving.value);
@@ -49,15 +58,87 @@ function goBack(): void {
   navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
-function insert(text: string, target: 'front' | 'back' = 'front'): void {
-  if (target === 'back') back.value += text;
-  else front.value += text;
+function valueOf(target: 'front' | 'back') {
+  return target === 'front' ? front : back;
+}
+
+function cursorOf(target: 'front' | 'back') {
+  return target === 'front' ? frontCursor : backCursor;
+}
+
+function cursorKnown(target: 'front' | 'back') {
+  return target === 'front' ? frontCursorKnown : backCursorKnown;
+}
+
+/** input / blur 都带 detail.cursor，用它记录光标，工具条插入才有位置可用。 */
+function trackCursor(
+  target: 'front' | 'back',
+  event: { detail?: { cursor?: number } },
+): void {
+  activeField.value = target;
+  const cursor = Number(event?.detail?.cursor);
+  if (!Number.isFinite(cursor) || cursor < 0) return;
+  cursorOf(target).value = Math.min(
+    Math.round(cursor),
+    valueOf(target).value.length,
+  );
+  cursorKnown(target).value = true;
+}
+
+function insert(text: string, target?: 'front' | 'back'): void {
+  const field = target ?? activeField.value;
+  const refValue = valueOf(field);
+  const limit = field === 'front' ? FRONT_MAX : BACK_MAX;
+  if (refValue.value.length + text.length > limit) {
+    uni.showToast({ title: '内容超出长度限制', icon: 'none' });
+    return;
+  }
+  // 只有正在编辑且光标位置已知的输入框才用光标；否则直接追加
+  const at =
+    activeField.value === field && cursorKnown(field).value
+      ? Math.min(cursorOf(field).value, refValue.value.length)
+      : refValue.value.length;
+  refValue.value =
+    refValue.value.slice(0, at) + text + refValue.value.slice(at);
+  cursorOf(field).value = at + text.length;
+  cursorKnown(field).value = true;
+  activeField.value = field;
   mode.value = 'edit';
 }
 
 function insertAtActive(text: string): void {
   insert(text, activeField.value);
 }
+
+// #ifdef H5
+/**
+ * H5 的 textarea 是真实 DOM，用户点选光标不一定触发 blur，
+ * 这里监听 selectionchange，保证工具条插入用的是当前光标。
+ */
+let detachSelectionSync: (() => void) | undefined;
+
+onMounted(() => {
+  const sync = () => {
+    const element = document.activeElement as HTMLTextAreaElement | null;
+    if (!element || element.tagName !== 'TEXTAREA') return;
+    const areas = Array.from(document.querySelectorAll('textarea'));
+    const index = areas.indexOf(element);
+    if (index !== 0 && index !== 1) return;
+    const field = index === 0 ? 'front' : 'back';
+    activeField.value = field;
+    cursorOf(field).value = Math.min(
+      element.selectionEnd,
+      valueOf(field).value.length,
+    );
+    cursorKnown(field).value = true;
+  };
+  document.addEventListener('selectionchange', sync);
+  detachSelectionSync = () =>
+    document.removeEventListener('selectionchange', sync);
+});
+
+onUnmounted(() => detachSelectionSync?.());
+// #endif
 
 function insertHighlight(): void {
   insertAtActive('==高亮==');
@@ -87,6 +168,28 @@ function confirmImage(): void {
   const url = imageUrl.value.trim();
   if (url) insertAtActive(`\n![图片](${url})\n`);
   showImage.value = false;
+}
+
+async function chooseLocalImage(): Promise<void> {
+  if (pickingImage.value) return;
+  pickingImage.value = true;
+  try {
+    const dataUrl = await pickImageAsDataUrl();
+    if (!dataUrl) return;
+    insertAtActive(`\n![图片](${dataUrl})\n`);
+    showImage.value = false;
+  } catch (errorValue) {
+    const message = messageOf(errorValue);
+    uni.showToast({
+      title:
+        message === 'IMAGE_TOO_LARGE'
+          ? '图片太大，换一张或先用链接'
+          : '图片读取失败',
+      icon: 'none',
+    });
+  } finally {
+    pickingImage.value = false;
+  }
 }
 
 async function save(): Promise<void> {
@@ -224,15 +327,19 @@ onLoad(async (options) => {
         v-model="front"
         class="editor-textarea is-front"
         placeholder="题面：支持 Markdown、==高亮==、{{挖空}}、- [x] 选择题"
-        :maxlength="4000"
+        :maxlength="FRONT_MAX"
         @focus="activeField = 'front'"
+        @input="trackCursor('front', $event)"
+        @blur="trackCursor('front', $event)"
       />
       <textarea
         v-model="back"
         class="editor-textarea is-back"
         placeholder="答案：可留空；补充解释写在这里"
-        :maxlength="8000"
+        :maxlength="BACK_MAX"
         @focus="activeField = 'back'"
+        @input="trackCursor('back', $event)"
+        @blur="trackCursor('back', $event)"
       />
       <text class="char-count">字符 {{ charCount }}</text>
     </view>
@@ -267,18 +374,23 @@ onLoad(async (options) => {
       title="插入图片"
       @close="showImage = false"
     >
-      <PixelInput
-        v-model="imageUrl"
-        placeholder="https://..."
-        :maxlength="500"
-        @confirm="confirmImage"
-      />
+      <PixelButton block :disabled="pickingImage" @click="chooseLocalImage"
+        >{{ pickingImage ? '处理中…' : '从相册选择' }}
+      </PixelButton>
+      <view class="image-link">
+        <PixelInput
+          v-model="imageUrl"
+          placeholder="粘贴图片链接 https://..."
+          :maxlength="500"
+          @confirm="confirmImage"
+        />
+      </view>
       <view class="modal-actions">
         <PixelButton variant="ghost" @click="showImage = false"
           >取消</PixelButton
         >
         <PixelButton :disabled="!imageUrl.trim()" @click="confirmImage"
-          >插入</PixelButton
+          >插入链接</PixelButton
         >
       </view>
     </PixelModal>
@@ -366,6 +478,10 @@ onLoad(async (options) => {
 .editor-body {
   display: flex;
   flex-direction: column;
+  margin-top: 10px;
+}
+
+.image-link {
   margin-top: 10px;
 }
 

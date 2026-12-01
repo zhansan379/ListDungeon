@@ -282,10 +282,6 @@ onShow(() => {
       </view>
     </view>
 
-    <text v-if="!query.trim() && decks.length > 1" class="drag-hint"
-      >长按拖动排序</text
-    >
-
     <PixelModal
       :visible="showRename"
       title="重命名技能系"
@@ -548,14 +544,6 @@ onShow(() => {
     var(--ld-drag-shadow),
     inset -2px -2px 0 var(--ld-bevel-dark),
     inset 2px 2px 0 var(--ld-bevel-light);
-}
-
-.drag-hint {
-  display: block;
-  margin-top: 4px;
-  text-align: center;
-  font-size: 10px;
-  color: var(--ld-faint);
 }
 
 .deck-bottom {

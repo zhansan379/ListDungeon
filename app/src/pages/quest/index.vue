@@ -544,9 +544,6 @@ onShow(() => {
         <view class="section">
           <view class="section-head">
             <text class="section-title">待完成</text>
-            <text v-if="!filtering && openTasks.length > 1" class="section-hint"
-              >长按拖动排序</text
-            >
             <text class="section-count">{{ filteredOpenTasks.length }}</text>
           </view>
 

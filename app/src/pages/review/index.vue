@@ -305,7 +305,6 @@ onShow(() => {
       v-if="started && current && !revealed && !finished"
       class="bottom-action"
     >
-      <text class="bottom-note">先回忆，再看答案</text>
       <PixelButton block @click="review.reveal()">查看答案</PixelButton>
     </view>
 
@@ -516,14 +515,6 @@ onShow(() => {
   padding: 9px 16px calc(10px + env(safe-area-inset-bottom));
   background-color: var(--ld-bg);
   border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
-.bottom-note {
-  display: block;
-  margin-bottom: 7px;
-  text-align: center;
-  font-size: 10px;
-  color: var(--ld-muted);
 }
 
 .rating-bar {
