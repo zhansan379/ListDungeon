@@ -16,7 +16,8 @@ import {
 } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
 import type { LevelInfo } from '@/domain/types';
-import { BUILTIN_DECKS, type BuiltinDeck } from '@/data/builtinDecks';
+import type { BuiltinDeck } from '@/data/builtinDecks';
+import { BUILTIN_DECK_META } from '@/data/builtinDeckMeta';
 import {
   getDeckDetail,
   listDeckSummaries,
@@ -59,7 +60,7 @@ export const useSkillStore = defineStore('skill', () => {
       );
       if (done?.value === '1') return;
 
-      for (const item of BUILTIN_DECKS) {
+      for (const item of BUILTIN_DECK_META) {
         const row = await database.read((tx) =>
           tx.get<{ id: string }>(
             `SELECT id FROM deck

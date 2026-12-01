@@ -58,6 +58,7 @@ const NAME_OVERRIDE = {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'flashcards', 'xiaolin-interview');
 const tsPath = join(root, 'app', 'src', 'data', 'builtinDecksXiaolin.ts');
+const metaPath = join(root, 'app', 'src', 'data', 'builtinDeckMeta.ts');
 
 function extractLinks(html) {
   const links = [];
@@ -152,6 +153,32 @@ async function main() {
       decks,
       source: indexUrl,
     }),
+    'utf8',
+  );
+
+  // 轻量元数据给 stores/skill.ts 做来源回填，避免把全量卡片打进技能首页 chunk。
+  const metaLines = decks.map(
+    (deck) =>
+      `  { id: ${JSON.stringify(deck.id)}, name: ${JSON.stringify(deck.name)}, version: ${deck.version ?? 1} },`,
+  );
+  await writeFile(
+    metaPath,
+    [
+      '/**',
+      ' * 内置牌组轻量元数据：只给 stores/skill.ts 做来源回填，',
+      ' * 完整卡片内容见 builtinDecksXiaolin.ts（按需加载）。',
+      ' */',
+      'export interface BuiltinDeckMeta {',
+      '  id: string;',
+      '  name: string;',
+      '  version: number;',
+      '}',
+      '',
+      'export const BUILTIN_DECK_META: BuiltinDeckMeta[] = [',
+      ...metaLines,
+      '];',
+      '',
+    ].join('\n'),
     'utf8',
   );
 

@@ -3,4 +3,5 @@ node_modules/
 unpackage/
 src/uni_modules/
 src/data/builtinDecksXiaolin.ts
+src/data/builtinDeckMeta.ts
 package-lock.json
