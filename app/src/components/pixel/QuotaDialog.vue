@@ -32,7 +32,7 @@ const message = computed(
 <template>
   <PixelModal :visible="visible" title="超出每日学习量" @close="emit('close')">
     <text class="quota-modal-text">{{ message }}</text>
-    <view class="modal-actions">
+    <view class="modal-actions quota-actions">
       <PixelButton variant="ghost" @click="emit('adjust')"
         >调整学习量</PixelButton
       >
@@ -40,3 +40,9 @@ const message = computed(
     </view>
   </PixelModal>
 </template>
+
+<style scoped>
+.quota-actions {
+  margin-top: 16px;
+}
+</style>
