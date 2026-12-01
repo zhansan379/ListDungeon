@@ -1,7 +1,7 @@
 {
     "name" : "ListDungeon",
     "appid" : "__UNI__57E060E",
-    "description" : "待办即讨伐，闪卡即技能",
+    "description" : "待办即冒险任务，闪卡即技能",
     "versionName" : "0.1.2",
     "versionCode" : 102,
     "transformPx" : false,

@@ -428,7 +428,7 @@ onShow(() => {
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="new-card-link" @click="openCreateCard"
-        >＋ 新建卡片</text
+        ><text class="icon-plus-inline">＋</text> 新建卡片</text
       >
     </view>
 
@@ -602,7 +602,7 @@ onShow(() => {
         </view>
       </view>
       <view class="sheet-item" @click="sheetAddChapter">
-        <view class="sheet-icon">＋</view>
+        <view class="sheet-icon"><text class="icon-plus-wide">＋</text></view>
         <view class="sheet-copy">
           <text class="sheet-title">新增章节</text>
         </view> </view

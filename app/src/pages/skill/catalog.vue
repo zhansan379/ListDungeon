@@ -140,10 +140,15 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
           class="catalog-add"
           :class="{ 'is-added': addedIds.includes(item.id) }"
           @click="addDeck(item)"
-          >{{
-            addedIds.includes(item.id) ? '✓' : addingId === item.id ? '…' : '＋'
-          }}</view
         >
+          <text
+            :class="{
+              'icon-plus-wide':
+                !addedIds.includes(item.id) && addingId !== item.id,
+            }"
+            >{{ addedIds.includes(item.id) ? '✓' : addingId === item.id ? '…' : '＋' }}</text
+          >
+        </view>
       </view>
 
       <view v-if="filteredDecks.length === 0" class="empty">

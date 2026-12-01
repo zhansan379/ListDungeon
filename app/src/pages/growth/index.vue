@@ -158,7 +158,7 @@ onShow(() => {
           完成第一个任务，或复习第一张技能卡，这里就会开始记录。
         </text>
         <PixelButton variant="ghost" block @click="goQuest">
-          去讨伐
+          去冒险
         </PixelButton>
       </view>
 

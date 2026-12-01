@@ -1,8 +1,10 @@
 const SCENERY = [
-  '/static/scenery/2.jpg',
-  '/static/scenery/3.jpg',
-  '/static/scenery/4.jpg',
+  '/static/scenery/fantasy-castle.jpg',
+  '/static/scenery/fantasy-knight.jpg',
+  '/static/scenery/fantasy-dungeon.jpg',
 ];
+
+const FALLBACK_SCENERY = SCENERY[0] as string;
 
 export const SCENERY_STORAGE_KEY = 'listdungeon.scenery';
 
@@ -19,7 +21,7 @@ export function sceneryForSession(): string {
   try {
     const stored = uni.getStorageSync(SCENERY_STORAGE_KEY);
     if (typeof stored === 'number' && stored >= 0 && stored < SCENERY.length) {
-      return SCENERY[stored] ?? '/static/scenery/2.jpg';
+      return SCENERY[stored] ?? FALLBACK_SCENERY;
     }
   } catch {
     // 存储不可用时退化为本次内存随机
@@ -31,5 +33,5 @@ export function sceneryForSession(): string {
   } catch {
     // 忽略存储失败
   }
-  return SCENERY[index] ?? '/static/scenery/2.jpg';
+  return SCENERY[index] ?? FALLBACK_SCENERY;
 }

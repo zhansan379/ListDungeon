@@ -168,7 +168,9 @@ onShow(() => {
         placeholder="搜索技能系"
         :maxlength="40"
       />
-      <view class="new-btn" @click="showCreate = true">＋</view>
+      <view class="new-btn" @click="showCreate = true"
+        ><text class="icon-plus-wide">＋</text></view
+      >
     </view>
 
     <view class="list-head">
@@ -288,7 +290,9 @@ onShow(() => {
     <view v-if="showCreate" class="sheet-mask" @click="showCreate = false" />
     <view v-if="showCreate" class="sheet">
       <view class="sheet-item" @click="createEmptyDeck">
-        <view class="sheet-icon">＋</view>
+        <view class="sheet-icon"
+          ><text class="icon-plus-wide">＋</text></view
+        >
         <view class="sheet-copy">
           <text class="sheet-title">新建技能系</text>
           <text class="sheet-desc">创建一个空技能系</text>

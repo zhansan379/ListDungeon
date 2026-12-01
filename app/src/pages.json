@@ -3,7 +3,7 @@
     {
       "path": "pages/quest/index",
       "style": {
-        "navigationBarTitleText": "讨伐"
+        "navigationBarTitleText": "冒险任务"
       }
     },
     {
@@ -82,7 +82,7 @@
     "list": [
       {
         "pagePath": "pages/quest/index",
-        "text": "讨伐"
+        "text": "冒险任务"
       },
       {
         "pagePath": "pages/skill/index",

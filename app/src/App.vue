@@ -30,22 +30,10 @@ function startReminderSync(): void {
     });
 }
 
-/** 兼容旧的 uni.createPushMessage 点击事件；原生插件的点击走 intent。 */
-function setupPushClick(): void {
-  const push = currentPlus()?.push;
-  if (!push) return;
-  try {
-    push.addEventListener('click', (message: any) => {
-      handleReminderClick(message?.payload);
-    });
-  } catch {
-    // 推送模块不可用时忽略
-  }
-}
-
 /**
  * 原生通知点击后，Android 会把 taskId 放进启动 intent。
  * 读出后立刻清理，避免每次前后台切换重复跳转。
+ * 注意：项目已不再使用 plus.push，避免基座没打包 Push 模块时弹警告。
  */
 function consumeNativeReminderIntent(): void {
   const plus = currentPlus();
@@ -65,7 +53,6 @@ function consumeNativeReminderIntent(): void {
 function appReady(): void {
   probeNativeReminder();
   initReminderChannel();
-  setupPushClick();
   startReminderSync();
   setTimeout(consumeNativeReminderIntent, 600);
 }
@@ -140,11 +127,20 @@ uni-page-body {
   background-color: var(--ld-bg);
 }
 
-/* 英文/数字用 Inter，中文用 Noto Sans SC 子集（GB2312 一级字 + 项目文案），
-   避免各平台落到雅黑/思源后字重差异过大。 */
+/* 像素字体：Fusion Pixel 12px（OFL），子集包含项目文案 + GB2312 一级常用字。
+   像素字形不合成粗体/斜体，避免浏览器加粗后糊成灰边。 */
+@font-face {
+  font-family: 'Fusion Pixel';
+  src: url('./assets/fonts/FusionPixel-12px-subset.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* 亮蓝 / 霓虹夜沿用之前的 Inter + Noto Sans SC */
 @font-face {
   font-family: 'Inter';
-  src: url('./static/fonts/Inter-subset.woff2') format('woff2');
+  src: url('./assets/fonts/Inter-subset.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -152,7 +148,7 @@ uni-page-body {
 
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('./static/fonts/NotoSansSC-subset.woff2') format('woff2');
+  src: url('./assets/fonts/NotoSansSC-subset.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -162,8 +158,11 @@ page {
   background-color: var(--ld-bg);
   color: var(--ld-ink);
   font-family:
-    'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    'Fusion Pixel', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
     sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: none;
+  text-rendering: geometricPrecision;
   overflow-x: hidden;
 }
 
@@ -183,6 +182,7 @@ input,
 textarea,
 button {
   box-sizing: border-box;
+  font-family: inherit;
 }
 
 .ld-page {

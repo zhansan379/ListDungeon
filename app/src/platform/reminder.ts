@@ -119,7 +119,9 @@ export function androidNotifyState(): AndroidNotifyState {
     const Context = plus.android.importClass('android.content.Context');
     const manager = main.getSystemService(Context.NOTIFICATION_SERVICE);
     plus.android.importClass(manager);
-    state.notifications = Boolean(manager.areNotificationsEnabled());
+    const enabled = manager.areNotificationsEnabled();
+    // plus.android 取不到方法时会给 undefined，别把它当成「已关闭」
+    state.notifications = typeof enabled === 'boolean' ? enabled : null;
   } catch {
     state.notifications = null;
   }
@@ -131,13 +133,71 @@ export function androidNotifyState(): AndroidNotifyState {
       const Context = plus.android.importClass('android.content.Context');
       const alarms = main.getSystemService(Context.ALARM_SERVICE);
       plus.android.importClass(alarms);
-      state.exact = Boolean(alarms.canScheduleExactAlarms());
+      const allowed = alarms.canScheduleExactAlarms();
+      state.exact = typeof allowed === 'boolean' ? allowed : null;
     }
   } catch {
     state.exact = null;
   }
 
   return state;
+}
+
+/** 打开系统「通知」设置页；失败时退到应用详情页。 */
+export function openNotificationSettings(): boolean {
+  const plus = (globalThis as { plus?: any }).plus;
+  if (!plus?.android) return false;
+  try {
+    const main = plus.android.runtimeMainActivity();
+    const Intent = plus.android.importClass('android.content.Intent');
+    const Settings = plus.android.importClass('android.provider.Settings');
+    const intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+    intent.putExtra(
+      'android.provider.extra.APP_PACKAGE',
+      main.getPackageName(),
+    );
+    main.startActivity(intent);
+    return true;
+  } catch {
+    return openAppDetailsSettings();
+  }
+}
+
+/** 打开系统「闹钟和提醒」特殊权限页（Android 12+）。 */
+export function openExactAlarmSettings(): boolean {
+  const plus = (globalThis as { plus?: any }).plus;
+  if (!plus?.android) return false;
+  try {
+    const main = plus.android.runtimeMainActivity();
+    const Intent = plus.android.importClass('android.content.Intent');
+    const Settings = plus.android.importClass('android.provider.Settings');
+    const Uri = plus.android.importClass('android.net.Uri');
+    const action = Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM;
+    if (!action) return openNotificationSettings();
+    const intent = new Intent(action);
+    intent.setData(Uri.parse(`package:${main.getPackageName()}`));
+    main.startActivity(intent);
+    return true;
+  } catch {
+    return openNotificationSettings();
+  }
+}
+
+function openAppDetailsSettings(): boolean {
+  const plus = (globalThis as { plus?: any }).plus;
+  if (!plus?.android) return false;
+  try {
+    const main = plus.android.runtimeMainActivity();
+    const Intent = plus.android.importClass('android.content.Intent');
+    const Settings = plus.android.importClass('android.provider.Settings');
+    const Uri = plus.android.importClass('android.net.Uri');
+    const intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+    intent.setData(Uri.parse(`package:${main.getPackageName()}`));
+    main.startActivity(intent);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function readLedger(db: AppDatabase): Promise<Record<string, number>> {
@@ -216,7 +276,7 @@ function scheduleAppReminder(task: ReminderTask): Promise<boolean> {
     try {
       nativeNotify?.schedule({
         id: task.id,
-        title: '讨伐提醒',
+        title: '冒险任务提醒',
         body: task.title.slice(0, 60),
         timestamp: task.remindAt,
         taskId: task.id,
@@ -263,7 +323,7 @@ async function scheduleH5Reminder(
   const timer = setTimeout(() => {
     h5Timers.delete(task.id);
     try {
-      const notification = new Notification('讨伐提醒', {
+      const notification = new Notification('冒险任务提醒', {
         body: task.title.slice(0, 60),
         tag: task.id,
       });
@@ -375,10 +435,16 @@ export function syncReminders(
   return syncPromise;
 }
 
-export async function scheduleTestReminder(): Promise<{
+export interface TestReminderResult {
   ok: boolean;
   message: string;
-}> {
+  /** 需要用户去系统里打开通知权限 */
+  needsPermission?: boolean;
+  /** 需要用户去系统里打开「闹钟和提醒」权限 */
+  needsExactAlarm?: boolean;
+}
+
+export async function scheduleTestReminder(): Promise<TestReminderResult> {
   if (nativeUsable) {
     if (!probeNativeReminder()) {
       return {
@@ -391,13 +457,6 @@ export async function scheduleTestReminder(): Promise<{
     // 先申请权限，再读系统状态（首次点击时权限弹窗还没结束）
     initReminderChannel();
     const state = androidNotifyState();
-    if (state.notifications === false) {
-      return {
-        ok: false,
-        message:
-          '系统通知权限未开启：请在弹窗或系统设置里允许 ListDungeon 通知，再点一次测试',
-      };
-    }
 
     const ok = await new Promise<boolean>((resolve) => {
       try {
@@ -427,12 +486,26 @@ export async function scheduleTestReminder(): Promise<{
       };
     }
 
+    if (state.notifications === false) {
+      return {
+        ok: true,
+        needsPermission: true,
+        message: '提醒已排入系统，但通知权限未开启：请打开通知权限后再试一次',
+      };
+    }
+
+    if (state.exact === false) {
+      return {
+        ok: true,
+        needsExactAlarm: true,
+        message:
+          '已安排 3 秒后提醒；未开启「闹钟和提醒」权限，到点可能延迟几分钟',
+      };
+    }
+
     return {
       ok: true,
-      message:
-        state.exact === false
-          ? '已安排 3 秒后提醒；未开启「闹钟和提醒」权限，到点可能延迟几分钟'
-          : '已安排 3 秒后提醒（可退到后台，3 秒内应收到）',
+      message: '已安排 3 秒后提醒（可退到后台，3 秒内应收到）',
     };
   }
 

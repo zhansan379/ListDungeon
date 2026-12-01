@@ -262,7 +262,7 @@ class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != "com.listdungeon.notify.REMINDER") return
     val id = intent.getStringExtra("id") ?: return
-    val title = intent.getStringExtra("title") ?: "讨伐提醒"
+    val title = intent.getStringExtra("title") ?: "冒险任务提醒"
     val body = intent.getStringExtra("body") ?: ""
     val taskId = intent.getStringExtra("taskId") ?: ""
 

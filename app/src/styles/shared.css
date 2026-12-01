@@ -272,6 +272,24 @@
   border-color: var(--ld-danger);
 }
 
+/* 像素字体的 + 号在字身中偏左偏下，图标按钮里单独微调 */
+.icon-plus,
+.icon-minus {
+  display: block;
+  transform: translate(0.05em, -0.09em);
+}
+
+/* 全角 ＋ 比半角 + 更高，向上微调少一点 */
+.icon-plus-wide {
+  display: block;
+  transform: translate(0.05em, -0.04em);
+}
+
+.icon-plus-inline {
+  display: inline-block;
+  transform: translate(0.05em, -0.04em);
+}
+
 /* 悬浮自定义底栏：页面留出空间，固定底栏上移到胶囊上方 */
 .ld-page.has-tabbar {
   padding-bottom: 112px;

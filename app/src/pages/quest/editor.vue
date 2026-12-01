@@ -428,7 +428,7 @@ onUnmounted(() => {
     <view class="editor-head">
       <text class="head-action" @click="goBack">取消</text>
       <text class="head-title">{{
-        mode === 'create' ? '新增讨伐' : '编辑任务'
+        mode === 'create' ? '新增冒险任务' : '编辑任务'
       }}</text>
       <text
         class="head-action is-strong"
@@ -451,7 +451,7 @@ onUnmounted(() => {
         <input
           v-model="title"
           class="form-input"
-          placeholder="要讨伐什么？"
+          placeholder="要完成什么？"
           :maxlength="60"
         />
       </view>
@@ -468,7 +468,7 @@ onUnmounted(() => {
 
       <view class="form-section section-subtasks">
         <view class="field-head">
-          <text class="field-label is-inline">子讨伐</text>
+          <text class="field-label is-inline">子任务</text>
           <text v-if="steps.length" class="field-count"
             >{{ steps.length }} 步</text
           >
@@ -490,7 +490,9 @@ onUnmounted(() => {
             <text class="step-remove" @click="removeStep(index)">×</text>
           </view>
           <view class="add-row">
-            <view class="add-icon" @click="addStep">+</view>
+            <view class="add-icon" @click="addStep"
+              ><text class="icon-plus">+</text></view
+            >
             <input
               v-model="stepDraft"
               class="add-input"
@@ -560,9 +562,13 @@ onUnmounted(() => {
           <view class="custom-repeat-row">
             <text class="custom-label">每</text>
             <view class="stepper">
-              <text class="step-btn" @click="adjustCustomInterval(-1)">−</text>
+              <text class="step-btn" @click="adjustCustomInterval(-1)"
+                ><text class="icon-minus">−</text></text
+              >
               <text class="step-value">{{ customInterval }}</text>
-              <text class="step-btn" @click="adjustCustomInterval(1)">＋</text>
+              <text class="step-btn" @click="adjustCustomInterval(1)"
+                ><text class="icon-plus-wide">＋</text></text
+              >
             </view>
             <view class="unit-row">
               <view
@@ -612,7 +618,9 @@ onUnmounted(() => {
             </text>
           </view>
           <view class="add-row">
-            <view class="add-icon" @click="addTag">+</view>
+            <view class="add-icon" @click="addTag"
+              ><text class="icon-plus">+</text></view
+            >
             <input
               v-model="tagDraft"
               class="add-input"
@@ -728,7 +736,7 @@ onUnmounted(() => {
 }
 
 .form-card {
-  padding: 2px 12px 10px;
+  padding: 2px 12px 6px;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
@@ -834,7 +842,7 @@ onUnmounted(() => {
 }
 
 .tag-card {
-  padding-bottom: 12px;
+  padding-bottom: 6px;
 }
 
 .tag-list {
@@ -860,7 +868,7 @@ onUnmounted(() => {
 .add-row {
   display: flex;
   align-items: center;
-  padding: 10px 0;
+  padding: 4px 0;
 }
 
 .add-icon {
@@ -881,7 +889,7 @@ onUnmounted(() => {
 
 .add-input {
   flex: 1;
-  height: 34px;
+  height: 30px;
   font-size: 13px;
   color: var(--ld-ink);
 }
@@ -927,10 +935,12 @@ onUnmounted(() => {
 }
 
 .step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 26px;
-  text-align: center;
-  line-height: 22px;
+  line-height: 1;
   font-size: 15px;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);

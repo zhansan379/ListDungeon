@@ -10,6 +10,8 @@ import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
 import {
+  openExactAlarmSettings,
+  openNotificationSettings,
   probeNativeReminder,
   reminderSupportText,
   scheduleTestReminder,
@@ -32,8 +34,13 @@ const pending = ref(0);
 const busy = ref<'' | 'export' | 'import'>('');
 const dataMessage = ref('');
 const reminderNotice = ref('');
+const showReminderHelp = ref(false);
+const reminderNeedsPermission = ref(false);
+const reminderNeedsExactAlarm = ref(false);
 const showImport = ref(false);
 const importText = ref('');
+
+const onApp = typeof (globalThis as { plus?: unknown }).plus !== 'undefined';
 
 const settingsStore = useSettingsStore();
 const theme = usePageTheme();
@@ -65,6 +72,36 @@ function setRetention(value: number): void {
 async function testLocalReminder(): Promise<void> {
   const result = await scheduleTestReminder();
   reminderNotice.value = result.message;
+  reminderNeedsPermission.value = Boolean(result.needsPermission);
+  reminderNeedsExactAlarm.value = Boolean(result.needsExactAlarm);
+  showReminderHelp.value = Boolean(
+    result.needsPermission || result.needsExactAlarm,
+  );
+}
+
+/** 用户主动点「通知设置」：两个入口都给出，按需跳转。 */
+function openReminderHelp(): void {
+  reminderNeedsPermission.value = true;
+  reminderNeedsExactAlarm.value = onApp;
+  showReminderHelp.value = true;
+}
+
+function goNotificationSettings(): void {
+  if (!openNotificationSettings()) {
+    reminderNotice.value =
+      '无法自动打开设置，请手动进入「设置 → 应用 → ListDungeon → 通知」开启';
+    return;
+  }
+  showReminderHelp.value = false;
+}
+
+function goExactAlarmSettings(): void {
+  if (!openExactAlarmSettings()) {
+    reminderNotice.value =
+      '无法自动打开设置，请手动进入「设置 → 应用 → 特殊权限 → 闹钟和提醒」开启';
+    return;
+  }
+  showReminderHelp.value = false;
 }
 
 function platformSummary(): string {
@@ -298,9 +335,13 @@ onShow(() => {
           <text class="setting-hint">1–100 张</text>
         </view>
         <view class="stepper">
-          <text class="step-btn" @click="adjustRound(-1)">−</text>
+          <text class="step-btn" @click="adjustRound(-1)"
+            ><text class="icon-minus">−</text></text
+          >
           <text class="step-value">{{ settings.reviewRoundLimit }}</text>
-          <text class="step-btn" @click="adjustRound(1)">＋</text>
+          <text class="step-btn" @click="adjustRound(1)"
+            ><text class="icon-plus-wide">＋</text></text
+          >
         </view>
       </view>
 
@@ -327,7 +368,12 @@ onShow(() => {
           <text class="setting-label">本地提醒</text>
           <text class="setting-hint">{{ reminderSupportText() }}</text>
         </view>
-        <text class="reminder-test" @click="testLocalReminder">测试提醒</text>
+        <view class="reminder-actions">
+          <text v-if="onApp" class="reminder-test" @click="openReminderHelp"
+            >通知设置</text
+          >
+          <text class="reminder-test" @click="testLocalReminder">测试提醒</text>
+        </view>
       </view>
 
       <text v-if="reminderNotice" class="data-message">{{
@@ -402,6 +448,37 @@ onShow(() => {
           @click="submitImport"
         >
           {{ busy === 'import' ? '导入中…' : '合并导入' }}
+        </PixelButton>
+      </view>
+    </PixelModal>
+
+    <PixelModal
+      :visible="showReminderHelp"
+      title="通知与提醒权限"
+      @close="showReminderHelp = false"
+    >
+      <text class="backup-hint">
+        收不到提醒时，请允许 ListDungeon
+        发送通知；Android 12 以上还需允许「闹钟和提醒」，否则到点可能延迟几分钟。
+      </text>
+      <view class="reminder-modal-actions">
+        <PixelButton
+          v-if="reminderNeedsPermission"
+          block
+          @click="goNotificationSettings"
+        >
+          去开启通知权限
+        </PixelButton>
+        <PixelButton
+          v-if="reminderNeedsExactAlarm"
+          variant="ghost"
+          block
+          @click="goExactAlarmSettings"
+        >
+          去开启闹钟权限
+        </PixelButton>
+        <PixelButton variant="ghost" block @click="showReminderHelp = false">
+          稍后
         </PixelButton>
       </view>
     </PixelModal>
@@ -543,11 +620,32 @@ onShow(() => {
   color: var(--ld-accent);
 }
 
+.reminder-actions {
+  display: flex;
+  align-items: center;
+}
+
+.reminder-actions .reminder-test + .reminder-test {
+  margin-left: 12px;
+}
+
+.reminder-modal-actions {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+}
+
+.reminder-modal-actions > * + * {
+  margin-top: 8px;
+}
+
 .step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
-  text-align: center;
-  line-height: 24px;
+  line-height: 1;
   font-size: 16px;
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);

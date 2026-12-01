@@ -216,12 +216,12 @@ watch(
   },
 );
 
-/** 每次进入讨伐页随机换一句，避免连续两句重复。 */
+/** 每次进入冒险任务页随机换一句，避免连续两句重复。 */
 const MOTTOS = [
   '今天先完成一件小事。',
   '先做五分钟，剩下的会自己动起来。',
   '进度不是速度，是别停下。',
-  '一次只讨伐一个目标。',
+  '一次只专注一个目标。',
   '完成得丑，也比半途而废强。',
   '把大目标拆成今天能做的一步。',
   '现在开始，永远比等会儿早。',
@@ -361,10 +361,12 @@ onShow(() => {
     <view class="quest-nav">
       <view class="quest-nav-bg" :style="navBgStyle" />
       <view class="quest-nav-inner">
-        <text class="quest-nav-title" :style="navTitleStyle">讨伐</text>
+        <text class="quest-nav-title" :style="navTitleStyle">冒险任务</text>
         <view class="quest-nav-actions" :style="navTitleStyle">
           <text class="quest-nav-level">Lv.{{ character.level.level }}</text>
-          <view class="quest-nav-add" @click="openAddDialog">+</view>
+          <view class="quest-nav-add" @click="openAddDialog"
+            ><text class="icon-plus">+</text></view
+          >
         </view>
       </view>
     </view>
@@ -382,16 +384,18 @@ onShow(() => {
     <view class="quest-hero-copy">
       <view class="hero-top">
         <text class="hero-eyebrow" :style="fadeStyle"
-          >QUESTS / 待讨伐 {{ openTasks.length
+          >待完成 {{ openTasks.length
           }}{{ futureTasks.length ? ` · 未来 ${futureTasks.length}` : '' }} ·
-          已讨伐 {{ doneTasks.length }}</text
+          已完成 {{ doneTasks.length }}</text
         >
         <view class="quest-add" @click="openAddDialog">
-          <view class="quest-add-icon">+</view>
-          <text class="quest-add-text">发起讨伐</text>
+          <view class="quest-add-icon"
+            ><text class="icon-plus">+</text></view
+          >
+          <text class="quest-add-text">接受委托</text>
         </view>
       </view>
-      <text class="hero-title" :style="titleStyle">讨伐</text>
+      <text class="hero-title" :style="titleStyle">冒险任务</text>
       <text class="hero-sub" :style="fadeStyle">{{ motto }}</text>
       <view class="chip-row hero-chips" :style="fadeStyle">
         <text class="chip">Lv.{{ character.level.level }}</text>
@@ -437,7 +441,7 @@ onShow(() => {
       <view v-else class="sections">
         <view class="section">
           <view class="section-head">
-            <text class="section-title">待讨伐</text>
+            <text class="section-title">待完成</text>
             <text v-if="openTasks.length > 1" class="section-hint"
               >长按拖动排序</text
             >
@@ -488,7 +492,7 @@ onShow(() => {
           </view>
 
           <view v-if="openTasks.length === 0" class="empty-small">
-            没有待办。点下面「＋ 发起讨伐」，写下第一件事。
+            没有待办。点下面「＋ 接受委托」，写下第一件事。
           </view>
         </view>
 
@@ -534,7 +538,7 @@ onShow(() => {
 
         <view v-if="doneTasks.length > 0" class="section">
           <view class="section-head">
-            <text class="section-title">已讨伐</text>
+            <text class="section-title">已完成</text>
             <text class="section-count">{{ doneTasks.length }}</text>
           </view>
 
@@ -594,7 +598,7 @@ onShow(() => {
           </text>
         </view>
         <PixelButton block @click="quest.dismissLevelUp()"
-          >继续讨伐</PixelButton
+          >继续冒险</PixelButton
         >
       </view>
     </view>
@@ -742,7 +746,7 @@ onShow(() => {
 
 .hero-eyebrow {
   font-size: 10px;
-  letter-spacing: 2px;
+  letter-spacing: 1px;
   color: rgba(255, 255, 255, 0.85);
 }
 
@@ -836,6 +840,7 @@ onShow(() => {
   line-height: 1;
   color: var(--ld-add-ink);
   background-color: var(--ld-add-circle);
+  border: 1px solid var(--ld-muted);
   border-radius: 999px;
 }
 

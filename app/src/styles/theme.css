@@ -251,7 +251,7 @@ body,
   color: #4357f8;
 }
 
-/* 亮蓝主题：新增/编辑讨伐表单改成参考图的白色圆角卡片 */
+/* 亮蓝主题：新增/编辑冒险任务表单改成参考图的白色圆角卡片 */
 .theme-adaptly .editor-page .field-label {
   margin: 14px 0 6px;
   font-size: 14px;
@@ -292,7 +292,7 @@ body,
 }
 
 .theme-adaptly .editor-page .form-card {
-  padding: 6px 14px 12px;
+  padding: 6px 14px 8px;
 }
 
 /* 子任务 / 标签区域收一点上下留白 */
@@ -309,13 +309,13 @@ body,
 
 .theme-adaptly .editor-page .section-subtasks .form-card,
 .theme-adaptly .editor-page .section-tags .form-card {
-  padding-top: 4px;
-  padding-bottom: 6px;
+  padding-top: 2px;
+  padding-bottom: 4px;
 }
 
 .theme-adaptly .editor-page .section-subtasks .add-row,
 .theme-adaptly .editor-page .section-tags .add-row {
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 .theme-adaptly .editor-page .section-tags .form-hint {
@@ -439,4 +439,212 @@ body,
   --ld-add-bg: #232847;
   --ld-add-circle: #2c3159;
   --ld-add-ink: #edf0ff;
+}
+
+/* ============================================================
+ * 纸页主题 · 冒险任务页：羊皮纸 / 古典档案
+ * 只作用于纸页主题，亮蓝与霓虹夜保持原样。
+ * ============================================================ */
+
+.theme-paper {
+  --ld-parchment-line: rgba(111, 88, 56, 0.2);
+}
+
+/* 页面底色：桌面上露出两侧时也是一张旧纸 */
+.theme-paper .quest-page {
+  background-color: #e6d3aa;
+  background-image:
+    radial-gradient(
+      120% 60% at 50% 100%,
+      rgba(118, 92, 55, 0.12),
+      rgba(118, 92, 55, 0) 62%
+    ),
+    url('../assets/textures/parchment-bg.jpg');
+  background-size:
+    auto,
+    cover;
+  background-repeat: no-repeat, no-repeat;
+}
+
+/* 列表承载面板：自然内页 + 带内缘渐隐的九宫格边框 */
+/* 纸页主题让面板一直铺到页面最底部，边框压在悬浮底栏下方 */
+.theme-paper .quest-page.has-tabbar {
+  padding-bottom: 0;
+}
+
+.theme-paper .quest-page .quest-sheet {
+  min-height: calc(100vh - 27vh);
+  padding-bottom: 132px;
+  background-color: #e8d5ae;
+  background-image:
+    url('../assets/textures/compass-rose.svg'),
+    radial-gradient(
+      112% 46% at 50% 0%,
+      rgba(255, 252, 240, 0.3),
+      rgba(255, 252, 240, 0) 64%
+    ),
+    url('../assets/textures/parchment-bg.jpg');
+  background-size:
+    140px 140px,
+    auto,
+    cover;
+  background-position:
+    right 28px bottom 120px,
+    center top,
+    center;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  padding-top: 28px;
+  padding-right: 30px;
+  padding-left: 30px;
+  border-radius: 0;
+  box-shadow: 0 -12px 30px rgba(24, 18, 10, 0.22);
+}
+
+/* 内容压在纸张纹理与罗盘水印之上 */
+.theme-paper .quest-page .quest-sheet > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 九宫格边框：内缘带 alpha 渐隐，直接过渡到内页 */
+.theme-paper .quest-page .quest-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 22px solid transparent;
+  border-image: url('../assets/textures/parchment-border-fade.webp') 100 /
+    22px / 0 stretch;
+  pointer-events: none;
+}
+
+/* 拉动条改成装订线 */
+.theme-paper .quest-page .sheet-grip {
+  width: 56px;
+  height: 1px;
+  margin-bottom: 14px;
+  background-color: transparent;
+  border-top: 1px dashed rgba(111, 88, 56, 0.5);
+  border-radius: 0;
+  opacity: 0.75;
+}
+
+/* 等级经验块：档案标签牌 */
+.theme-paper .quest-page .sheet-progress {
+  margin: 6px 0 6px;
+  padding: 10px 12px 9px;
+  background-color: rgba(255, 252, 243, 0.5);
+  border: 1px solid var(--ld-parchment-line);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 1px 0 rgba(111, 88, 56, 0.08);
+}
+
+.theme-paper .quest-page .sheet-progress-label {
+  letter-spacing: 1px;
+}
+
+/* 分区标题：左侧档案索引条 + 双线分隔 */
+.theme-paper .quest-page .section-head {
+  padding: 0 0 7px 9px;
+  border-bottom: 3px double rgba(83, 68, 46, 0.42);
+  border-left: 3px solid rgba(107, 127, 99, 0.55);
+}
+
+.theme-paper .quest-page .section-title {
+  letter-spacing: 0.5px;
+}
+
+/* 数量做成页码框 */
+.theme-paper .quest-page .section-count {
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+  background-color: rgba(255, 252, 243, 0.55);
+  border: 1px solid rgba(111, 88, 56, 0.3);
+  border-radius: 2px;
+}
+
+.theme-paper .quest-page .section-hint {
+  color: rgba(111, 88, 56, 0.6);
+}
+
+/* 条目：档案纸上的横线，不用重卡片 */
+.theme-paper .quest-page .task-row {
+  border-bottom: 1px solid rgba(111, 88, 56, 0.18);
+}
+
+.theme-paper .quest-page .task-note {
+  color: rgba(74, 62, 42, 0.76);
+}
+
+.theme-paper .quest-page .task-row.is-done {
+  background-image: linear-gradient(
+    90deg,
+    rgba(111, 88, 56, 0.035),
+    rgba(111, 88, 56, 0)
+  );
+}
+
+.theme-paper .quest-page .check {
+  background-color: rgba(255, 253, 247, 0.78);
+  border-color: rgba(59, 58, 54, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+/* 标签做成旧档案贴纸 */
+.theme-paper .quest-page .quest-sheet .chip {
+  background-color: rgba(255, 252, 243, 0.62);
+  border-color: rgba(111, 88, 56, 0.3);
+  border-radius: 2px;
+  color: #6c6355;
+}
+
+/* 顶部导航：纸张底 + 细描边 */
+.theme-paper .quest-page .quest-nav-bg {
+  background-color: rgba(235, 217, 182, 0.98);
+  background-image: url('../assets/textures/parchment-bg.jpg');
+  background-size: cover;
+  background-position: center 40%;
+  border-bottom: 1px solid rgba(111, 88, 56, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.theme-paper .quest-page .quest-nav-add {
+  border-radius: 2px;
+  box-shadow: 1px 1px 0 rgba(59, 58, 54, 0.22);
+}
+
+/* 接受委托：纸质档案签 */
+.theme-paper .quest-page .quest-add {
+  background-color: rgba(250, 245, 233, 0.92);
+  border: 1px solid rgba(59, 58, 54, 0.35);
+  border-radius: 3px;
+  box-shadow: 1px 2px 0 rgba(59, 58, 54, 0.16);
+}
+
+.theme-paper .quest-page .quest-add-icon {
+  background-color: #fbf7ed;
+  border: 1px solid rgba(59, 58, 54, 0.55);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.theme-paper .quest-page .quest-add-text {
+  letter-spacing: 0.5px;
+}
+
+/* 亮蓝 / 霓虹夜：恢复之前的 Inter + Noto Sans SC，只有纸页主题用像素字体。
+   类挂在页面根节点上（App 端没有全局 body），所以这里不能只写 body.theme-*。 */
+.theme-adaptly,
+.theme-adaptly uni-page-body,
+.theme-neon,
+.theme-neon uni-page-body {
+  font-family:
+    'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui,
+    sans-serif;
+  font-synthesis: weight style;
+  -webkit-font-smoothing: auto;
+  text-rendering: auto;
 }
