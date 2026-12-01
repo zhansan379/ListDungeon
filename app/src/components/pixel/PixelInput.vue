@@ -42,14 +42,14 @@ function onInput(event: { detail: { value: string } }): void {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
 }
 
 .pixel-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
   background-color: transparent;
 }

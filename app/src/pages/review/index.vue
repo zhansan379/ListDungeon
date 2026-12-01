@@ -188,16 +188,18 @@ onShow(() => {
     class="ld-page review-page has-fixed-bar"
     :class="[theme.themeClass, { 'has-rating': revealed && current }]"
   >
-    <view class="top-line">
-      <text class="back" @click="goBack">‹ 返回</text>
-      <view class="deck-switch" @click="openDeckSwitch">
-        <text class="deck-name"
-          >{{ deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
-          }}{{ deckName || '今日训练' }}</text
-        >
-        <view class="deck-caret" />
+    <view class="ld-appbar">
+      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <view class="ld-appbar-title is-interactive">
+        <view class="deck-switch" @click="openDeckSwitch">
+          <text class="deck-name"
+            >{{ deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
+            }}{{ deckName || '今日训练' }}</text
+          >
+          <view class="deck-caret" />
+        </view>
       </view>
-      <text class="menu-btn" @click="openCardMenu">⋯</text>
+      <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
     </view>
 
     <view v-if="loading" class="empty">正在准备复习队列…</view>
@@ -367,16 +369,12 @@ onShow(() => {
   bottom: 0;
 }
 
-.back {
-  width: 58px;
-}
-
 .deck-switch {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   min-width: 0;
+  max-width: 100%;
 }
 
 .deck-name {
@@ -384,7 +382,7 @@ onShow(() => {
   max-width: 100%;
   overflow: hidden;
   padding-bottom: 2px;
-  font-size: 12px;
+  font-size: var(--ld-fs-bar-title);
   font-weight: 600;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -402,14 +400,6 @@ onShow(() => {
   transform: translateY(-1px) rotate(45deg);
 }
 
-.menu-btn {
-  width: 34px;
-  text-align: right;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--ld-text-soft);
-}
-
 .panel {
   margin-top: 20px;
   padding: 18px;
@@ -423,7 +413,7 @@ onShow(() => {
 
 .panel-title {
   display: block;
-  font-size: 16px;
+  font-size: var(--ld-fs-section);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -431,7 +421,7 @@ onShow(() => {
 .panel-text {
   display: block;
   margin: 8px 0 16px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -445,13 +435,13 @@ onShow(() => {
 }
 
 .progress-text {
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-ink);
 }
 
 .progress-tag {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 
@@ -468,7 +458,7 @@ onShow(() => {
 
 .card-label {
   display: block;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   letter-spacing: 1px;
   color: var(--ld-muted);
 }
@@ -476,7 +466,7 @@ onShow(() => {
 .card-front {
   display: block;
   margin-top: 10px;
-  font-size: 22px;
+  font-size: var(--ld-fs-number);
   line-height: 1.45;
   font-weight: 700;
   color: var(--ld-ink);
@@ -487,7 +477,7 @@ onShow(() => {
 .card-back {
   display: block;
   margin-top: 8px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   line-height: 1.7;
   color: var(--ld-text);
   word-break: break-word;
@@ -498,7 +488,7 @@ onShow(() => {
   display: block;
   margin-top: 10px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
 }
 
@@ -564,7 +554,7 @@ onShow(() => {
 
 .rating-label {
   display: block;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   color: var(--ld-on-accent);
 }
@@ -572,14 +562,14 @@ onShow(() => {
 .rating-interval {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-on-accent);
 }
 
 .rating-xp {
   display: block;
   margin-top: 2px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-on-accent);
 }
 
@@ -602,7 +592,7 @@ onShow(() => {
 .summary-title {
   display: block;
   margin-top: 6px;
-  font-size: 28px;
+  font-size: var(--ld-fs-page-title);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -628,7 +618,7 @@ onShow(() => {
 
 .summary-num {
   display: block;
-  font-size: 22px;
+  font-size: var(--ld-fs-number);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -636,7 +626,7 @@ onShow(() => {
 .summary-label {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
 }
 
@@ -644,7 +634,7 @@ onShow(() => {
   display: flex;
   justify-content: space-between;
   margin: 14px 0 18px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
 }
 
 .count-good {
@@ -663,7 +653,7 @@ onShow(() => {
   display: flex;
   justify-content: space-between;
   margin: -6px 0 16px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -686,7 +676,7 @@ onShow(() => {
   display: block;
   margin-bottom: 8px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-text-soft);
 }
 </style>

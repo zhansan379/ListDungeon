@@ -718,7 +718,7 @@ onShow(() => {
 
 .quest-nav-level {
   margin-right: 10px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   font-weight: 600;
   color: var(--ld-ink);
   letter-spacing: 0.5px;
@@ -730,7 +730,7 @@ onShow(() => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  font-size: 18px;
+  font-size: var(--ld-fs-icon-sm);
   line-height: 1;
   color: var(--ld-on-ink);
   background-color: var(--ld-ink);
@@ -750,7 +750,7 @@ onShow(() => {
 
 .quest-nav-title {
   position: relative;
-  font-size: 17px;
+  font-size: var(--ld-fs-bar-title);
   font-weight: 600;
   color: var(--ld-ink);
 }
@@ -788,7 +788,7 @@ onShow(() => {
 }
 
 .hero-eyebrow {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   letter-spacing: 1px;
   color: rgba(255, 255, 255, 0.85);
 }
@@ -796,7 +796,7 @@ onShow(() => {
 .hero-title {
   display: block;
   margin-top: 6px;
-  font-size: 30px;
+  font-size: var(--ld-fs-display);
   font-weight: 700;
   line-height: 1.2;
   color: #ffffff;
@@ -807,7 +807,7 @@ onShow(() => {
 .hero-sub {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.92);
 }
@@ -854,7 +854,7 @@ onShow(() => {
 .progress-level {
   flex-shrink: 0;
   margin-right: 8px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   letter-spacing: 0.5px;
   color: var(--ld-ink);
@@ -869,7 +869,7 @@ onShow(() => {
 .progress-value {
   flex-shrink: 0;
   margin-left: 8px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -925,7 +925,7 @@ onShow(() => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  font-size: 19px;
+  font-size: var(--ld-fs-icon);
   font-weight: 400;
   line-height: 1;
   color: var(--ld-add-ink);
@@ -936,14 +936,14 @@ onShow(() => {
 
 .quest-add-text {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   font-weight: 600;
   color: var(--ld-add-ink);
   white-space: nowrap;
 }
 
 .hud-level {
-  font-size: 22px;
+  font-size: var(--ld-fs-number);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -956,12 +956,12 @@ onShow(() => {
 }
 
 .hud-today-text {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
 .hud-streak {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-accent);
 }
 
@@ -984,7 +984,7 @@ onShow(() => {
 }
 
 .section-count {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
 }
 
@@ -996,14 +996,14 @@ onShow(() => {
 }
 
 .section-link {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 
 .section-hint {
   flex: 1;
   padding-left: 10px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   letter-spacing: 1px;
   color: var(--ld-disabled);
 }
@@ -1024,7 +1024,7 @@ onShow(() => {
 .empty-small {
   padding: 18px 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 </style>

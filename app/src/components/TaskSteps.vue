@@ -40,7 +40,7 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
 
 .step-title {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   line-height: 1.5;
   color: var(--ld-text);
 }
@@ -53,7 +53,7 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
 .step-more {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
 }
 </style>

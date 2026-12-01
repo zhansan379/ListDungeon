@@ -16,7 +16,7 @@
 .error-text {
   display: block;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.5;
   color: var(--ld-danger-deep);
 }
@@ -24,27 +24,110 @@
 .empty {
   padding: 24px 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 
 .empty-small {
   padding: 18px 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 
+/* B 套顶部：返回行 + 页面大标题（.ld-title）。
+   返回文案统一 "‹ 目标页"，不再混用 ← / ? / ‹ 返回。 */
 .top-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 24px;
   margin-bottom: 8px;
 }
 
 .back {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-accent);
+}
+
+/* A 套顶部：44px 应用栏。
+   返回图标 22px + 30×30 热区，标题 16px 绝对居中，右侧动作 14px。 */
+.ld-appbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+}
+
+.ld-appbar-back {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: -4px;
+  font-size: var(--ld-fs-icon-lg);
+  line-height: 1;
+  color: var(--ld-ink);
+}
+
+.ld-appbar-title {
+  position: absolute;
+  left: 50%;
+  max-width: 58%;
+  overflow: hidden;
+  transform: translateX(-50%);
+  font-size: var(--ld-fs-bar-title);
+  font-weight: 600;
+  color: var(--ld-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 标题里带可展开箭头时不能裁切：旋转 45° 的箭头会超出自身盒子 */
+.ld-appbar-title.is-interactive {
+  overflow: visible;
+}
+
+.ld-appbar-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-left: auto;
+}
+
+.ld-appbar-action {
+  font-size: var(--ld-fs-body);
+  font-weight: 600;
+  color: var(--ld-accent-deep);
+}
+
+.ld-appbar-action.is-quiet {
+  font-weight: 400;
+  color: var(--ld-text);
+}
+
+.ld-appbar-action.is-disabled {
+  color: var(--ld-muted);
+  opacity: 0.55;
+}
+
+.ld-appbar-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  font-size: var(--ld-fs-icon-sm);
+  line-height: 1;
+  color: var(--ld-text-soft);
+}
+
+/* 直接挂在应用栏上的图标动作靠右，和右侧动作区同位置 */
+.ld-appbar > .ld-appbar-icon {
+  margin-left: auto;
 }
 
 .bottom-bar {
@@ -92,7 +175,7 @@
 }
 
 .step-mark {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: var(--ld-on-accent);
 }
@@ -104,7 +187,7 @@
 
 .levelup-title {
   display: block;
-  font-size: 26px;
+  font-size: var(--ld-fs-page-title);
   font-weight: 700;
   color: var(--ld-accent);
 }
@@ -112,7 +195,7 @@
 .levelup-source {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
@@ -129,7 +212,7 @@
 }
 
 .toast-text {
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   letter-spacing: 1px;
   color: var(--ld-on-ink);
@@ -155,7 +238,7 @@
 }
 
 .chapter-chip-label {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-ink);
 }
 
@@ -175,7 +258,7 @@
 
 .stat-num {
   display: block;
-  font-size: 22px;
+  font-size: var(--ld-fs-number);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -183,7 +266,7 @@
 .stat-label {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
 }
 
@@ -206,43 +289,14 @@
 }
 
 .hud-xp {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
 .section-title {
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   font-weight: 700;
   color: var(--ld-ink);
-}
-
-.card-label {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--ld-muted);
-}
-
-.card-front {
-  display: block;
-  margin-top: 10px;
-  font-size: 20px;
-  line-height: 1.6;
-  color: var(--ld-ink);
-}
-
-.answer {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--ld-line);
-}
-
-.card-back {
-  display: block;
-  margin-top: 10px;
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--ld-text);
 }
 
 .stepper {
@@ -264,7 +318,7 @@
 
 .quota-modal-text {
   display: block;
-  font-size: 12.5px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.7;
   color: var(--ld-text);
 }
@@ -297,7 +351,7 @@
 .chip {
   padding: 1px 7px;
   margin: 0 6px 6px 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.7;
   color: var(--ld-text-soft);
   background-color: var(--ld-bg-alt);

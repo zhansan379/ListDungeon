@@ -281,9 +281,9 @@ onLoad(async (options) => {
     class="ld-page editor-page has-fixed-bar"
     :class="[theme.themeClass, { 'is-editing': mode === 'edit' }]"
   >
-    <view class="top-line editor-top">
-      <text class="back" @click="goBack">‹ 返回</text>
-      <view class="mode-switch">
+    <view class="ld-appbar">
+      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <view class="ld-appbar-title mode-switch">
         <text
           class="mode-item"
           :class="{ 'is-active': mode === 'edit' }"
@@ -297,12 +297,14 @@ onLoad(async (options) => {
           >预览</text
         >
       </view>
-      <text
-        class="save-link"
-        :class="{ 'is-disabled': !canSave }"
-        @click="save"
-        >{{ saving ? '保存中' : '保存' }}</text
-      >
+      <view class="ld-appbar-actions">
+        <text
+          class="ld-appbar-action"
+          :class="{ 'is-disabled': !canSave }"
+          @click="save"
+          >{{ saving ? '保存中' : '保存' }}</text
+        >
+      </view>
     </view>
 
     <view class="meta-row">
@@ -429,11 +431,6 @@ onLoad(async (options) => {
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
-.editor-top {
-  height: 40px;
-  margin-bottom: 4px;
-}
-
 .mode-switch {
   display: flex;
   padding: 2px;
@@ -443,7 +440,7 @@ onLoad(async (options) => {
 
 .mode-item {
   padding: 4px 12px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 
@@ -451,18 +448,6 @@ onLoad(async (options) => {
   color: var(--ld-ink);
   background-color: var(--ld-panel);
   box-shadow: 0 1px 3px var(--ld-shadow);
-}
-
-.save-link {
-  width: 48px;
-  text-align: right;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ld-accent-deep);
-}
-
-.save-link.is-disabled {
-  color: var(--ld-disabled);
 }
 
 .meta-row {
@@ -483,7 +468,7 @@ onLoad(async (options) => {
   display: inline-block;
   padding: 4px 9px;
   margin-right: 6px;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-text);
   background-color: var(--ld-panel);
   border: 1px solid var(--ld-line);
@@ -498,7 +483,7 @@ onLoad(async (options) => {
 
 .order-label {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -524,7 +509,7 @@ onLoad(async (options) => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   line-height: 1.7;
   color: var(--ld-ink);
   box-sizing: border-box;
@@ -542,7 +527,7 @@ onLoad(async (options) => {
 .char-count {
   margin-top: 6px;
   text-align: right;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -605,7 +590,7 @@ onLoad(async (options) => {
 }
 
 .tool-label {
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.2;
   color: var(--ld-text);
 }
@@ -648,16 +633,7 @@ onLoad(async (options) => {
 }
 
 .error-text {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-danger-deep);
-}
-
-/* 选择题类型面板：只留三个选项，字号比默认列表大一点 */
-.editor-page :deep(.as-sheet.is-row .as-item) {
-  height: 56px;
-}
-
-.editor-page :deep(.as-sheet.is-row .as-title) {
-  font-size: 16px;
 }
 </style>

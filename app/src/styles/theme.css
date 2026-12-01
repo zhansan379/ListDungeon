@@ -60,6 +60,22 @@ body,
   --ld-add-bg: #f6f1e5;
   --ld-add-circle: #fbf7ed;
   --ld-add-ink: #3b3a36;
+  /* 字号阶梯：界面只引用 token，不再写字面量 px。
+     改字号只改这里；scripts/check-font-sizes.mjs 会拦住漏网的 px。 */
+  --ld-fs-display: 30px;
+  --ld-fs-page-title: 28px;
+  --ld-fs-number: 22px;
+  --ld-fs-bar-title: 16px;
+  --ld-fs-section: 15px;
+  --ld-fs-body: 14px;
+  --ld-fs-body-sm: 13px;
+  --ld-fs-caption: 12px;
+  --ld-fs-note: 11px;
+  --ld-fs-micro: 10px;
+  --ld-fs-icon-lg: 22px;
+  --ld-fs-icon: 20px;
+  --ld-fs-icon-sm: 18px;
+  --ld-fs-icon-xs: 16px;
   /* 形态：纸页与霓虹夜保持像素直角和深描边 */
   --ld-stroke-w: 2px;
   --ld-stroke: var(--ld-ink);
@@ -269,12 +285,12 @@ body,
 /* 亮蓝主题：新增/编辑冒险任务表单改成参考图的白色圆角卡片 */
 .theme-adaptly.editor-page .field-label {
   margin: 14px 0 6px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 500;
   color: #12142e;
 }
 
-.theme-adaptly.editor-page .head-action.is-strong {
+.theme-adaptly.editor-page .ld-appbar-actions .ld-appbar-action {
   font-weight: 500;
 }
 

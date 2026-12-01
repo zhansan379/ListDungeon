@@ -65,7 +65,7 @@ onShow(() => {
   >
     <DragScrollLock :active="armed" />
     <view class="top-line">
-      <text class="back" @click="goBack">← 技能库</text>
+      <text class="back" @click="goBack">‹ 技能库</text>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
     </view>
 
@@ -165,14 +165,14 @@ onShow(() => {
 
 .favorite-deck {
   display: block;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-accent-2);
 }
 
 .favorite-front {
   display: block;
   margin-top: 4px;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   line-height: 1.5;
   color: var(--ld-ink);
 }
@@ -180,7 +180,7 @@ onShow(() => {
 .favorite-back {
   display: block;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.5;
   color: var(--ld-muted);
   word-break: break-word;
@@ -195,7 +195,7 @@ onShow(() => {
 
 .favorite-star {
   display: block;
-  font-size: 18px;
+  font-size: var(--ld-fs-icon-sm);
   line-height: 1;
   color: var(--ld-warn);
 }
@@ -207,7 +207,7 @@ onShow(() => {
 .favorite-level {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 

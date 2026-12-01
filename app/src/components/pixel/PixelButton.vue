@@ -41,7 +41,7 @@ function handleClick(): void {
   box-shadow:
     inset -2px -2px 0 var(--ld-btn-shade),
     inset 2px 2px 0 var(--ld-btn-gloss);
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   letter-spacing: 1px;
 }

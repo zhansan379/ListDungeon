@@ -253,7 +253,7 @@ onShow(() => {
 }
 
 .hud-level {
-  font-size: 24px;
+  font-size: var(--ld-fs-number);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -265,7 +265,7 @@ onShow(() => {
 }
 
 .hud-meta-text {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-text-soft);
 }
 
@@ -287,7 +287,7 @@ onShow(() => {
 
 .panel-title {
   display: block;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -295,7 +295,7 @@ onShow(() => {
 .panel-text {
   display: block;
   margin: 8px 0 14px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -313,7 +313,7 @@ onShow(() => {
 }
 
 .section-hint {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -328,12 +328,12 @@ onShow(() => {
 }
 
 .source-label {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
 }
 
 .source-xp {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-text-soft);
 }
 
@@ -386,7 +386,7 @@ onShow(() => {
 .heat-caption {
   display: block;
   margin-top: 4px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -422,7 +422,7 @@ onShow(() => {
 
 .trend-label {
   margin-top: 4px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -434,7 +434,7 @@ onShow(() => {
 
 .mastery-label {
   width: 46px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
 }
 
@@ -453,7 +453,7 @@ onShow(() => {
 .mastery-count {
   width: 32px;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-ink);
 }
 </style>

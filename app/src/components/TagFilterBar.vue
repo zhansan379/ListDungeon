@@ -101,7 +101,7 @@ function onToggle(tag: string): void {
   height: 26px;
   padding: 0 9px;
   margin-right: 8px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: var(--ld-text-soft);
   background-color: var(--ld-bg-alt);
@@ -139,13 +139,13 @@ function onToggle(tag: string): void {
 }
 
 .tag-filter-mark {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1;
 }
 
 .tag-filter-count {
   margin-left: 5px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1;
   opacity: 0.72;
   font-variant-numeric: tabular-nums;

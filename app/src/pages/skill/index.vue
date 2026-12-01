@@ -119,23 +119,13 @@ function openDeckActions(item: DeckSummary): void {
 }
 
 const deckActionItems: ActionSheetItem[] = [
-  { key: 'rename', label: '重命名', icon: '✎' },
-  { key: 'delete', label: '删除技能系', icon: '⌫', danger: true },
+  { key: 'rename', label: '重命名' },
+  { key: 'delete', label: '删除技能系', danger: true },
 ];
 
 const createItems: ActionSheetItem[] = [
-  {
-    key: 'empty',
-    label: '新建技能系',
-    desc: '创建一个空技能系',
-    icon: '＋',
-  },
-  {
-    key: 'catalog',
-    label: '搜索内置技能系',
-    desc: '从内置库添加',
-    icon: '⌕',
-  },
+  { key: 'empty', label: '新建技能系' },
+  { key: 'catalog', label: '从内置库添加' },
 ];
 
 function onDeckAction(key: string): void {
@@ -308,7 +298,6 @@ onShow(() => {
     <ActionSheet
       :visible="showDeckActions"
       :items="deckActionItems"
-      cancel-text=""
       @select="onDeckAction"
       @close="showDeckActions = false"
     />
@@ -316,7 +305,6 @@ onShow(() => {
     <ActionSheet
       :visible="showCreate"
       :items="createItems"
-      cancel-text=""
       @select="onCreateSelect"
       @close="showCreate = false"
     />
@@ -355,14 +343,14 @@ onShow(() => {
 }
 
 .train-label {
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-ink);
 }
 
 .train-meta {
   margin-top: 3px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
 }
 
@@ -370,14 +358,14 @@ onShow(() => {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  font-size: 30px;
+  font-size: var(--ld-fs-display);
   line-height: 1;
   font-weight: 700;
   color: var(--ld-accent-deep);
 }
 
 .train-big text {
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   font-weight: 600;
   color: var(--ld-text-soft);
 }
@@ -392,7 +380,7 @@ onShow(() => {
   flex: 1;
   height: 40px;
   padding: 0 11px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
@@ -406,7 +394,7 @@ onShow(() => {
 .search-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -417,7 +405,7 @@ onShow(() => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  font-size: 18px;
+  font-size: var(--ld-fs-icon-sm);
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
@@ -435,7 +423,7 @@ onShow(() => {
 }
 
 .list-label {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   font-weight: 600;
   letter-spacing: 1px;
   color: var(--ld-text-soft);
@@ -451,7 +439,7 @@ onShow(() => {
   align-items: center;
   height: 26px;
   padding: 0 8px;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   font-weight: 600;
   color: var(--ld-text);
   background-color: var(--ld-bg-alt);
@@ -480,7 +468,7 @@ onShow(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: var(--ld-fs-section);
   font-weight: 700;
   line-height: 1.4;
   color: var(--ld-ink);
@@ -491,7 +479,7 @@ onShow(() => {
 .deck-lv {
   flex-shrink: 0;
   padding: 1px 5px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   font-weight: 700;
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
@@ -502,7 +490,7 @@ onShow(() => {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-danger-text);
 }
 
@@ -513,7 +501,7 @@ onShow(() => {
   min-width: 24px;
   height: 21px;
   padding: 0 4px;
-  font-size: 11.5px;
+  font-size: var(--ld-fs-caption);
   font-weight: 700;
   color: var(--ld-on-danger);
   background-color: var(--ld-danger);
@@ -532,7 +520,7 @@ onShow(() => {
   justify-content: center;
   width: 26px;
   height: 24px;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -581,7 +569,7 @@ onShow(() => {
 
 .deck-num {
   flex-shrink: 0;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -594,7 +582,7 @@ onShow(() => {
 .empty-small {
   padding: 18px 0;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 

@@ -167,14 +167,14 @@ function toggleZoom(): void {
 .bar-btn {
   width: 40px;
   height: 40px;
-  font-size: 20px;
+  font-size: var(--ld-fs-icon);
   line-height: 40px;
   color: rgba(255, 255, 255, 0.92);
   text-align: center;
 }
 
 .bar-count {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: rgba(255, 255, 255, 0.7);
 }
 
@@ -184,7 +184,7 @@ function toggleZoom(): void {
   width: 44px;
   height: 56px;
   margin-top: -28px;
-  font-size: 30px;
+  font-size: var(--ld-fs-display);
   line-height: 56px;
   color: rgba(255, 255, 255, 0.85);
   text-align: center;

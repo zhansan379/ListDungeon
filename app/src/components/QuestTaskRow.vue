@@ -121,7 +121,7 @@ const chips = computed(() => {
 }
 
 .check-mark {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: var(--ld-on-accent);
 }
@@ -138,7 +138,7 @@ const chips = computed(() => {
 
 .task-title {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   line-height: 1.5;
   color: var(--ld-ink);
 }
@@ -151,14 +151,14 @@ const chips = computed(() => {
 .task-xp {
   margin-left: 8px;
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
 .task-menu {
   margin-left: 6px;
   padding: 0 4px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -166,7 +166,7 @@ const chips = computed(() => {
 .task-note {
   display: block;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1.4;
   color: var(--ld-muted);
   word-break: break-word;

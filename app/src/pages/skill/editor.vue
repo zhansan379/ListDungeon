@@ -156,10 +156,10 @@ function openChapterActions(section: EditorSection): void {
 }
 
 const chapterSheetItems: ActionSheetItem[] = [
-  { key: 'create', label: '新建卡片', icon: '＋' },
-  { key: 'rename', label: '章节名修改', icon: '✎' },
-  { key: 'delete', label: '删除章节', icon: '⌫' },
-  { key: 'below', label: '往下添加章节', icon: '＋' },
+  { key: 'create', label: '新建卡片' },
+  { key: 'rename', label: '章节名修改' },
+  { key: 'delete', label: '删除章节' },
+  { key: 'below', label: '往下添加章节' },
 ];
 
 function onChapterSheetSelect(key: string): void {
@@ -523,9 +523,9 @@ onUnmounted(() => {
   <view class="ld-page editor-page has-fixed-bar" :class="theme.themeClass">
     <DragScrollLock :active="dragArmed || Boolean(draggingCard)" />
 
-    <view class="editor-top">
-      <text class="editor-exit" @click="goBack">退出</text>
-      <view class="editor-title-wrap">
+    <view class="ld-appbar">
+      <text class="ld-appbar-action is-quiet" @click="goBack">退出</text>
+      <view class="ld-appbar-title editor-title-wrap">
         <text class="editor-title">{{ deck?.name ?? '技能系' }}</text>
         <text class="editor-pen" @click="openRenameDeck">✎</text>
       </view>
@@ -641,7 +641,6 @@ onUnmounted(() => {
       :items="chapterSheetItems"
       :title="sheetChapter?.name"
       :note="`${sheetChapterCount} 张卡片`"
-      cancel-text=""
       @select="onChapterSheetSelect"
       @close="showChapterSheet = false"
     />
@@ -711,41 +710,22 @@ onUnmounted(() => {
   padding-bottom: 40px;
 }
 
-.editor-top {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
-.editor-exit {
-  font-size: 14px;
-  color: var(--ld-text);
-}
-
 .editor-title-wrap {
-  position: absolute;
-  left: 50%;
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 60%;
-  transform: translateX(-50%);
 }
 
 .editor-title {
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ld-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .editor-pen {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -764,7 +744,7 @@ onUnmounted(() => {
   justify-content: center;
   gap: 6px;
   height: 48px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 600;
   color: var(--ld-accent-deep);
 }
@@ -774,14 +754,14 @@ onUnmounted(() => {
 }
 
 .editor-action-icon {
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
 }
 
 .editor-note {
   margin: 10px 0 4px;
   padding: 9px 10px;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   line-height: 1.6;
   color: var(--ld-muted);
   background-color: var(--ld-bg-alt);
@@ -819,7 +799,7 @@ onUnmounted(() => {
   justify-content: center;
   width: 18px;
   height: 18px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1;
   color: var(--ld-muted);
   border: 1.5px solid var(--ld-muted);
@@ -830,7 +810,7 @@ onUnmounted(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-text-soft);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -838,7 +818,7 @@ onUnmounted(() => {
 
 .editor-chapter-count {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -846,7 +826,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   width: 24px;
   text-align: center;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -869,7 +849,7 @@ onUnmounted(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.45;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -880,14 +860,14 @@ onUnmounted(() => {
   flex-shrink: 0;
   width: 18px;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-faint);
 }
 
 .editor-empty {
   padding: 12px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
   background-color: var(--ld-panel);
   border-bottom: 1px solid var(--ld-line);
@@ -914,7 +894,7 @@ onUnmounted(() => {
 .drag-ghost-text {
   display: block;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.45;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -962,18 +942,18 @@ onUnmounted(() => {
 }
 
 .chapter-modal-cancel {
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-text-soft);
 }
 
 .chapter-modal-title {
-  font-size: 15px;
+  font-size: var(--ld-fs-bar-title);
   font-weight: 700;
   color: var(--ld-ink);
 }
 
 .chapter-modal-submit {
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 600;
   color: var(--ld-accent-deep);
 }
@@ -985,7 +965,7 @@ onUnmounted(() => {
 .chapter-modal-input {
   height: 52px;
   padding: 0 16px;
-  font-size: 15px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -993,7 +973,7 @@ onUnmounted(() => {
 .chapter-modal-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -1006,7 +986,7 @@ onUnmounted(() => {
 }
 
 .editor-empty-text {
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-faint);
 }
 </style>

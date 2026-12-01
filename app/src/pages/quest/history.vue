@@ -175,7 +175,7 @@ onShow(() => {
 <template>
   <view class="ld-page history-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">← 冒险任务Todo</text>
+      <text class="back" @click="goBack">‹ 冒险任务Todo</text>
     </view>
 
     <text class="ld-title">已完成档案</text>
@@ -246,7 +246,7 @@ onShow(() => {
 .history-total {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
 }
 
@@ -271,21 +271,21 @@ onShow(() => {
 
 .history-date {
   flex: 1;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   font-weight: 600;
   letter-spacing: 0.5px;
   color: var(--ld-ink);
 }
 
 .history-count {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .history-caret {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
 }
 </style>

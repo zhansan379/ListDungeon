@@ -106,7 +106,7 @@ onShow(() => {
 <template>
   <view class="ld-page catalog-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">← 技能库</text>
+      <text class="back" @click="goBack">‹ 技能库</text>
     </view>
 
     <text class="ld-title">内置技能系</text>
@@ -196,7 +196,7 @@ onShow(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
   box-sizing: border-box;
 }
@@ -204,7 +204,7 @@ onShow(() => {
 .search-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -220,7 +220,7 @@ onShow(() => {
 .cat-tab {
   display: inline-block;
   padding: 9px 13px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-text-soft);
 }
 
@@ -239,7 +239,7 @@ onShow(() => {
 .sub-chip {
   padding: 4px 9px;
   margin: 0 6px 6px 0;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-text);
   background-color: var(--ld-panel);
   border: 1px solid var(--ld-line);
@@ -271,7 +271,7 @@ onShow(() => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  font-size: 18px;
+  font-size: var(--ld-fs-icon-sm);
   color: var(--ld-accent-deep);
   background-color: var(--ld-panel);
   border: 1px solid var(--ld-line);
@@ -284,7 +284,7 @@ onShow(() => {
 
 .catalog-title {
   display: block;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   line-height: 1.4;
   color: var(--ld-ink);
@@ -295,7 +295,7 @@ onShow(() => {
   display: -webkit-box;
   margin-top: 3px;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-muted);
   word-break: break-word;
@@ -307,7 +307,7 @@ onShow(() => {
   display: flex;
   gap: 10px;
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-faint);
 }
 
@@ -318,7 +318,7 @@ onShow(() => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
   border: 1px solid var(--ld-accent);

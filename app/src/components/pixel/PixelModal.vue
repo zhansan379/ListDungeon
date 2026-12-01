@@ -57,14 +57,14 @@ const emit = defineEmits<{ close: [] }>();
 }
 
 .title {
-  font-size: 16px;
+  font-size: var(--ld-fs-bar-title);
   font-weight: 700;
   color: var(--ld-ink);
 }
 
 .close {
   padding: 0 4px;
-  font-size: 20px;
+  font-size: var(--ld-fs-icon);
   line-height: 1;
   color: var(--ld-muted);
 }

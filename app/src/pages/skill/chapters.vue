@@ -298,7 +298,7 @@ onShow(() => {
   flex-shrink: 0;
   width: 18px;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--ld-fs-icon-sm);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -310,7 +310,7 @@ onShow(() => {
 
 .chapter-name {
   display: block;
-  font-size: 13.5px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   line-height: 1.4;
   color: var(--ld-ink);
@@ -321,13 +321,13 @@ onShow(() => {
 .chapter-count {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
 .chapter-arrow {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-muted);
 }

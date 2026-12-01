@@ -382,6 +382,9 @@ onShow(() => {
             <text class="retention-label">{{ option.label }}</text>
           </view>
         </view>
+        <text class="setting-note">
+          MVP 使用简化调度；保留率在 P1 接入 FSRS 后生效。
+        </text>
       </view>
 
       <view class="setting-row">
@@ -531,7 +534,7 @@ onShow(() => {
 }
 
 .status-text {
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -539,7 +542,7 @@ onShow(() => {
 .status-detail {
   display: block;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -590,20 +593,20 @@ onShow(() => {
 .theme-name {
   display: block;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
 }
 
 .theme-hint {
   display: block;
   margin-top: 2px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.4;
   color: var(--ld-muted);
 }
 
 .saved-hint {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-accent);
 }
 
@@ -625,19 +628,19 @@ onShow(() => {
 
 .setting-label {
   display: block;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
 }
 
 .setting-hint {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
 .reminder-test {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 
@@ -667,7 +670,7 @@ onShow(() => {
   width: 28px;
   height: 28px;
   line-height: 1;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
@@ -676,7 +679,7 @@ onShow(() => {
 .step-value {
   min-width: 42px;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -711,14 +714,14 @@ onShow(() => {
 }
 
 .retention-label {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-ink);
 }
 
 .setting-note {
   display: block;
   margin-top: 8px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.5;
   color: var(--ld-muted);
 }
@@ -726,14 +729,14 @@ onShow(() => {
 .setting-error {
   display: block;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-danger-text);
 }
 
 .data-note {
   display: block;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -745,7 +748,7 @@ onShow(() => {
 .data-message {
   display: block;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-success);
 }
@@ -757,7 +760,7 @@ onShow(() => {
 }
 
 .data-meta-text {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -768,7 +771,7 @@ onShow(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 11px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.5;
   color: var(--ld-ink);
 }
@@ -776,7 +779,7 @@ onShow(() => {
 .backup-textarea :deep(textarea) {
   width: 100%;
   height: 100%;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-ink);
   background-color: transparent;
@@ -785,7 +788,7 @@ onShow(() => {
 .backup-hint {
   display: block;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-text-soft);
 }

@@ -71,7 +71,7 @@ const subtitle = computed(() => {
 });
 
 const backLabel = computed(() =>
-  deckName.value ? `← ${deckName.value}` : '← 复习',
+  deckName.value ? `‹ ${deckName.value}` : '‹ 复习',
 );
 
 function groupAllSelected(group: PickGroup): boolean {
@@ -260,7 +260,7 @@ onLoad(() => {
 .pick-sub {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -268,7 +268,7 @@ onLoad(() => {
 .over-text {
   display: block;
   margin-bottom: 14px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.7;
   color: var(--ld-text);
 }
@@ -297,7 +297,7 @@ onLoad(() => {
 
 .pick-num {
   display: block;
-  font-size: 18px;
+  font-size: var(--ld-fs-number);
   line-height: 1.1;
   font-weight: 700;
   color: var(--ld-accent-deep);
@@ -314,7 +314,7 @@ onLoad(() => {
 .pick-label {
   display: block;
   margin-top: 2px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.4;
   color: var(--ld-muted);
 }
@@ -337,7 +337,7 @@ onLoad(() => {
 
 .caret {
   width: 12px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -346,7 +346,7 @@ onLoad(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -354,13 +354,13 @@ onLoad(() => {
 }
 
 .pick-count {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
 .select-all {
   padding: 0 2px 0 6px;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   font-weight: 600;
   color: var(--ld-accent-deep);
 }
@@ -384,7 +384,7 @@ onLoad(() => {
   justify-content: center;
   width: 18px;
   height: 18px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: transparent;
   background-color: var(--ld-surface);
@@ -402,7 +402,7 @@ onLoad(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.45;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -427,7 +427,7 @@ onLoad(() => {
 
 .pick-tool-label {
   margin-right: 2px;
-  font-size: 9px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -437,7 +437,7 @@ onLoad(() => {
   justify-content: center;
   height: 25px;
   padding: 0 10px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text);
   background-color: var(--ld-panel);
   border: 1px solid var(--ld-line);
@@ -454,7 +454,7 @@ onLoad(() => {
 
 .pick-tally {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 

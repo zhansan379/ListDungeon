@@ -106,10 +106,12 @@ onShow(() => {
 
 <template>
   <view class="ld-page builtin-page has-fixed-bar" :class="theme.themeClass">
-    <view class="builtin-top">
-      <text class="back" @click="goBack">‹</text>
-      <text class="builtin-title">{{ deck?.name ?? '内置技能系' }}</text>
-      <text class="builtin-badge">内置</text>
+    <view class="ld-appbar">
+      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <text class="ld-appbar-title">{{ deck?.name ?? '内置技能系' }}</text>
+      <view class="ld-appbar-actions">
+        <text class="builtin-badge">内置</text>
+      </view>
     </view>
 
     <view v-if="!deck" class="empty">没有找到这个内置技能系。</view>
@@ -188,43 +190,10 @@ onShow(() => {
   padding-bottom: 140px;
 }
 
-.builtin-top {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
-.builtin-top .back {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--ld-ink);
-}
-
-.builtin-title {
-  position: absolute;
-  left: 50%;
-  max-width: 58%;
-  overflow: hidden;
-  transform: translateX(-50%);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ld-ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .builtin-badge {
   flex-shrink: 0;
-  margin-left: auto;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   font-weight: 700;
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
@@ -245,7 +214,7 @@ onShow(() => {
 .builtin-tag {
   display: inline-block;
   padding: 1px 7px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   font-weight: 600;
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
@@ -255,7 +224,7 @@ onShow(() => {
 .builtin-desc {
   display: block;
   margin-top: 10px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.7;
   color: var(--ld-text);
 }
@@ -279,7 +248,7 @@ onShow(() => {
 
 .builtin-stat-num {
   display: block;
-  font-size: 18px;
+  font-size: var(--ld-fs-number);
   line-height: 1.2;
   font-weight: 700;
   color: var(--ld-accent-deep);
@@ -288,7 +257,7 @@ onShow(() => {
 .builtin-stat-label {
   display: block;
   margin-top: 2px;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -313,7 +282,7 @@ onShow(() => {
   justify-content: center;
   width: 18px;
   height: 18px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1;
   color: var(--ld-muted);
   border: 1.5px solid var(--ld-muted);
@@ -323,13 +292,13 @@ onShow(() => {
 .builtin-section-name {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
 .builtin-section-count {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -347,7 +316,7 @@ onShow(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.45;
   color: var(--ld-ink);
   white-space: nowrap;
@@ -358,7 +327,7 @@ onShow(() => {
   flex-shrink: 0;
   width: 18px;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-faint);
 }
@@ -367,7 +336,7 @@ onShow(() => {
   display: block;
   margin-bottom: 6px;
   text-align: center;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -380,7 +349,7 @@ onShow(() => {
   display: block;
   margin-top: 8px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent-deep);
 }
 

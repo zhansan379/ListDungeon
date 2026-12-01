@@ -214,7 +214,7 @@ button {
 }
 
 .ld-eyebrow {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   letter-spacing: 2px;
   color: var(--ld-muted);
 }
@@ -222,7 +222,7 @@ button {
 .ld-title {
   display: block;
   margin-top: 6px;
-  font-size: 28px;
+  font-size: var(--ld-fs-page-title);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -230,7 +230,7 @@ button {
 .ld-sub {
   display: block;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.6;
   color: var(--ld-text-soft);
 }
@@ -249,7 +249,7 @@ button {
 .ld-panel-title {
   display: block;
   margin-bottom: 10px;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -264,7 +264,7 @@ button {
 }
 
 .ld-row-text {
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.55;
   color: var(--ld-text);
 }
@@ -272,7 +272,7 @@ button {
 .ld-footer {
   margin-top: 24px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   letter-spacing: 1px;
   color: var(--ld-muted);
 }

@@ -160,15 +160,14 @@ const cardMenuItems = computed<ActionSheetItem[]>(() => {
     {
       key: 'favorite',
       label: detail.value?.card.is_favorite ? '取消收藏' : '收藏卡片',
-      icon: detail.value?.card.is_favorite ? '★' : '☆',
     },
   ];
   if (isSelected.value) {
-    items.push({ key: 'remove', label: '移出学习', icon: '→' });
+    items.push({ key: 'remove', label: '移出学习' });
   }
   items.push(
-    { key: 'edit', label: '编辑卡片', icon: '✎' },
-    { key: 'delete', label: '删除卡片', icon: '⌫', danger: true },
+    { key: 'edit', label: '编辑卡片' },
+    { key: 'delete', label: '删除卡片', danger: true },
   );
   return items;
 });
@@ -281,16 +280,18 @@ onShow(() => {
 
 <template>
   <view class="ld-page preview-page has-fixed-bar" :class="theme.themeClass">
-    <view class="preview-top">
-      <text class="back" @click="goBack">‹ 返回</text>
-      <view class="preview-title-wrap">
+    <view class="ld-appbar">
+      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <view class="ld-appbar-title preview-title-wrap">
         <text class="preview-deck">{{ deckName || '卡片预览' }}</text>
         <text v-if="detail?.card.is_favorite" class="preview-star">★</text>
       </view>
-      <text v-if="!builtinMode" class="preview-menu" @click="openCardMenu"
+      <text v-if="!builtinMode" class="ld-appbar-icon" @click="openCardMenu"
         >⋯</text
       >
-      <text v-else class="preview-badge">内置</text>
+      <view v-else class="ld-appbar-actions">
+        <text class="preview-badge">内置</text>
+      </view>
     </view>
 
     <view v-if="loading && !detail && !builtinCard" class="empty">
@@ -374,7 +375,6 @@ onShow(() => {
     <ActionSheet
       :visible="!builtinMode && showCardMenu"
       :items="cardMenuItems"
-      cancel-text=""
       @select="onCardMenuSelect"
       @close="showCardMenu = false"
     />
@@ -402,16 +402,8 @@ onShow(() => {
   padding-bottom: 230px;
 }
 
-.preview-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
 .preview-title-wrap {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   gap: 4px;
@@ -422,32 +414,21 @@ onShow(() => {
   min-width: 0;
   overflow: hidden;
   text-align: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ld-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .preview-star {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1;
   color: var(--ld-warn);
-}
-
-.preview-menu {
-  flex-shrink: 0;
-  padding: 0 4px;
-  font-size: 18px;
-  line-height: 1;
-  color: var(--ld-text-soft);
 }
 
 .preview-badge {
   flex-shrink: 0;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   font-weight: 700;
   color: var(--ld-accent-deep);
   background-color: var(--ld-accent-soft);
@@ -482,7 +463,7 @@ onShow(() => {
 .preview-card-tag {
   min-width: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   font-weight: 600;
   color: var(--ld-accent-deep);
   white-space: nowrap;
@@ -495,7 +476,7 @@ onShow(() => {
   justify-content: center;
   gap: 7px;
   height: 46px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-text);
   background-color: var(--ld-bg-alt);
   border: 1px solid var(--ld-line);
@@ -503,7 +484,7 @@ onShow(() => {
 }
 
 .preview-eye {
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   line-height: 1;
 }
 
@@ -532,7 +513,7 @@ onShow(() => {
 }
 
 .preview-mark-check {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   font-weight: 700;
   line-height: 1;
   color: var(--ld-on-accent);
@@ -542,7 +523,7 @@ onShow(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-accent-deep);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -555,7 +536,7 @@ onShow(() => {
   justify-content: center;
   height: 38px;
   padding: 0 16px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-on-accent);
   background-color: var(--ld-accent);
@@ -571,7 +552,7 @@ onShow(() => {
   display: block;
   margin-top: 7px;
   text-align: center;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -585,7 +566,7 @@ onShow(() => {
   display: block;
   margin-top: 7px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent-deep);
 }
 </style>

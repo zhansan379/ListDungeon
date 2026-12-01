@@ -187,7 +187,7 @@ function choose(index: number): void {
 
 .md-body {
   display: block;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   line-height: 1.7;
   color: var(--ld-ink);
   word-break: break-word;
@@ -262,7 +262,7 @@ function choose(index: number): void {
 .choice-text {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   line-height: 1.6;
   color: var(--ld-ink);
 }
@@ -280,12 +280,12 @@ function choose(index: number): void {
 }
 
 .choice-type {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-muted);
 }
 
 .choice-action {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-accent-dark);
 }
 
@@ -298,7 +298,7 @@ function choose(index: number): void {
 .answer-label {
   display: block;
   margin-bottom: 6px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   letter-spacing: 1px;
   color: var(--ld-muted);
 }

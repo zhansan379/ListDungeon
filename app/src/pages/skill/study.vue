@@ -313,11 +313,11 @@ function openDeckActions(): void {
 }
 
 const deckSheetItems: ActionSheetItem[] = [
-  { key: 'edit', label: '编辑内容', icon: '✎' },
-  { key: 'create', label: '新建卡片', icon: '＋' },
-  { key: 'rename', label: '重命名', icon: '✎' },
-  { key: 'chapters', label: '管理章节', icon: '≡' },
-  { key: 'delete', label: '删除牌组', icon: '⌫', danger: true },
+  { key: 'edit', label: '编辑内容' },
+  { key: 'create', label: '新建卡片' },
+  { key: 'rename', label: '重命名' },
+  { key: 'chapters', label: '管理章节' },
+  { key: 'delete', label: '删除牌组', danger: true },
 ];
 
 function onDeckSheetSelect(key: string): void {
@@ -410,19 +410,19 @@ onShow(() => {
 
 <template>
   <view class="ld-page study-page has-fixed-bar" :class="theme.themeClass">
-    <view v-if="!searching" class="nav-bar">
-      <text class="nav-back" @click="goBack">‹</text>
-      <text class="nav-title">{{ deck?.name ?? '技能系' }}</text>
-      <view class="nav-actions">
-        <view class="nav-icon" @click="enterSearch">
+    <view v-if="!searching" class="ld-appbar">
+      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <text class="ld-appbar-title">{{ deck?.name ?? '技能系' }}</text>
+      <view class="ld-appbar-actions">
+        <view class="ld-appbar-icon" @click="enterSearch">
           <view class="search-glass" />
         </view>
-        <text class="nav-icon nav-dots" @click="openDeckActions">⋯</text>
+        <text class="ld-appbar-icon" @click="openDeckActions">⋯</text>
       </view>
     </view>
 
     <view v-else class="search-bar">
-      <text class="nav-back" @click="exitSearch">‹</text>
+      <text class="ld-appbar-back" @click="exitSearch">‹</text>
       <input
         v-model="search"
         class="search-field"
@@ -598,7 +598,6 @@ onShow(() => {
     <ActionSheet
       :visible="showDeckSheet"
       :items="deckSheetItems"
-      cancel-text=""
       @select="onDeckSheetSelect"
       @close="showDeckSheet = false"
     />
@@ -666,60 +665,6 @@ onShow(() => {
   z-index: 60;
 }
 
-.nav-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 44px;
-}
-
-.nav-back {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--ld-ink);
-}
-
-.nav-title {
-  position: absolute;
-  left: 50%;
-  max-width: 58%;
-  overflow: hidden;
-  transform: translateX(-50%);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--ld-ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-}
-
-.nav-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  color: var(--ld-text-soft);
-}
-
-.nav-dots {
-  font-size: 18px;
-  line-height: 1;
-}
-
 .search-glass {
   position: relative;
   width: 13px;
@@ -751,7 +696,7 @@ onShow(() => {
   min-width: 0;
   height: 36px;
   padding: 0 4px;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -759,7 +704,7 @@ onShow(() => {
 .search-field :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -771,7 +716,7 @@ onShow(() => {
   justify-content: center;
   width: 30px;
   height: 30px;
-  font-size: 20px;
+  font-size: var(--ld-fs-icon);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -790,7 +735,7 @@ onShow(() => {
 }
 
 .study-tab-text {
-  font-size: 12.5px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-muted);
 }
 
@@ -825,7 +770,7 @@ onShow(() => {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -833,7 +778,7 @@ onShow(() => {
 
 .study-group-count {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -841,7 +786,7 @@ onShow(() => {
   flex-shrink: 0;
   width: 12px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   line-height: 1;
   color: var(--ld-muted);
 }
@@ -912,14 +857,14 @@ onShow(() => {
 }
 
 .study-mark-check {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   font-weight: 700;
   line-height: 1;
   color: var(--ld-on-accent);
 }
 
 .study-mark-dash {
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   font-weight: 700;
   line-height: 1;
   color: var(--ld-accent);
@@ -932,7 +877,7 @@ onShow(() => {
 
 .card-front {
   display: block;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 600;
   line-height: 1.45;
   color: var(--ld-ink);
@@ -944,7 +889,7 @@ onShow(() => {
   display: -webkit-box;
   margin-top: 3px;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-muted);
   word-break: break-word;
@@ -956,7 +901,7 @@ onShow(() => {
 .card-meta {
   display: block;
   margin-top: 4px;
-  font-size: 9.5px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.4;
   color: var(--ld-muted);
 }
@@ -975,7 +920,7 @@ onShow(() => {
   width: 18px;
   margin-top: 2px;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--ld-fs-icon-xs);
   line-height: 1;
   color: var(--ld-faint);
 }
@@ -983,7 +928,7 @@ onShow(() => {
 .clear-filter {
   display: block;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 
@@ -1000,7 +945,7 @@ onShow(() => {
   justify-content: center;
   width: 64px;
   height: 38px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text);
   background-color: var(--ld-panel);
   border: 1px solid var(--ld-line);
@@ -1011,7 +956,7 @@ onShow(() => {
   flex: 1;
   min-width: 0;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent-deep);
 }
 
@@ -1047,7 +992,7 @@ onShow(() => {
 .pie-title {
   display: block;
   text-align: center;
-  font-size: 17px;
+  font-size: var(--ld-fs-bar-title);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -1056,7 +1001,7 @@ onShow(() => {
   display: block;
   margin-top: 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   line-height: 1.7;
   color: var(--ld-text-soft);
 }
@@ -1070,7 +1015,7 @@ onShow(() => {
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  font-size: 12.5px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.6;
   color: var(--ld-text);
 }
