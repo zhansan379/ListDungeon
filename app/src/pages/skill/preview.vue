@@ -257,7 +257,6 @@ async function toggleFavorite(): Promise<void> {
 }
 
 function sheetFavorite(): void {
-  showCardMenu.value = false;
   void toggleFavorite();
 }
 

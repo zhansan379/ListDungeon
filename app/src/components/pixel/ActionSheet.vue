@@ -13,7 +13,7 @@ export interface ActionSheetItem {
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -49,18 +49,54 @@ const listHeight = computed(() =>
   Math.min(props.maxListHeight, props.items.length * 50),
 );
 
+/** 出场动画期间保持挂载，播完再通知父级卸载 */
+const closing = ref(false);
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => props.visible,
+  (visible) => {
+    if (!visible) return;
+    closing.value = false;
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = undefined;
+    }
+  },
+);
+
+onUnmounted(() => {
+  if (closeTimer) clearTimeout(closeTimer);
+});
+
+function requestClose(): void {
+  if (closing.value) return;
+  closing.value = true;
+  if (closeTimer) clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => {
+    closeTimer = undefined;
+    closing.value = false;
+    emit('close');
+  }, 200);
+}
+
 function select(item: ActionSheetItem): void {
   emit('select', item.key);
-  emit('close');
+  requestClose();
 }
 </script>
 
 <template>
-  <view v-if="visible" class="as-mask" @click="emit('close')" />
+  <view
+    v-if="visible"
+    class="as-mask"
+    :class="{ 'is-closing': closing }"
+    @click="requestClose"
+  />
   <view
     v-if="visible"
     class="as-sheet"
-    :class="iconMode ? 'is-icon' : 'is-row'"
+    :class="[iconMode ? 'is-icon' : 'is-row', { 'is-closing': closing }]"
   >
     <view v-if="title" class="as-head">
       <text class="as-head-title">{{ title }}</text>
@@ -108,7 +144,7 @@ function select(item: ActionSheetItem): void {
       </view>
     </view>
 
-    <view v-if="cancelText" class="as-cancel" @click="emit('close')">
+    <view v-if="cancelText" class="as-cancel" @click="requestClose">
       {{ cancelText }}
     </view>
   </view>
@@ -120,6 +156,11 @@ function select(item: ActionSheetItem): void {
   inset: 0;
   z-index: 70;
   background-color: var(--ld-mask);
+  animation: as-fade-in 0.18s ease-out;
+}
+
+.as-mask.is-closing {
+  animation: as-fade-out 0.2s ease-in forwards;
 }
 
 .as-sheet {
@@ -136,6 +177,12 @@ function select(item: ActionSheetItem): void {
   border-top: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius) var(--ld-radius) 0 0;
   box-shadow: 0 -8px 24px var(--ld-shadow);
+  will-change: transform;
+  animation: as-slide-up 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.as-sheet.is-closing {
+  animation: as-slide-down 0.2s ease-in forwards;
 }
 
 .as-sheet.is-row {
@@ -274,5 +321,50 @@ function select(item: ActionSheetItem): void {
 .is-icon .as-cancel {
   margin-right: -16px;
   margin-left: -16px;
+}
+
+@keyframes as-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes as-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes as-slide-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes as-slide-down {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .as-mask,
+  .as-sheet,
+  .as-mask.is-closing,
+  .as-sheet.is-closing {
+    animation: none;
+  }
 }
 </style>
