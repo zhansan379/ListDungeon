@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
-import PixelModal from '@/components/pixel/PixelModal.vue';
+import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
@@ -231,24 +231,13 @@ onLoad(() => {
       >
     </view>
 
-    <PixelModal
+    <QuotaDialog
       :visible="showOverModal"
-      title="选卡超出规划"
+      :remaining="remainingSlots"
+      :over="overCount"
       @close="showOverModal = false"
-    >
-      <text class="over-text">
-        你本次选的卡片超出你今天的规划量（超出 {{ overCount }}
-        张），这会使你近期复习压力变大。
-      </text>
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showOverModal = false"
-          >取消</PixelButton
-        >
-        <PixelButton :disabled="submitting" @click="joinSelected"
-          >继续加入</PixelButton
-        >
-      </view>
-    </PixelModal>
+      @confirm="joinSelected"
+    />
   </view>
 </template>
 
@@ -263,14 +252,6 @@ onLoad(() => {
   font-size: var(--ld-fs-caption);
   line-height: 1.6;
   color: var(--ld-text-soft);
-}
-
-.over-text {
-  display: block;
-  margin-bottom: 14px;
-  font-size: var(--ld-fs-body-sm);
-  line-height: 1.7;
-  color: var(--ld-text);
 }
 
 .pick-summary {

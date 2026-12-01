@@ -7,6 +7,7 @@ import PixelInput from '@/components/pixel/PixelInput.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
+import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -42,7 +43,8 @@ const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 const deckId = ref('');
 const activeTab = ref<StudyTab>('unselected');
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
-const showQuotaModal = ref(false);
+const showOverModal = ref(false);
+const overCount = ref(0);
 const showPieHelp = ref(false);
 const showDeckSheet = ref(false);
 const showRename = ref(false);
@@ -108,7 +110,8 @@ const {
   limit: () => remaining.value,
   unavailable: (item) => item.state.in_study_pool === 1,
   enabled: () => !busy.value,
-  onOverLimit: showQuotaNotice,
+  // 允许先超过每日上限，提交时再提示复习压力
+  allowOverLimit: true,
   onEmpty: () => uni.showToast({ title: '没有未选卡片', icon: 'none' }),
 });
 
@@ -251,22 +254,9 @@ async function refreshQuota(): Promise<void> {
   await loadQuota();
 }
 
-/** 提示前先刷新配额，保证弹窗里的数字是刚读到的。 */
-async function showQuotaNotice(): Promise<void> {
-  await loadQuota();
-  showQuotaModal.value = true;
-}
-
 async function toggleGroupPending(group: StudyGroup): Promise<void> {
   await refreshQuota();
   toggleGroupItems(group.all);
-}
-
-async function togglePendingCard(item: CardWithState): Promise<void> {
-  if (!isPending(item) && pendingCount.value >= remaining.value) {
-    await refreshQuota();
-  }
-  togglePending(item);
 }
 
 /**
@@ -282,15 +272,21 @@ async function fillPending(mode: 'order' | 'random'): Promise<void> {
 
 async function submitPending(): Promise<void> {
   if (pendingIds.value.length === 0 || busy.value) return;
-  await loadQuota();
-  if (remaining.value < pendingIds.value.length) {
-    void showQuotaNotice();
+  await refreshQuota();
+  if (pendingIds.value.length > remaining.value) {
+    overCount.value = pendingIds.value.length - remaining.value;
+    showOverModal.value = true;
     return;
   }
+  await submitSelected();
+}
 
+/** 确认超量后继续加入。 */
+async function submitSelected(): Promise<void> {
   const ids = pendingIds.value.slice();
   const ok = await skill.setCardsStudyPool(ids, true);
   if (ok) {
+    showOverModal.value = false;
     clearSelection();
     await loadQuota();
     activeTab.value = 'selected';
@@ -391,12 +387,6 @@ async function removeDeckAction(): Promise<void> {
   if (removed) {
     navigateBackOr({ url: '/pages/skill/index', tab: true });
   }
-}
-
-function adjustQuota(): void {
-  showQuotaModal.value = false;
-  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
-  uni.switchTab({ url: '/pages/profile/index' });
 }
 
 function goBack(): void {
@@ -551,7 +541,7 @@ onShow(() => {
                   <view
                     class="study-mark is-check"
                     :class="{ 'is-pending': isPending(item) }"
-                    @click.stop="togglePendingCard(item)"
+                    @click.stop="togglePending(item)"
                   >
                     <text v-if="isPending(item)" class="study-mark-check"
                       >✓</text
@@ -601,22 +591,13 @@ onShow(() => {
       >
     </view>
 
-    <PixelModal
-      :visible="showQuotaModal"
-      title="超出每日学习量"
-      @close="showQuotaModal = false"
-    >
-      <text class="quota-modal-text">
-        今天还能加入 {{ remaining }} 张，当前已选 {{ pendingCount }}
-        张。可以先加入已选的卡片，或调高每日学习量。
-      </text>
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showQuotaModal = false"
-          >我知道了</PixelButton
-        >
-        <PixelButton @click="adjustQuota">调整学习量</PixelButton>
-      </view>
-    </PixelModal>
+    <QuotaDialog
+      :visible="showOverModal"
+      :remaining="remaining"
+      :over="overCount"
+      @close="showOverModal = false"
+      @confirm="submitSelected"
+    />
 
     <ActionSheet
       :visible="showDeckSheet"

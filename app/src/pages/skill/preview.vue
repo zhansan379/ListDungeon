@@ -6,6 +6,7 @@ import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -46,7 +47,8 @@ const revealed = ref(false);
 const loading = ref(true);
 const error = ref('');
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
-const showQuotaModal = ref(false);
+const showOverModal = ref(false);
+const overCount = ref(1);
 const showCardMenu = ref(false);
 
 const {
@@ -113,7 +115,7 @@ async function load(): Promise<void> {
   }
 }
 
-async function addToStudy(): Promise<void> {
+async function addToStudy(force = false): Promise<void> {
   if (!detail.value || isSelected.value || adding.value) return;
 
   adding.value = true;
@@ -121,8 +123,9 @@ async function addToStudy(): Promise<void> {
     const db = await getDatabase();
     // 「我的 → 学习计划」可能刚改过，先取一次最新配额再判断
     quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
-    if (remaining.value <= 0) {
-      showQuotaModal.value = true;
+    if (!force && remaining.value <= 0) {
+      overCount.value = 1;
+      showOverModal.value = true;
       return;
     }
     await setCardStudyPool(
@@ -131,6 +134,7 @@ async function addToStudy(): Promise<void> {
       detail.value.card.id,
       true,
     );
+    showOverModal.value = false;
     await load();
     uni.showToast({ title: '已加入学习', icon: 'none' });
   } catch (errorValue) {
@@ -138,12 +142,6 @@ async function addToStudy(): Promise<void> {
   } finally {
     adding.value = false;
   }
-}
-
-function adjustQuota(): void {
-  showQuotaModal.value = false;
-  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
-  uni.switchTab({ url: '/pages/profile/index' });
 }
 
 function openBuiltinExisting(): void {
@@ -334,12 +332,12 @@ onShow(() => {
           <text v-if="isSelected" class="preview-mark-check">✓</text>
         </view>
         <text class="preview-quota"
-          >已选 {{ quota.used }} | 建议选 {{ quota.limit }}</text
+          >今日 {{ quota.used }}/{{ quota.limit }}</text
         >
         <view
           class="preview-add"
           :class="{ 'is-disabled': isSelected || adding }"
-          @click="addToStudy"
+          @click="addToStudy()"
         >
           {{ isSelected ? '已加入学习' : '加入学习' }}
         </view>
@@ -382,22 +380,13 @@ onShow(() => {
       @close="showCardMenu = false"
     />
 
-    <PixelModal
-      :visible="showQuotaModal"
-      title="无法加入学习"
-      @close="showQuotaModal = false"
-    >
-      <text class="quota-modal-text">
-        今天已学 {{ quota.used }} /
-        {{ quota.limit }} 张新卡，达到每日上限。调高每日学习量后再加入。
-      </text>
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showQuotaModal = false"
-          >我知道了</PixelButton
-        >
-        <PixelButton @click="adjustQuota">调整学习量</PixelButton>
-      </view>
-    </PixelModal>
+    <QuotaDialog
+      :visible="showOverModal"
+      :remaining="remaining"
+      :over="overCount"
+      @close="showOverModal = false"
+      @confirm="addToStudy(true)"
+    />
   </view>
 </template>
 
