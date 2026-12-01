@@ -444,21 +444,6 @@ onShow(() => {
     </view>
 
     <view
-      v-if="started && current && !finished && reviewMode === 'gesture'"
-      class="bottom-action gesture-bottom"
-    >
-      <view class="skip-wrap">
-        <PixelButton
-          variant="ghost"
-          :disabled="busy || gestureLocked"
-          @click="review.skip"
-        >
-          跳过
-        </PixelButton>
-      </view>
-    </view>
-
-    <view
       v-if="revealed && current && !finished && reviewMode === 'buttons'"
       class="rating-bar"
     >
@@ -523,6 +508,7 @@ onShow(() => {
 }
 
 .review-page.is-gesture {
+  padding-bottom: 32px;
   overflow-x: clip;
 }
 
@@ -542,17 +528,6 @@ onShow(() => {
   text-align: center;
   font-size: var(--ld-fs-note);
   color: var(--ld-muted);
-}
-
-.review-page .gesture-bottom {
-  padding-top: 6px;
-  background-color: transparent;
-  border-top: none;
-}
-
-.skip-wrap {
-  width: 168px;
-  margin: 0 auto;
 }
 
 .review-page .bottom-action,
