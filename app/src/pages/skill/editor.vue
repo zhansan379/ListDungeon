@@ -21,6 +21,7 @@ import { vibrateShort } from '@/platform/feedback';
 import { useSkillStore } from '@/stores/skill';
 import { messageOf } from '@/utils/error';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
+import { navigateBackOr } from '@/utils/navigation';
 
 interface EditorSection {
   key: string;
@@ -99,9 +100,11 @@ function toggleChapter(key: string): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () =>
-      uni.reLaunch({ url: `/pages/skill/study?deckId=${deckId.value}` }),
+  navigateBackOr({
+    url: deckId.value
+      ? `/pages/skill/study?deckId=${deckId.value}`
+      : '/pages/skill/index',
+    tab: !deckId.value,
   });
 }
 

@@ -49,6 +49,12 @@
       }
     },
     {
+      "path": "pages/skill/builtin",
+      "style": {
+        "navigationBarTitleText": "内置技能系介绍"
+      }
+    },
+    {
       "path": "pages/skill/card-edit",
       "style": {
         "navigationBarTitleText": "编辑卡片"

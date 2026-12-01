@@ -357,14 +357,16 @@ async function importEntities(
     if (await localWins(tx, 'deck', deck)) continue;
     await tx.exec(
       `INSERT OR REPLACE INTO deck (
-         id, name, parent_id, new_card_daily_limit, sort_order,
-         created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+         id, name, parent_id, new_card_daily_limit, builtin_id, builtin_version,
+         sort_order, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         deck.id,
         deck.name,
         deck.parent_id,
         deck.new_card_daily_limit,
+        deck.builtin_id ?? null,
+        deck.builtin_version ?? 0,
         deck.sort_order,
         deck.created_at,
         deck.updated_at,

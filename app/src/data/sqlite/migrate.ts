@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -216,6 +216,18 @@ export async function migrate(raw: RawSql): Promise<void> {
       'TEXT',
     );
     await writeVersion(raw, 9);
+  }
+
+  if (current < 10) {
+    // v10：内置技能系来源标识与版本，用于稳定去重和内容更新。
+    await addColumnIfMissing(raw, 'deck', 'builtin_id', 'TEXT');
+    await addColumnIfMissing(
+      raw,
+      'deck',
+      'builtin_version',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await writeVersion(raw, 10);
   }
 }
 

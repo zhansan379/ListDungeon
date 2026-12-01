@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import {
   createCard,
   createDeck,
+  createDeckFromBuiltin,
   deleteChapter,
   deleteDeck,
   moveCard,
@@ -12,12 +13,14 @@ import {
   reorderChapters,
   reorderDecks,
   setCardsStudyPool as setCardsStudyPoolCommand,
+  setDeckBuiltinSource,
   toggleCardFavorite,
   updateDeck,
   type MoveDirection,
 } from '@/data/commands/skillCommands';
 import type { DeckRow } from '@/data/rows';
 import type { LevelInfo } from '@/domain/types';
+import { BUILTIN_DECKS, type BuiltinDeck } from '@/data/builtinDecks';
 import {
   getDeckDetail,
   listDeckSummaries,
@@ -28,6 +31,9 @@ import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { messageOf } from '@/utils/error';
+
+/** 旧版本内置技能系没有 builtin_id，只回填一次，避免长期按名称猜测。 */
+let builtinBackfillChecked = false;
 
 export const useSkillStore = defineStore('skill', () => {
   const db = shallowRef<AppDatabase | null>(null);
@@ -46,11 +52,54 @@ export const useSkillStore = defineStore('skill', () => {
     return db.value;
   }
 
+  async function backfillBuiltinSources(database: AppDatabase): Promise<void> {
+    if (builtinBackfillChecked) return;
+    builtinBackfillChecked = true;
+    try {
+      const done = await database.read((tx) =>
+        tx.get<{ value: string }>(
+          "SELECT value FROM meta WHERE key = 'builtin_source_backfill_v1'",
+        ),
+      );
+      if (done?.value === '1') return;
+
+      for (const item of BUILTIN_DECKS) {
+        const row = await database.read((tx) =>
+          tx.get<{ id: string }>(
+            `SELECT id FROM deck
+             WHERE parent_id IS NULL AND deleted_at IS NULL
+               AND builtin_id IS NULL AND name = ?
+             ORDER BY created_at ASC
+             LIMIT 1`,
+            [item.name],
+          ),
+        );
+        if (!row?.id) continue;
+        await setDeckBuiltinSource(database, makeCommandContext(), {
+          deckId: row.id,
+          builtinId: item.id,
+          builtinVersion: item.version ?? 1,
+        });
+      }
+
+      await database.write(async (tx) => {
+        await tx.exec(
+          `INSERT INTO meta(key, value) VALUES ('builtin_source_backfill_v1', '1')
+           ON CONFLICT(key) DO UPDATE SET value = '1'`,
+        );
+      });
+    } catch {
+      // 回填失败不阻塞技能库加载，下次启动再试
+      builtinBackfillChecked = false;
+    }
+  }
+
   async function loadDecks(): Promise<void> {
     loading.value = true;
     error.value = '';
     try {
       const database = await ensureDb();
+      await backfillBuiltinSources(database);
       decks.value = await listDeckSummaries(database, Date.now());
     } catch (errorValue) {
       error.value = messageOf(errorValue);
@@ -299,6 +348,154 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
+  async function findBuiltinDeckId(item: BuiltinDeck): Promise<string | null> {
+    const database = await ensureDb();
+    await backfillBuiltinSources(database);
+    const bySource = await database.read((tx) =>
+      tx.get<{ id: string }>(
+        `SELECT id FROM deck
+         WHERE parent_id IS NULL AND deleted_at IS NULL AND builtin_id = ?
+         ORDER BY created_at ASC
+         LIMIT 1`,
+        [item.id],
+      ),
+    );
+    return bySource?.id ?? null;
+  }
+
+  async function addBuiltinDeck(
+    item: BuiltinDeck,
+    options: { allowDuplicate?: boolean } = {},
+  ): Promise<string | null> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+
+      if (!options.allowDuplicate) {
+        const existing = await findBuiltinDeckId(item);
+        if (existing) {
+          await loadDecks();
+          return existing;
+        }
+      }
+
+      let name = item.name;
+      if (options.allowDuplicate) {
+        const rows = await database.read((tx) =>
+          tx.all<{ name: string }>(
+            `SELECT name FROM deck
+             WHERE parent_id IS NULL AND deleted_at IS NULL`,
+          ),
+        );
+        const names = new Set(rows.map((row) => row.name));
+        const base = `${item.name} 副本`;
+        name = base;
+        let suffix = 2;
+        while (names.has(name)) {
+          name = `${base} ${suffix}`;
+          suffix += 1;
+        }
+      }
+
+      const deck = await createDeckFromBuiltin(
+        database,
+        makeCommandContext(),
+        item,
+        { name, version: item.version ?? 1 },
+      );
+      await loadDecks();
+      return deck.id;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return null;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function syncBuiltinDeck(
+    deckId: string,
+    item: BuiltinDeck,
+  ): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const deck = await database.read((tx) =>
+        tx.get<DeckRow>(
+          'SELECT * FROM deck WHERE id = ? AND deleted_at IS NULL',
+          [deckId],
+        ),
+      );
+      if (!deck) return false;
+
+      const existingCards = await database.read((tx) =>
+        tx.all<{ front: string; back: string }>(
+          'SELECT front, back FROM card WHERE deck_id = ? AND deleted_at IS NULL',
+          [deckId],
+        ),
+      );
+      const keys = new Set(
+        existingCards.map((card) => `${card.front}\u0000${card.back}`),
+      );
+
+      const chapterRows = await database.read((tx) =>
+        tx.all<DeckRow>(
+          `SELECT * FROM deck
+           WHERE parent_id = ? AND deleted_at IS NULL
+           ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+          [deckId],
+        ),
+      );
+      const chapterIds = new Map<string, string>(
+        chapterRows.map((chapter) => [chapter.name, chapter.id]),
+      );
+
+      for (const card of item.cards) {
+        const key = `${card.front}\u0000${card.back}`;
+        if (keys.has(key)) continue;
+
+        const chapterName = card.chapter?.trim() ?? '';
+        let chapterId: string | null = null;
+        if (chapterName) {
+          const cached = chapterIds.get(chapterName);
+          if (cached) {
+            chapterId = cached;
+          } else {
+            const chapter = await createDeck(database, makeCommandContext(), {
+              name: chapterName,
+              parentId: deckId,
+            });
+            chapterIds.set(chapterName, chapter.id);
+            chapterId = chapter.id;
+          }
+        }
+
+        await createCard(database, makeCommandContext(), {
+          deckId,
+          chapterId,
+          front: card.front,
+          back: card.back,
+        });
+        keys.add(key);
+      }
+
+      await setDeckBuiltinSource(database, makeCommandContext(), {
+        deckId,
+        builtinId: item.id,
+        builtinVersion: item.version ?? 1,
+      });
+      await loadDecks();
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function reorderCardsInSection(
     chapterId: string | null,
     orderedIds: string[],
@@ -497,6 +694,9 @@ export const useSkillStore = defineStore('skill', () => {
     reorderChapterItems,
     setCardsStudyPool,
     createEmptyDeck,
+    addBuiltinDeck,
+    findBuiltinDeckId,
+    syncBuiltinDeck,
     renameChapter,
     removeChapter,
     toggleFavorite,

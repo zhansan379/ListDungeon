@@ -9,6 +9,7 @@ import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { DeckRow } from '@/data/rows';
 import { useSkillStore } from '@/stores/skill';
+import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const skill = useSkillStore();
@@ -134,13 +135,11 @@ function onChapterMouseDown(chapter: DeckRow, event: MouseEvent): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () =>
-      uni.reLaunch({
-        url: deckId.value
-          ? `/pages/skill/study?deckId=${deckId.value}`
-          : '/pages/skill/index',
-      }),
+  navigateBackOr({
+    url: deckId.value
+      ? `/pages/skill/study?deckId=${deckId.value}`
+      : '/pages/skill/index',
+    tab: !deckId.value,
   });
 }
 

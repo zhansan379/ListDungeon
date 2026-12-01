@@ -45,6 +45,10 @@ export interface DeckRow {
   name: string;
   parent_id: string | null;
   new_card_daily_limit: number;
+  /** 内置技能系来源 ID；用户自建为 null */
+  builtin_id: string | null;
+  /** 导入时的内置内容版本 */
+  builtin_version: number;
   sort_order: number;
   created_at: number;
   updated_at: number;

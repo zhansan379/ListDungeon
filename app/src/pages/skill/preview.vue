@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import {
+  BUILTIN_DECKS,
+  type BuiltinCard,
+  type BuiltinDeck,
+} from '@/data/builtinDecks';
 import {
   deleteCard,
   setCardStudyPool,
@@ -21,28 +27,64 @@ import { localDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
+import { useSkillStore } from '@/stores/skill';
 import { messageOf } from '@/utils/error';
+import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
+const skill = useSkillStore();
+const { decks } = storeToRefs(skill);
 
 const cardId = ref('');
+const builtinDeckId = ref('');
+const builtinIndex = ref(0);
+const builtinDeck = ref<BuiltinDeck | null>(null);
+const builtinCard = ref<BuiltinCard | null>(null);
 const detail = ref<CardDetail | null>(null);
 const deckName = ref('');
 const revealed = ref(false);
 const loading = ref(true);
 const adding = ref(false);
+const updating = ref(false);
+const builtinExistingId = ref('');
+const builtinExistingVersion = ref(0);
 const error = ref('');
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
 const showQuotaModal = ref(false);
 const showCardMenu = ref(false);
 
+const builtinMode = computed(() => builtinDeck.value !== null);
+const builtinAdded = computed(() => builtinExistingId.value !== '');
+const builtinUpdateAvailable = computed(() => {
+  const item = builtinDeck.value;
+  return Boolean(
+    item &&
+      builtinAdded.value &&
+      builtinExistingVersion.value < (item.version ?? 1),
+  );
+});
 const isSelected = computed(() => detail.value?.state.in_study_pool === 1);
 const remaining = computed(() =>
   Math.max(0, quota.value.limit - quota.value.used),
 );
-const chapterLabel = computed(() => detail.value?.chapter?.name || '题面');
+const chapterLabel = computed(() => {
+  if (builtinMode.value) return builtinCard.value?.chapter ?? '内置卡片';
+  return detail.value?.chapter?.name || '题面';
+});
 
 async function load(): Promise<void> {
+  if (builtinDeckId.value) {
+    loading.value = true;
+    error.value = '';
+    const deck =
+      BUILTIN_DECKS.find((item) => item.id === builtinDeckId.value) ?? null;
+    builtinDeck.value = deck;
+    builtinCard.value = deck?.cards[builtinIndex.value] ?? null;
+    deckName.value = deck?.name ?? '';
+    loading.value = false;
+    return;
+  }
+
   if (!cardId.value) return;
   loading.value = true;
   error.value = '';
@@ -91,6 +133,85 @@ function adjustQuota(): void {
   showQuotaModal.value = false;
   uni.setStorageSync('listdungeon.focusStudyPlan', '1');
   uni.switchTab({ url: '/pages/profile/index' });
+}
+
+async function refreshBuiltinExisting(): Promise<void> {
+  const item = builtinDeck.value;
+  if (!item) {
+    builtinExistingId.value = '';
+    builtinExistingVersion.value = 0;
+    return;
+  }
+  const id = await skill.findBuiltinDeckId(item);
+  builtinExistingId.value = id ?? '';
+  if (!id) {
+    builtinExistingVersion.value = 0;
+    return;
+  }
+  await skill.loadDecks();
+  const summary = decks.value.find((entry) => entry.deck.id === id);
+  builtinExistingVersion.value = summary?.deck.builtin_version ?? 0;
+}
+
+async function addBuiltin(): Promise<void> {
+  if (!builtinDeck.value || adding.value || builtinAdded.value) return;
+  adding.value = true;
+  try {
+    const id = await skill.addBuiltinDeck(builtinDeck.value);
+    if (id) {
+      builtinExistingId.value = id;
+      await refreshBuiltinExisting();
+      uni.showToast({ title: '已添加技能系', icon: 'none' });
+    } else {
+      uni.showToast({ title: '添加失败', icon: 'none' });
+    }
+  } finally {
+    adding.value = false;
+  }
+}
+
+function openBuiltinExisting(): void {
+  if (!builtinExistingId.value) return;
+  uni.navigateTo({
+    url: `/pages/skill/study?deckId=${builtinExistingId.value}`,
+  });
+}
+
+async function addBuiltinCopy(): Promise<void> {
+  if (!builtinDeck.value || adding.value) return;
+  adding.value = true;
+  try {
+    const id = await skill.addBuiltinDeck(builtinDeck.value, {
+      allowDuplicate: true,
+    });
+    if (id) {
+      await skill.loadDecks();
+      uni.showToast({ title: '已添加副本', icon: 'none' });
+    } else {
+      uni.showToast({ title: '添加失败', icon: 'none' });
+    }
+  } finally {
+    adding.value = false;
+  }
+}
+
+async function updateBuiltin(): Promise<void> {
+  if (!builtinDeck.value || !builtinExistingId.value || updating.value) return;
+  updating.value = true;
+  try {
+    const ok = await skill.syncBuiltinDeck(
+      builtinExistingId.value,
+      builtinDeck.value,
+    );
+    if (ok) {
+      await refreshBuiltinExisting();
+      uni.showToast({ title: '已更新内置内容', icon: 'none' });
+    } else {
+      uni.showToast({ title: '更新失败', icon: 'none' });
+    }
+  } finally {
+    updating.value = false;
+  }
 }
 
 function openCardMenu(): void {
@@ -154,10 +275,7 @@ function sheetDelete(): void {
       try {
         const db = await getDatabase();
         await deleteCard(db, makeCommandContext(), card.id);
-        uni.navigateBack({
-          fail: () =>
-            uni.reLaunch({ url: `/pages/skill/study?deckId=${card.deck_id}` }),
-        });
+        navigateBackOr({ url: `/pages/skill/study?deckId=${card.deck_id}` });
       } catch (errorValue) {
         uni.showToast({ title: messageOf(errorValue), icon: 'none' });
       }
@@ -166,14 +284,19 @@ function sheetDelete(): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () =>
-      uni.reLaunch({
-        url: detail.value
-          ? `/pages/skill/study?deckId=${detail.value.card.deck_id}`
-          : '/pages/skill/index',
-      }),
-  });
+  if (builtinDeck.value) {
+    navigateBackOr({
+      url: `/pages/skill/builtin?deckId=${builtinDeck.value.id}`,
+    });
+    return;
+  }
+  if (detail.value) {
+    navigateBackOr({
+      url: `/pages/skill/study?deckId=${detail.value.card.deck_id}`,
+    });
+    return;
+  }
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 watch(cardId, () => {
@@ -182,10 +305,18 @@ watch(cardId, () => {
 
 onLoad((options) => {
   cardId.value = typeof options?.cardId === 'string' ? options.cardId : '';
+  builtinDeckId.value =
+    typeof options?.builtinDeckId === 'string' ? options.builtinDeckId : '';
+  const index = Number(options?.cardIndex);
+  builtinIndex.value = Number.isFinite(index)
+    ? Math.max(0, Math.trunc(index))
+    : 0;
 });
 
 onShow(() => {
-  void load();
+  void load().then(() => {
+    if (builtinDeckId.value) void refreshBuiltinExisting();
+  });
 });
 </script>
 
@@ -197,10 +328,15 @@ onShow(() => {
         <text class="preview-deck">{{ deckName || '卡片预览' }}</text>
         <text v-if="detail?.card.is_favorite" class="preview-star">★</text>
       </view>
-      <text class="preview-menu" @click="openCardMenu">⋯</text>
+      <text v-if="!builtinMode" class="preview-menu" @click="openCardMenu"
+        >⋯</text
+      >
+      <text v-else class="preview-badge">内置</text>
     </view>
 
-    <view v-if="loading && !detail" class="empty">正在加载卡片…</view>
+    <view v-if="loading && !detail && !builtinCard" class="empty">
+      正在加载卡片…
+    </view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
@@ -216,6 +352,21 @@ onShow(() => {
         <FlashcardView
           :front="detail.card.front"
           :back="detail.card.back"
+          :revealed="revealed"
+          @reveal="revealed = true"
+        />
+      </view>
+    </view>
+
+    <view v-else-if="builtinCard" class="preview-body">
+      <view class="preview-card">
+        <view class="preview-card-label">
+          <view class="preview-card-bar" />
+          <text class="preview-card-tag">{{ chapterLabel }}</text>
+        </view>
+        <FlashcardView
+          :front="builtinCard.front"
+          :back="builtinCard.back"
           :revealed="revealed"
           @reveal="revealed = true"
         />
@@ -247,12 +398,41 @@ onShow(() => {
       </view>
     </view>
 
+    <view v-if="builtinCard" class="preview-bottom">
+      <view class="preview-reveal" @click="revealed = !revealed">
+        <text class="preview-eye">◉</text>
+        <text>{{ revealed ? '收起答案' : '查看答案' }}</text>
+      </view>
+      <text class="builtin-status">{{
+        builtinAdded ? '已添加' : '未添加'
+      }}</text>
+      <view v-if="builtinAdded" class="builtin-button-row">
+        <PixelButton block @click="openBuiltinExisting">打开</PixelButton>
+        <PixelButton
+          variant="ghost"
+          block
+          :disabled="adding"
+          @click="addBuiltinCopy"
+          >新建副本</PixelButton
+        >
+      </view>
+      <PixelButton v-else block :disabled="adding" @click="addBuiltin">{{
+        adding ? '添加中…' : '添加'
+      }}</PixelButton>
+      <text
+        v-if="builtinAdded && builtinUpdateAvailable"
+        class="builtin-update"
+        @click="updateBuiltin"
+        >{{ updating ? '更新中…' : '更新内置内容' }}</text
+      >
+    </view>
+
     <view
-      v-if="showCardMenu"
+      v-if="!builtinMode && showCardMenu"
       class="sheet-mask"
       @click="showCardMenu = false"
     />
-    <view v-if="showCardMenu" class="sheet">
+    <view v-if="!builtinMode && showCardMenu" class="sheet">
       <view class="sheet-item" @click="sheetFavorite">
         <view class="sheet-icon">{{
           detail?.card.is_favorite ? '★' : '☆'
@@ -303,7 +483,7 @@ onShow(() => {
 
 <style scoped>
 .preview-page {
-  padding-bottom: 190px;
+  padding-bottom: 230px;
 }
 
 .preview-top {
@@ -346,6 +526,16 @@ onShow(() => {
   font-size: 18px;
   line-height: 1;
   color: var(--ld-text-soft);
+}
+
+.preview-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+  background-color: var(--ld-accent-soft);
+  border: 1px solid var(--ld-accent);
 }
 
 .preview-card {
@@ -474,6 +664,32 @@ onShow(() => {
 .preview-add.is-disabled {
   color: var(--ld-muted);
   background-color: var(--ld-bg-alt);
+}
+
+.builtin-status {
+  display: block;
+  margin-top: 7px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--ld-muted);
+}
+
+.builtin-button-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.builtin-button-row > * {
+  flex: 1;
+}
+
+.builtin-update {
+  display: block;
+  margin-top: 7px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ld-accent-deep);
 }
 
 .quota-modal-text {

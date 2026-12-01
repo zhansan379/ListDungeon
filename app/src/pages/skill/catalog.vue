@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { onShow } from '@dcloudio/uni-app';
 import { usePageTheme } from '@/composables/usePageTheme';
-import { createCard, createDeck } from '@/data/commands/skillCommands';
 import {
   BUILTIN_CATEGORIES,
   BUILTIN_DECKS,
   type BuiltinDeck,
 } from '@/data/builtinDecks';
-import { makeCommandContext } from '@/platform/appContext';
-import { getDatabase } from '@/platform/db';
 import { useSkillStore } from '@/stores/skill';
+import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const skill = useSkillStore();
@@ -56,36 +55,52 @@ function selectCategory(key: string): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-  });
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 async function addDeck(item: BuiltinDeck): Promise<void> {
-  if (addingId.value || addedIds.value.includes(item.id)) return;
+  if (addingId.value) return;
+
+  if (addedIds.value.includes(item.id)) {
+    const summary = skill.decks.find(
+      (entry) => entry.deck.builtin_id === item.id,
+    );
+    if (summary) {
+      uni.navigateTo({ url: `/pages/skill/study?deckId=${summary.deck.id}` });
+    }
+    return;
+  }
+
   addingId.value = item.id;
   try {
-    const db = await getDatabase();
-    const deck = await createDeck(db, makeCommandContext(), {
-      name: item.name,
-    });
-    for (const card of item.cards) {
-      await createCard(db, makeCommandContext(), {
-        deckId: deck.id,
-        front: card.front,
-        back: card.back,
-      });
+    const id = await skill.addBuiltinDeck(item);
+    if (!id) {
+      uni.showToast({ title: '添加失败', icon: 'none' });
+      return;
     }
     addedIds.value = [...addedIds.value, item.id];
-    await skill.loadDecks();
     uni.showToast({ title: '已添加技能系', icon: 'none' });
-    uni.navigateTo({ url: `/pages/skill/study?deckId=${deck.id}` });
-  } catch {
-    uni.showToast({ title: '添加失败', icon: 'none' });
   } finally {
     addingId.value = '';
   }
 }
+
+function openBuiltin(item: BuiltinDeck): void {
+  uni.navigateTo({ url: `/pages/skill/builtin?deckId=${item.id}` });
+}
+
+onShow(() => {
+  void skill.loadDecks().then(() => {
+    const sourceIds = new Set(
+      skill.decks
+        .map((entry) => entry.deck.builtin_id)
+        .filter((id): id is string => Boolean(id)),
+    );
+    addedIds.value = BUILTIN_DECKS.filter((item) => sourceIds.has(item.id)).map(
+      (item) => item.id,
+    );
+  });
+});
 </script>
 
 <template>
@@ -126,20 +141,25 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
     </view>
 
     <view class="catalog-list">
-      <view v-for="item in filteredDecks" :key="item.id" class="catalog-row">
+      <view
+        v-for="item in filteredDecks"
+        :key="item.id"
+        class="catalog-row"
+        @click="openBuiltin(item)"
+      >
         <view class="catalog-icon">▤</view>
         <view class="catalog-main">
           <text class="catalog-title">{{ item.name }}</text>
           <text class="catalog-desc">{{ item.description }}</text>
           <view class="catalog-meta">
-            <text>★ {{ item.stars }}</text>
+            <text v-if="item.stars">★ {{ item.stars }}</text>
             <text>{{ item.cards.length }} 张</text>
           </view>
         </view>
         <view
           class="catalog-add"
           :class="{ 'is-added': addedIds.includes(item.id) }"
-          @click="addDeck(item)"
+          @click.stop="addDeck(item)"
         >
           <text
             :class="{

@@ -1,11 +1,15 @@
 import type { CardRow, DeckRow } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
+import type { BuiltinDeck } from '../builtinDecks';
+import { createCard } from './cardCommands';
 import { enqueue, type CommandContext } from './common';
 
 export interface CreateDeckInput {
   name: string;
   parentId?: string | null;
   newCardDailyLimit?: number;
+  builtinId?: string | null;
+  builtinVersion?: number;
 }
 
 export async function createDeck(
@@ -21,6 +25,8 @@ export async function createDeck(
     name,
     parent_id: input.parentId ?? null,
     new_card_daily_limit: input.newCardDailyLimit ?? 10,
+    builtin_id: input.builtinId ?? null,
+    builtin_version: input.builtinVersion ?? 0,
     sort_order: 0,
     created_at: ctx.now,
     updated_at: ctx.now,
@@ -50,14 +56,16 @@ export async function createDeck(
 
     await tx.exec(
       `INSERT INTO deck (
-         id, name, parent_id, new_card_daily_limit, sort_order,
-         created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+         id, name, parent_id, new_card_daily_limit, builtin_id, builtin_version,
+         sort_order, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         row.id,
         row.name,
         row.parent_id,
         row.new_card_daily_limit,
+        row.builtin_id,
+        row.builtin_version,
         row.sort_order,
         row.created_at,
         row.updated_at,
@@ -110,8 +118,74 @@ export async function updateDeck(
   });
 }
 
-/** 删除牌组时一并 tombstone 其下卡片，复习历史与经验保留。返回删除的卡片数。 */
-export async function deleteDeck(
+/** 更新技能系的内置来源与版本，用于旧数据回填和内容更新。 */
+export async function setDeckBuiltinSource(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: { deckId: string; builtinId: string | null; builtinVersion: number },
+): Promise<void> {
+  await db.write(async (tx) => {
+    await tx.exec(
+      `UPDATE deck
+       SET builtin_id = ?, builtin_version = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ? AND deleted_at IS NULL`,
+      [
+        input.builtinId,
+        input.builtinVersion,
+        ctx.now,
+        ctx.deviceId,
+        input.deckId,
+      ],
+    );
+    await enqueue(tx, 'entity', `deck:${input.deckId}`, ctx.now);
+  });
+}
+
+/**
+ * 用内置牌组内容创建技能系。
+ * 卡片带 chapter 时，先按首次出现顺序建分支，再把卡片挂到对应分支。
+ */
+export async function createDeckFromBuiltin(
+  db: AppDatabase,
+  ctx: CommandContext,
+  item: BuiltinDeck,
+  options: { name?: string; version?: number } = {},
+): Promise<DeckRow> {
+  const deck = await createDeck(db, ctx, {
+    name: options.name ?? item.name,
+    builtinId: item.id,
+    builtinVersion: options.version ?? item.version ?? 1,
+  });
+
+  const chapterIds = new Map<string, string>();
+  for (const card of item.cards) {
+    const chapterName = card.chapter?.trim() ?? '';
+    let chapterId: string | null = null;
+    if (chapterName) {
+      const cached = chapterIds.get(chapterName);
+      if (cached) {
+        chapterId = cached;
+      } else {
+        const chapter = await createDeck(db, ctx, {
+          name: chapterName,
+          parentId: deck.id,
+        });
+        chapterIds.set(chapterName, chapter.id);
+        chapterId = chapter.id;
+      }
+    }
+    await createCard(db, ctx, {
+      deckId: deck.id,
+      chapterId,
+      front: card.front,
+      back: card.back,
+    });
+  }
+
+  return deck;
+}
+
+/** 删除牌组时一并 tombstone 其下卡片，复习历史与经验保留。返回删除的卡片数。 */ export async function deleteDeck(
   db: AppDatabase,
   ctx: CommandContext,
   deckId: string,

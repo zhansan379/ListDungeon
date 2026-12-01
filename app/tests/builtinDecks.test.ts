@@ -19,4 +19,29 @@ describe('builtin deck catalog', () => {
       }
     }
   });
+
+  it('ships the MySQL interview deck grouped into 8 chapters', () => {
+    const deck = BUILTIN_DECKS.find(
+      (item) => item.id === 'builtin-xiaolin-mysql',
+    );
+    expect(deck).toBeTruthy();
+    expect(deck?.cards).toHaveLength(115);
+    const chapters = new Set(deck?.cards.map((card) => card.chapter));
+    expect(chapters.size).toBe(8);
+    expect(chapters.has(undefined)).toBe(false);
+  });
+
+  it('ships every xiaolin interview page as an interview deck', () => {
+    const decks = BUILTIN_DECKS.filter((item) =>
+      item.id.startsWith('builtin-xiaolin-'),
+    );
+    expect(decks).toHaveLength(23);
+    expect(decks.reduce((total, item) => total + item.cards.length, 0)).toBe(
+      1657,
+    );
+    for (const deck of decks) {
+      expect(deck.category).toBe('interview');
+      expect(deck.description.length).toBeGreaterThan(0);
+    }
+  });
 });

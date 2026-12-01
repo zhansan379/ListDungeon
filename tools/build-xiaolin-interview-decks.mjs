@@ -1,0 +1,183 @@
+/**
+ * 抓取小林coding「面试八股题」整站题目：
+ *   - flashcards/xiaolin-interview/<slug>.json  每页一个导入包
+ *   - flashcards/xiaolin-interview/<slug>.md    同内容 Markdown
+ *   - app/src/data/builtinDecksXiaolin.ts       内置牌组数据（生成物）
+ *
+ * 用法：
+ *   node tools/build-xiaolin-interview-decks.mjs [indexUrl]
+ */
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  buildBundle,
+  extractPage,
+  renderBuiltinTs,
+  slugify,
+} from './lib/xiaolin.mjs';
+
+const INDEX_URL = 'https://xiaolincoding.com/interview/';
+
+/** 导读/路线图页面，没有问答 */
+const SKIP_PAGES = new Set(['test_dev', 'win']);
+
+/** 页面 → 内置牌组子分类（分类统一为 interview） */
+const SUBCATEGORY = {
+  java: 'java',
+  collections: 'java',
+  juc: 'java',
+  jvm: 'java',
+  spring: 'java',
+  cpp: 'cpp',
+  golang: 'golang',
+  python: 'python',
+  mysql: 'db',
+  redis: 'db',
+  network: 'cs',
+  os: 'cs',
+  data: 'cs',
+  mq: 'arch',
+  cap: 'arch',
+  systemdesign: 'arch',
+  linux: 'tools',
+  git: 'tools',
+  docker: 'tools',
+  business_testing: 'testing',
+  python_automation: 'testing',
+  java_automation: 'testing',
+  performance_testing: 'testing',
+};
+
+/** 已经发布过的牌组名，保持稳定避免重复添加 */
+const NAME_OVERRIDE = {
+  mysql: 'MySQL 面试题',
+};
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'flashcards', 'xiaolin-interview');
+const tsPath = join(root, 'app', 'src', 'data', 'builtinDecksXiaolin.ts');
+
+function extractLinks(html) {
+  const links = [];
+  const seen = new Set();
+  const re = /href="(\/interview\/([\w-]+)\.html)"/g;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    const [, path, slug] = match;
+    if (!slug || slug === 'index' || seen.has(slug)) continue;
+    seen.add(slug);
+    links.push({ path, slug });
+  }
+  return links;
+}
+
+async function main() {
+  const indexUrl = process.argv[2] ?? INDEX_URL;
+  const indexResponse = await fetch(indexUrl);
+  if (!indexResponse.ok) throw new Error(`HTTP ${indexResponse.status}`);
+  const indexHtml = await indexResponse.text();
+
+  const links = extractLinks(indexHtml).filter(
+    (link) => !SKIP_PAGES.has(link.slug),
+  );
+  if (links.length === 0) throw new Error('索引页里没有找到面试题页面');
+
+  await mkdir(outDir, { recursive: true });
+
+  const decks = [];
+  const rows = [];
+  let totalCards = 0;
+
+  for (const link of links) {
+    const pageUrl = new URL(link.path, indexUrl).href;
+    const response = await fetch(pageUrl);
+    if (!response.ok) {
+      console.warn(`跳过 ${link.slug}: HTTP ${response.status}`);
+      continue;
+    }
+    const page = extractPage(pageUrl, await response.text());
+    if (page.cards.length === 0) {
+      console.warn(`跳过 ${link.slug}: 没有解析到题目`);
+      continue;
+    }
+
+    const deckName = NAME_OVERRIDE[link.slug] ?? page.title;
+    const now = Date.now();
+    const { bundle, markdown } = buildBundle({
+      pageUrl,
+      deckName,
+      chapters: page.chapters,
+      now,
+    });
+
+    const jsonName = `${slugify(link.slug)}.json`;
+    const mdName = `${slugify(link.slug)}.md`;
+    await writeFile(join(outDir, jsonName), JSON.stringify(bundle), 'utf8');
+    await writeFile(join(outDir, mdName), markdown, 'utf8');
+
+    const chapterCount = page.chapters.filter((chapter) => chapter.name).length;
+    const description =
+      chapterCount > 0
+        ? `小林coding 面试题 · ${chapterCount} 章 ${page.cards.length} 题`
+        : `小林coding 面试题 · ${page.cards.length} 题`;
+
+    decks.push({
+      id: `builtin-xiaolin-${link.slug}`,
+      name: deckName,
+      description,
+      category: 'interview',
+      subcategory: SUBCATEGORY[link.slug] ?? 'cs',
+      cards: page.cards,
+    });
+
+    totalCards += page.cards.length;
+    rows.push({
+      slug: link.slug,
+      name: deckName,
+      chapters: chapterCount,
+      cards: page.cards.length,
+      file: jsonName,
+    });
+    console.log(
+      `${String(page.cards.length).padStart(4)} 题  ${deckName}${chapterCount ? `（${chapterCount} 章）` : ''}`,
+    );
+  }
+
+  await writeFile(
+    tsPath,
+    renderBuiltinTs({
+      exportName: 'XIAOLIN_INTERVIEW_DECKS',
+      decks,
+      source: indexUrl,
+    }),
+    'utf8',
+  );
+
+  const indexMd = [
+    '# 小林coding 面试题 · 整站导入包',
+    '',
+    `来源：${indexUrl}`,
+    `共 ${decks.length} 个牌组、${totalCards} 张卡。导入方式见上级目录 README。`,
+    '',
+    '| 文件 | 牌组 | 章节 | 卡片 |',
+    '| --- | --- | --- | --- |',
+    ...rows.map(
+      (row) =>
+        `| \`${row.file}\` | ${row.name} | ${row.chapters || '—'} | ${row.cards} |`,
+    ),
+    '',
+  ].join('\n');
+  await writeFile(join(outDir, 'README.md'), indexMd, 'utf8');
+
+  console.log('');
+  console.log(`共 ${decks.length} 个牌组、${totalCards} 张卡`);
+  console.log(`导入包: ${outDir}`);
+  console.log(`内置数据: ${tsPath}`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

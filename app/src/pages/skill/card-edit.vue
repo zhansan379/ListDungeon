@@ -15,6 +15,7 @@ import { getCardDetail, getDeckDetail } from '@/data/services/skillService';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { messageOf } from '@/utils/error';
+import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 
@@ -44,9 +45,7 @@ function setMode(next: 'edit' | 'preview'): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-  });
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 function insert(text: string, target: 'front' | 'back' = 'front'): void {
@@ -116,9 +115,7 @@ async function save(): Promise<void> {
         back: back.value,
       });
     }
-    uni.navigateBack({
-      fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-    });
+    navigateBackOr({ url: '/pages/skill/index', tab: true });
   } catch (errorValue) {
     error.value = messageOf(errorValue);
   } finally {

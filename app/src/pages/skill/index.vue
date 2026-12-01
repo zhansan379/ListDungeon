@@ -207,8 +207,8 @@ onShow(() => {
         @mousedown="onMouseDown(item.deck.id, $event)"
       >
         <view class="deck-top">
-          <text class="deck-name">{{ item.deck.name }}</text>
           <text class="deck-lv">Lv.{{ item.deckLevel.level }}</text>
+          <text class="deck-name">{{ item.deck.name }}</text>
           <text v-if="item.dueCount > 0" class="due"
             >到期 <b>{{ item.dueCount }}</b></text
           >

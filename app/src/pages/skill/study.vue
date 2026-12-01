@@ -18,6 +18,7 @@ import { filterCards } from '@/utils/cardFilter';
 import { formatDueLabel } from '@/utils/cardFormat';
 import { messageOf } from '@/utils/error';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
+import { navigateBackOr } from '@/utils/navigation';
 
 type StudyTab = 'unselected' | 'selected' | 'all';
 type PieKind = 'is-far' | 'is-soon' | 'is-due';
@@ -405,9 +406,7 @@ async function removeDeckAction(): Promise<void> {
   if (!confirmed) return;
   const removed = await skill.removeDeck();
   if (removed) {
-    uni.navigateBack({
-      fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-    });
+    navigateBackOr({ url: '/pages/skill/index', tab: true });
   }
 }
 
@@ -418,9 +417,7 @@ function adjustQuota(): void {
 }
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-  });
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 watch(cards, (list) => {

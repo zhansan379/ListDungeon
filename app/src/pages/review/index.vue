@@ -11,6 +11,7 @@ import { fireLevelUpConfetti } from '@/platform/confetti';
 import { getDatabase } from '@/platform/db';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
+import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const review = useReviewStore();
@@ -44,13 +45,11 @@ watch(levelUp, (value) => {
 });
 
 function goBack(): void {
-  uni.navigateBack({
-    fail: () => uni.reLaunch({ url: '/pages/skill/index' }),
-  });
+  navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
 function goSkillLibrary(): void {
-  uni.reLaunch({ url: '/pages/skill/index' });
+  uni.switchTab({ url: '/pages/skill/index' });
 }
 
 function openDeckSwitch(): void {

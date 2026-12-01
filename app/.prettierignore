@@ -2,4 +2,5 @@ dist/
 node_modules/
 unpackage/
 src/uni_modules/
+src/data/builtinDecksXiaolin.ts
 package-lock.json
