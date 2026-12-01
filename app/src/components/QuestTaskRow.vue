@@ -1,0 +1,179 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import TaskSteps from '@/components/TaskSteps.vue';
+import type { TaskListItem } from '@/data/services/taskService';
+import { parseTaskTags } from '@/domain/taskMeta';
+import { xpForDifficultyValue } from '@/domain/xp';
+
+type TaskRowVariant = 'open' | 'future' | 'done';
+
+const props = withDefaults(
+  defineProps<{
+    task: TaskListItem;
+    variant?: TaskRowVariant;
+    busy?: boolean;
+    dragging?: boolean;
+    showXp?: boolean;
+    tagLimit?: number;
+    futureLabel?: string;
+  }>(),
+  {
+    variant: 'open',
+    busy: false,
+    dragging: false,
+    showXp: true,
+    tagLimit: 3,
+    futureLabel: '',
+  },
+);
+
+const emit = defineEmits<{
+  menu: [];
+  stepToggle: [stepId: string];
+}>();
+
+const xp = computed(() => xpForDifficultyValue(props.task.difficulty));
+
+const chips = computed(() => {
+  const tags = parseTaskTags(props.task.tags);
+  const list = props.futureLabel ? [props.futureLabel, ...tags] : tags;
+  return list.slice(0, props.tagLimit);
+});
+</script>
+
+<template>
+  <view
+    class="task-row"
+    :class="[`is-${variant}`, { 'is-busy': busy, 'is-dragging': dragging }]"
+  >
+    <view
+      class="check"
+      :class="{
+        'is-checked': variant === 'done',
+        'is-future': variant === 'future',
+      }"
+    >
+      <text v-if="variant === 'done'" class="check-mark">✓</text>
+    </view>
+    <view class="task-body">
+      <view class="task-title-line">
+        <text class="task-title">{{ task.title }}</text>
+        <text v-if="showXp" class="task-xp">+{{ xp }}</text>
+      </view>
+
+      <view v-if="chips.length" class="chip-row">
+        <text v-for="chip in chips" :key="chip" class="chip">{{ chip }}</text>
+      </view>
+
+      <template v-if="variant !== 'future'">
+        <text v-if="task.note" class="task-note">{{ task.note }}</text>
+        <TaskSteps
+          v-if="task.steps.length"
+          :steps="task.steps"
+          @toggle="emit('stepToggle', $event)"
+        />
+      </template>
+    </view>
+    <text class="task-menu" @click.stop="emit('menu')">⋯</text>
+  </view>
+</template>
+
+<style scoped>
+.task-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 12px 2px;
+  border-bottom: 1px dashed var(--ld-line);
+}
+
+.task-row.is-dragging {
+  position: relative;
+  z-index: 20;
+  background-color: var(--ld-panel);
+  border-bottom-color: transparent;
+  box-shadow: var(--ld-drag-shadow);
+}
+
+.task-row.is-busy {
+  opacity: 0.6;
+}
+
+.check {
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.check.is-checked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--ld-accent);
+}
+
+.check.is-future {
+  background-color: transparent;
+  border-style: dashed;
+}
+
+.check-mark {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ld-on-accent);
+}
+
+.task-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-title-line {
+  display: flex;
+  align-items: baseline;
+}
+
+.task-title {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ld-ink);
+}
+
+.is-done .task-title {
+  color: var(--ld-muted);
+  text-decoration: line-through;
+}
+
+.task-xp {
+  margin-left: 8px;
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--ld-text-soft);
+}
+
+.task-menu {
+  margin-left: 6px;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ld-muted);
+}
+
+.task-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ld-muted);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.task-body .chip-row {
+  margin-top: 4px;
+}
+</style>

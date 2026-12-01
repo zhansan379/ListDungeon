@@ -8,7 +8,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
-import TaskSteps from '@/components/TaskSteps.vue';
+import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -16,7 +16,6 @@ import { useQuestStore } from '@/stores/quest';
 import { useTabNavStore } from '@/stores/tabNav';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
-import { xpForDifficultyValue } from '@/domain/xp';
 import { fireLevelUpConfetti } from '@/platform/confetti';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
@@ -374,28 +373,12 @@ function onRowClick(task: TaskListItem): void {
   void quest.toggleTask(task);
 }
 
-interface RowChip {
-  key: string;
-  text: string;
-}
-
-/** 主页行只带标签，截止、备注和子步骤仍按原有方式展示。 */
-function rowChips(task: TaskListItem): RowChip[] {
-  return parseTaskTags(task.tags)
-    .slice(0, 3)
-    .map((tag) => ({ key: `tag-${tag}`, text: tag }));
-}
-
 function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
 }
 
 function openHistory(): void {
   uni.navigateTo({ url: '/pages/quest/history' });
-}
-
-function taskXp(task: TaskListItem): number {
-  return xpForDifficultyValue(task.difficulty);
 }
 
 function futureLabel(task: TaskListItem): string {
@@ -576,14 +559,13 @@ onShow(() => {
             <text class="section-count">{{ filteredOpenTasks.length }}</text>
           </view>
 
-          <view
+          <QuestTaskRow
             v-for="task in filteredOpenTasks"
             :key="task.id"
-            class="task-row is-open"
-            :class="{
-              'is-busy': busy,
-              'is-dragging': draggingId === task.id,
-            }"
+            :task="task"
+            variant="open"
+            :busy="busy"
+            :dragging="draggingId === task.id"
             :style="rowStyle(task.id)"
             @click="onRowClick(task)"
             @touchstart="onTouchStart(task.id, $event)"
@@ -591,33 +573,9 @@ onShow(() => {
             @touchend="onTouchEnd"
             @touchcancel="onTouchEnd"
             @mousedown="onMouseDown(task.id, $event)"
-          >
-            <view class="check" />
-            <view class="task-body">
-              <view class="task-title-line">
-                <text class="task-title">{{ task.title }}</text>
-                <text class="task-xp">+{{ taskXp(task) }}</text>
-              </view>
-
-              <view v-if="rowChips(task).length" class="chip-row">
-                <text
-                  v-for="chip in rowChips(task)"
-                  :key="chip.key"
-                  class="chip"
-                  >{{ chip.text }}</text
-                >
-              </view>
-
-              <text v-if="task.note" class="task-note">{{ task.note }}</text>
-
-              <TaskSteps
-                v-if="task.steps.length"
-                :steps="task.steps"
-                @toggle="quest.toggleStep"
-              />
-            </view>
-            <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
-          </view>
+            @menu="openTaskActions(task)"
+            @step-toggle="quest.toggleStep"
+          />
 
           <view v-if="openTasks.length === 0" class="empty-small">
             没有待办。点下面「＋ 接受委托」，写下第一件事。
@@ -640,32 +598,16 @@ onShow(() => {
           </view>
 
           <template v-if="filtering || showFuture">
-            <view
+            <QuestTaskRow
               v-for="task in filteredFutureTasks"
               :key="task.id"
-              class="task-row is-future"
+              :task="task"
+              variant="future"
+              :future-label="futureLabel(task)"
+              :tag-limit="4"
               @click="notYet"
-            >
-              <view class="check is-future" />
-              <view class="task-body">
-                <view class="task-title-line">
-                  <text class="task-title">{{ task.title }}</text>
-                  <text class="task-xp">+{{ taskXp(task) }}</text>
-                </view>
-                <view class="chip-row">
-                  <text class="chip">{{ futureLabel(task) }}</text>
-                  <text
-                    v-for="tag in parseTaskTags(task.tags)"
-                    :key="tag"
-                    class="chip"
-                    >{{ tag }}</text
-                  >
-                </view>
-              </view>
-              <text class="task-menu" @click.stop="openTaskActions(task)"
-                >⋯</text
-              >
-            </view>
+              @menu="openTaskActions(task)"
+            />
           </template>
         </view>
 
@@ -687,39 +629,16 @@ onShow(() => {
             </view>
           </view>
 
-          <view
+          <QuestTaskRow
             v-for="task in filteredRecentDone"
             :key="task.id"
-            class="task-row is-done"
+            :task="task"
+            variant="done"
+            :show-xp="false"
             @click="onRowClick(task)"
-          >
-            <view class="check is-checked">
-              <text class="check-mark">✓</text>
-            </view>
-            <view class="task-body">
-              <view class="task-title-line">
-                <text class="task-title">{{ task.title }}</text>
-              </view>
-
-              <view v-if="rowChips(task).length" class="chip-row">
-                <text
-                  v-for="chip in rowChips(task)"
-                  :key="chip.key"
-                  class="chip"
-                  >{{ chip.text }}</text
-                >
-              </view>
-
-              <text v-if="task.note" class="task-note">{{ task.note }}</text>
-
-              <TaskSteps
-                v-if="task.steps.length"
-                :steps="task.steps"
-                @toggle="quest.toggleStep"
-              />
-            </view>
-            <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
-          </view>
+            @menu="openTaskActions(task)"
+            @step-toggle="quest.toggleStep"
+          />
         </view>
       </view>
     </view>
@@ -1117,21 +1036,6 @@ onShow(() => {
   color: var(--ld-disabled);
 }
 
-.task-row {
-  display: flex;
-  align-items: flex-start;
-  padding: 12px 2px;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.task-row.is-dragging {
-  position: relative;
-  z-index: 20;
-  background-color: var(--ld-panel);
-  border-bottom-color: transparent;
-  box-shadow: var(--ld-drag-shadow);
-}
-
 .drag-active {
   user-select: none;
   -webkit-user-select: none;
@@ -1141,95 +1045,12 @@ onShow(() => {
   border-top: none;
 }
 
-.task-row.is-busy {
-  opacity: 0.6;
-}
-
-.check {
-  width: 18px;
-  height: 18px;
-  margin-right: 10px;
-  flex-shrink: 0;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.check.is-checked {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--ld-accent);
-}
-
-.check.is-future {
-  background-color: transparent;
-  border-style: dashed;
-}
-
 .future-head {
   cursor: pointer;
 }
 
 .future-section .is-future {
   opacity: 0.88;
-}
-
-.check-mark {
-  font-size: 11px;
-  line-height: 1;
-  color: var(--ld-on-accent);
-}
-
-.task-title {
-  flex: 1;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-}
-
-.is-done .task-title {
-  color: var(--ld-muted);
-  text-decoration: line-through;
-}
-
-.task-xp {
-  margin-left: 8px;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--ld-text-soft);
-}
-
-.task-menu {
-  margin-left: 6px;
-  padding: 0 4px;
-  font-size: 14px;
-  line-height: 1;
-  color: var(--ld-muted);
-}
-
-.task-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.task-title-line {
-  display: flex;
-  align-items: baseline;
-}
-
-.task-note {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--ld-muted);
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.task-body .chip-row {
-  margin-top: 4px;
 }
 
 .empty,

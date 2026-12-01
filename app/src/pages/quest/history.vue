@@ -6,12 +6,11 @@ import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
-import TaskSteps from '@/components/TaskSteps.vue';
+import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
-import { xpForDifficultyValue } from '@/domain/xp';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
 
@@ -30,14 +29,6 @@ function completedAt(task: TaskListItem): number {
 
 function localDayOf(timestamp: number): string {
   return localDate(timestamp, zone);
-}
-
-function taskXp(task: TaskListItem): number {
-  return xpForDifficultyValue(task.difficulty);
-}
-
-function rowChips(task: TaskListItem): string[] {
-  return parseTaskTags(task.tags).slice(0, 4);
 }
 
 function dateLabel(date: string): string {
@@ -228,37 +219,15 @@ onShow(() => {
         </view>
 
         <template v-if="isOpen(group.date)">
-          <view
+          <QuestTaskRow
             v-for="task in group.tasks"
             :key="task.id"
-            class="task-row"
+            :task="task"
+            variant="done"
             @click="onRowClick(task)"
-          >
-            <view class="check is-checked">
-              <text class="check-mark">✓</text>
-            </view>
-            <view class="task-body">
-              <view class="task-title-line">
-                <text class="task-title">{{ task.title }}</text>
-                <text class="task-xp">+{{ taskXp(task) }}</text>
-              </view>
-
-              <view v-if="rowChips(task).length" class="chip-row">
-                <text v-for="tag in rowChips(task)" :key="tag" class="chip">{{
-                  tag
-                }}</text>
-              </view>
-
-              <text v-if="task.note" class="task-note">{{ task.note }}</text>
-
-              <TaskSteps
-                v-if="task.steps.length"
-                :steps="task.steps"
-                @toggle="quest.toggleStep"
-              />
-            </view>
-            <text class="task-menu" @click.stop="openTaskActions(task)">⋯</text>
-          </view>
+            @menu="openTaskActions(task)"
+            @step-toggle="quest.toggleStep"
+          />
         </template>
       </view>
     </view>
@@ -321,81 +290,5 @@ onShow(() => {
   margin-left: 8px;
   font-size: 12px;
   color: var(--ld-muted);
-}
-
-.task-row {
-  display: flex;
-  align-items: flex-start;
-  padding: 12px 2px;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.check {
-  width: 18px;
-  height: 18px;
-  margin-right: 10px;
-  flex-shrink: 0;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.check.is-checked {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--ld-accent);
-}
-
-.check-mark {
-  font-size: 11px;
-  line-height: 1;
-  color: var(--ld-on-accent);
-}
-
-.task-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.task-title-line {
-  display: flex;
-  align-items: baseline;
-}
-
-.task-title {
-  flex: 1;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ld-ink);
-}
-
-.task-xp {
-  margin-left: 8px;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--ld-text-soft);
-}
-
-.task-menu {
-  margin-left: 6px;
-  padding: 0 4px;
-  font-size: 14px;
-  line-height: 1;
-  color: var(--ld-muted);
-}
-
-.task-note {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--ld-muted);
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.task-body .chip-row {
-  margin-top: 4px;
 }
 </style>
