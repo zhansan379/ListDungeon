@@ -167,6 +167,21 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
+  /**
+   * 置顶：把任务挪到待完成列表最前。
+   * 列表顺序本来就由 sort_order 决定，置顶只是重排一次，不额外加标记，
+   * 之后想改回来拖拽就行。
+   */
+  async function pinTask(taskId: string): Promise<void> {
+    const ordered = openTasks.value.map((task) => task.id);
+    if (!ordered.includes(taskId)) return;
+    if (ordered[0] === taskId) {
+      showToast('已经在最前面');
+      return;
+    }
+    await reorder([taskId, ...ordered.filter((id) => id !== taskId)]);
+  }
+
   async function toggleStep(stepId: string): Promise<void> {
     if (busy.value) return;
     busy.value = true;
@@ -202,6 +217,7 @@ export const useQuestStore = defineStore('quest', () => {
     toggleTask,
     removeTask,
     reorder,
+    pinTask,
     toggleStep,
     dismissLevelUp,
   };

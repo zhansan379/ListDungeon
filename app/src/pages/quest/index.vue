@@ -406,10 +406,23 @@ function openEdit(task: TaskListItem): void {
 const taskSheetVisible = ref(false);
 const sheetTask = ref<TaskListItem | null>(null);
 
-const taskSheetItems: ActionSheetItem[] = [
-  { key: 'edit', label: '编辑任务' },
-  { key: 'delete', label: '删除任务', danger: true },
-];
+/** 只有待完成的任务能置顶；已在最前时打勾提示。 */
+const taskSheetItems = computed<ActionSheetItem[]>(() => {
+  const task = sheetTask.value;
+  const isOpen =
+    task !== null && openTasks.value.some((item) => item.id === task.id);
+  const items: ActionSheetItem[] = [];
+  if (isOpen) items.push({ key: 'pin', label: '置顶任务' });
+  items.push({ key: 'edit', label: '编辑任务' });
+  items.push({ key: 'delete', label: '删除任务', danger: true });
+  return items;
+});
+
+const taskSheetSelected = computed(() => {
+  const task = sheetTask.value;
+  if (!task) return '';
+  return openTasks.value[0]?.id === task.id ? 'pin' : '';
+});
 
 function openTaskActions(task: TaskListItem): void {
   sheetTask.value = task;
@@ -419,7 +432,8 @@ function openTaskActions(task: TaskListItem): void {
 function onTaskSheetSelect(key: string): void {
   const task = sheetTask.value;
   if (!task) return;
-  if (key === 'edit') openEdit(task);
+  if (key === 'pin') void quest.pinTask(task.id);
+  else if (key === 'edit') openEdit(task);
   else if (key === 'delete') void removeTask(task);
 }
 
@@ -646,6 +660,7 @@ onShow(() => {
     <ActionSheet
       :visible="taskSheetVisible"
       :items="taskSheetItems"
+      :selected-key="taskSheetSelected"
       @select="onTaskSheetSelect"
       @close="taskSheetVisible = false"
     />
