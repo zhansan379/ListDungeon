@@ -10,7 +10,12 @@ import {
   updateTask,
   type TaskStepInput,
 } from '@/data/commands/taskCommands';
-import { getTaskDetail, type TaskListItem } from '@/data/services/taskService';
+import {
+  getTaskDetail,
+  listTaskTagUsage,
+  type TaskListItem,
+  type TaskTagUsage,
+} from '@/data/services/taskService';
 import {
   MAX_TASK_TAG_LENGTH,
   MAX_TASK_TAGS,
@@ -47,6 +52,7 @@ const title = ref('');
 const difficulty = ref<Difficulty>('normal');
 const tags = ref<string[]>([]);
 const tagDraft = ref('');
+const tagUsage = ref<TaskTagUsage[]>([]);
 const dueDate = ref('');
 const remindAt = ref<number | null>(null);
 const repeatRule = ref('none');
@@ -75,6 +81,12 @@ const difficultyIndex = computed(() =>
     difficultyOptions.findIndex((option) => option.value === difficulty.value),
   ),
 );
+
+const tagSuggestions = computed(() =>
+  tagUsage.value.filter((item) => !tags.value.includes(item.tag)),
+);
+
+const tagLimitReached = computed(() => tags.value.length >= MAX_TASK_TAGS);
 
 const repeatRules: RepeatRule[] = [
   'none',
@@ -314,6 +326,20 @@ function addTag(): void {
   tagDraft.value = '';
 }
 
+function addSuggestedTag(tag: string): void {
+  if (tags.value.length >= MAX_TASK_TAGS) return;
+  if (!tags.value.includes(tag)) tags.value.push(tag);
+}
+
+async function loadTagUsage(): Promise<void> {
+  try {
+    const db = await getDatabase();
+    tagUsage.value = await listTaskTagUsage(db);
+  } catch {
+    tagUsage.value = [];
+  }
+}
+
 function removeTag(index: number): void {
   tags.value.splice(index, 1);
 }
@@ -388,6 +414,7 @@ function goBack(): void {
 onLoad((options) => {
   mode.value = options?.mode === 'edit' ? 'edit' : 'create';
   taskId.value = typeof options?.id === 'string' ? options.id : '';
+  void loadTagUsage();
   if (mode.value === 'edit') {
     void loadTask();
   } else {
@@ -442,17 +469,19 @@ onUnmounted(() => {
 
 <template>
   <view class="ld-page editor-page" :class="theme.themeClass">
-    <view class="editor-head">
-      <text class="head-action" @click="goBack">取消</text>
-      <text class="head-title">{{
+    <view class="ld-appbar">
+      <text class="ld-appbar-action is-quiet" @click="goBack">取消</text>
+      <text class="ld-appbar-title">{{
         mode === 'create' ? '新增冒险任务' : '编辑任务'
       }}</text>
-      <text
-        class="head-action is-strong"
-        :class="{ 'is-disabled': !title.trim() || busy || loading }"
-        @click="submit"
-        >{{ mode === 'create' ? '完成' : '保存' }}</text
-      >
+      <view class="ld-appbar-actions">
+        <text
+          class="ld-appbar-action"
+          :class="{ 'is-disabled': !title.trim() || busy || loading }"
+          @click="submit"
+          >{{ mode === 'create' ? '完成' : '保存' }}</text
+        >
+      </view>
     </view>
 
     <view v-if="loading" class="empty">正在加载任务…</view>
@@ -647,11 +676,25 @@ onUnmounted(() => {
               @confirm="addTag"
             />
           </view>
+          <scroll-view
+            v-if="tagSuggestions.length && !tagLimitReached"
+            scroll-x
+            class="tag-suggest"
+            :show-scrollbar="false"
+          >
+            <view class="tag-suggest-track">
+              <view
+                v-for="item in tagSuggestions"
+                :key="item.tag"
+                class="tag-suggest-chip"
+                @click="addSuggestedTag(item.tag)"
+              >
+                <text class="tag-suggest-plus">+</text>
+                <text>{{ item.tag }}</text>
+              </view>
+            </view>
+          </scroll-view>
         </view>
-        <text class="form-hint">
-          最多 {{ MAX_TASK_TAGS }} 个，每个 {{ MAX_TASK_TAG_LENGTH }}
-          字；标签只影响展示，不改变经验。
-        </text>
       </view>
 
       <text v-if="error" class="form-error">{{ error }}</text>
@@ -679,37 +722,10 @@ onUnmounted(() => {
   padding-bottom: 28px;
 }
 
-.editor-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-}
-
-.head-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--ld-ink);
-}
-
-.head-action {
-  font-size: 15px;
-  color: var(--ld-accent);
-}
-
-.head-action.is-strong {
-  font-weight: 600;
-}
-
-.head-action.is-disabled {
-  color: var(--ld-muted);
-  opacity: 0.55;
-}
-
 .field-label {
   display: block;
   margin: 16px 0 8px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
@@ -724,7 +740,7 @@ onUnmounted(() => {
 }
 
 .field-count {
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 
@@ -734,14 +750,14 @@ onUnmounted(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
 }
 
 .form-input :deep(input) {
   width: 100%;
   height: 100%;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
   background-color: transparent;
 }
@@ -753,7 +769,7 @@ onUnmounted(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.6;
   color: var(--ld-ink);
 }
@@ -761,7 +777,7 @@ onUnmounted(() => {
 .form-textarea :deep(textarea) {
   width: 100%;
   height: 100%;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   line-height: 1.6;
   color: var(--ld-ink);
   background-color: transparent;
@@ -799,7 +815,7 @@ onUnmounted(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
 }
 
@@ -816,14 +832,14 @@ onUnmounted(() => {
 
 .pill-arrow {
   margin-left: 6px;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   color: var(--ld-muted);
 }
 
 .field-clear {
   display: block;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-danger-text);
 }
 
@@ -861,7 +877,7 @@ onUnmounted(() => {
 
 .seg-label {
   display: block;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -869,7 +885,7 @@ onUnmounted(() => {
 .seg-xp {
   display: inline;
   margin: 0 0 0 4px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
 }
 
@@ -885,7 +901,7 @@ onUnmounted(() => {
 .tag-chip {
   padding: 2px 8px;
   margin: 6px 6px 0 0;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   color: var(--ld-ink);
   background-color: var(--ld-bg-alt);
   border: 1px solid var(--ld-line);
@@ -911,7 +927,7 @@ onUnmounted(() => {
   height: 26px;
   margin-right: 10px;
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: var(--ld-fs-icon-xs);
   font-weight: 700;
   line-height: 1;
   color: var(--ld-panel);
@@ -922,8 +938,42 @@ onUnmounted(() => {
 .add-input {
   flex: 1;
   height: 30px;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
+}
+
+.tag-suggest {
+  width: 100%;
+  height: 36px;
+  margin-top: 2px;
+  border-top: 1px solid var(--ld-line);
+  white-space: nowrap;
+}
+
+.tag-suggest-track {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+}
+
+.tag-suggest-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  margin-right: 6px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-text-soft);
+  border: 1px dashed var(--ld-line);
+  border-radius: var(--ld-radius);
+}
+
+.tag-suggest-plus {
+  margin-right: 3px;
+  font-size: var(--ld-fs-note);
+  font-weight: 700;
+  color: var(--ld-muted);
 }
 
 .custom-remind {
@@ -938,12 +988,12 @@ onUnmounted(() => {
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-ink);
 }
 
 .custom-confirm {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-accent);
 }
 
@@ -962,7 +1012,7 @@ onUnmounted(() => {
 
 .custom-label {
   margin-right: 6px;
-  font-size: 12px;
+  font-size: var(--ld-fs-caption);
   color: var(--ld-text-soft);
 }
 
@@ -973,7 +1023,7 @@ onUnmounted(() => {
   width: 26px;
   height: 26px;
   line-height: 1;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   background-color: var(--ld-panel);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
@@ -982,7 +1032,7 @@ onUnmounted(() => {
 .step-value {
   min-width: 34px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--ld-fs-body-sm);
   font-weight: 700;
   color: var(--ld-ink);
 }
@@ -1006,7 +1056,7 @@ onUnmounted(() => {
 }
 
 .unit-label {
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-ink);
 }
 
@@ -1024,20 +1074,20 @@ onUnmounted(() => {
 .step-input {
   flex: 1;
   height: 30px;
-  font-size: 14px;
+  font-size: var(--ld-fs-body);
   color: var(--ld-ink);
 }
 
 .step-remove {
   padding: 0 4px;
-  font-size: 15px;
+  font-size: var(--ld-fs-section);
   color: var(--ld-danger-text);
 }
 
 .form-hint {
   display: block;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: var(--ld-fs-micro);
   line-height: 1.5;
   color: var(--ld-muted);
 }
@@ -1045,7 +1095,7 @@ onUnmounted(() => {
 .form-error {
   display: block;
   margin-top: 8px;
-  font-size: 11px;
+  font-size: var(--ld-fs-note);
   color: var(--ld-danger-text);
 }
 </style>

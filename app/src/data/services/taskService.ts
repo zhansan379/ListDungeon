@@ -1,5 +1,6 @@
 import type { TaskRow, TaskStepRow } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
+import { parseTaskTags } from '../../domain/taskMeta';
 
 export interface TaskListItem extends TaskRow {
   steps: TaskStepRow[];
@@ -7,6 +8,51 @@ export interface TaskListItem extends TaskRow {
   stepDone: number;
   /** 最近一次未撤销的完成时间；未完成或已撤销为 null */
   completed_at: number | null;
+}
+
+export interface TaskTagUsage {
+  tag: string;
+  count: number;
+  /** 带该标签的任务最近一次写入时间 */
+  lastUsedAt: number;
+}
+
+/** 统计现有任务的标签，按使用次数、最近使用时间排序，供编辑器快速选择。 */
+export async function listTaskTagUsage(
+  db: AppDatabase,
+  limit = 8,
+): Promise<TaskTagUsage[]> {
+  const rows = await db.read((tx) =>
+    tx.all<Pick<TaskRow, 'tags' | 'created_at' | 'updated_at'>>(
+      'SELECT tags, created_at, updated_at FROM task WHERE deleted_at IS NULL',
+    ),
+  );
+
+  const usage = new Map<string, TaskTagUsage>();
+  for (const row of rows) {
+    const usedAt = Math.max(
+      Number(row.updated_at) || 0,
+      Number(row.created_at) || 0,
+    );
+    for (const tag of parseTaskTags(row.tags)) {
+      const item = usage.get(tag);
+      if (item) {
+        item.count += 1;
+        item.lastUsedAt = Math.max(item.lastUsedAt, usedAt);
+      } else {
+        usage.set(tag, { tag, count: 1, lastUsedAt: usedAt });
+      }
+    }
+  }
+
+  return [...usage.values()]
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        b.lastUsedAt - a.lastUsedAt ||
+        (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
+    )
+    .slice(0, Math.max(0, limit));
 }
 
 export async function listTaskItems(
