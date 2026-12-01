@@ -161,7 +161,7 @@ function deleteAction(): void {
   const item = actionDeck.value;
   if (!item) return;
   showDeckActions.value = false;
-  askDelete(item);
+  void askDelete(item);
 }
 
 async function askDelete(item: DeckSummary): Promise<void> {

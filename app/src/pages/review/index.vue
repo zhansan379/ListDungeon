@@ -154,7 +154,7 @@ function menuEditCard(): void {
 
 function menuMarkKnown(): void {
   showCardMenu.value = false;
-  confirmMarkKnown();
+  void confirmMarkKnown();
 }
 
 function menuSkipCard(): void {
@@ -164,7 +164,7 @@ function menuSkipCard(): void {
 
 function menuRemoveCard(): void {
   showCardMenu.value = false;
-  confirmRemove();
+  void confirmRemove();
 }
 
 onLoad((options) => {

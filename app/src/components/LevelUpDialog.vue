@@ -27,6 +27,7 @@ watch(
   (visible) => {
     if (visible) fireLevelUpConfetti(props.theme);
   },
+  { immediate: true },
 );
 </script>
 
