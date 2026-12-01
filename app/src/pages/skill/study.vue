@@ -26,7 +26,7 @@ import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 import { navigateBackOr } from '@/utils/navigation';
 
 type StudyTab = 'unselected' | 'selected' | 'all';
-type PieKind = 'is-far' | 'is-soon' | 'is-due';
+type PieKind = 'is-far' | 'is-soon' | 'is-due' | 'is-new';
 
 interface StudyGroup {
   key: string;
@@ -180,45 +180,42 @@ function groupMarker(group: StudyGroup): 'pie' | 'check' {
   return groupSelectedCount(group) > 0 ? 'pie' : 'check';
 }
 
-function groupPieCard(group: StudyGroup): CardWithState | null {
-  const selected = group.all.filter((item) => isSelected(item));
-  if (selected.length === 0) return null;
-  return selected.reduce((a, b) => (piePercent(a) <= piePercent(b) ? a : b));
+/** 分组头的圆只表示「已加入比例」，不再借用组内最紧急卡片的颜色。 */
+function groupSelectedPercent(group: StudyGroup): number {
+  if (group.all.length === 0) return 0;
+  return Math.round((groupSelectedCount(group) / group.all.length) * 100);
 }
 
-function groupPieClass(group: StudyGroup): string {
-  const card = groupPieCard(group);
-  return card ? pieClass(card) : '';
-}
-
-function groupPieStyle(group: StudyGroup): Record<string, string> {
-  const card = groupPieCard(group);
-  return card ? pieStyle(card) : {};
+function groupRingStyle(group: StudyGroup): Record<string, string> {
+  const percent = groupSelectedPercent(group);
+  return {
+    background: `conic-gradient(var(--ld-accent) 0 ${percent}%, transparent ${percent}% 100%)`,
+  };
 }
 
 function piePercent(item: CardWithState): number {
   if (!isSelected(item)) return 0;
-  // 新卡还没开始复习，没有倒计时，先显示空心圆。
+  // 新卡还没开始复习，没有倒计时，先显示带圆点的空心圆。
   if (item.state.review_count === 0) return 0;
   const dueAt = item.state.due_at;
   if (dueAt === null) return 100;
-  if (dueAt <= now.value + DAY_MS) return 0;
   const interval = Math.max(1, item.state.last_interval_days) * DAY_MS;
   const remain = dueAt - now.value;
   return Math.max(0, Math.min(100, Math.round((remain / interval) * 100)));
 }
 
 function pieClass(item: CardWithState): PieKind {
-  if (item.state.review_count === 0) return 'is-far';
+  if (item.state.review_count === 0) return 'is-new';
   const dueAt = item.state.due_at;
   if (dueAt === null) return 'is-far';
-  if (dueAt <= now.value + DAY_MS) return 'is-due';
+  // 红色只表示「已经到期、现在就该复习」，其余按剩余面积区分远近
+  if (dueAt <= now.value) return 'is-due';
   return piePercent(item) >= 50 ? 'is-far' : 'is-soon';
 }
 
 function pieStyle(item: CardWithState): Record<string, string> {
   const kind = pieClass(item);
-  if (kind === 'is-due') return {};
+  if (kind === 'is-due' || kind === 'is-new') return {};
   const percent = piePercent(item);
   const color = kind === 'is-far' ? 'var(--ld-success)' : 'var(--ld-warn)';
   return {
@@ -484,10 +481,9 @@ onShow(() => {
             <view class="study-group-head" @click="toggleGroupOpen(group.key)">
               <template v-if="groupMarker(group) === 'pie'">
                 <view
-                  class="study-mark is-pie"
-                  :class="groupPieClass(group)"
-                  :style="groupPieStyle(group)"
-                  @click.stop="showPieHelp = true"
+                  class="study-mark is-pie is-group"
+                  :style="groupRingStyle(group)"
+                  @click.stop="toggleGroupPending(group)"
                 ></view>
               </template>
               <template v-else>
@@ -639,6 +635,10 @@ onShow(() => {
       </text>
       <view class="pie-legend">
         <view class="pie-legend-row">
+          <view class="pie-sample is-new" />
+          <text>圆点，表示已加入学习、还没开始学的新卡；</text>
+        </view>
+        <view class="pie-legend-row">
           <view class="pie-sample is-far" />
           <text>面积大，表示离下次复习还早；</text>
         </view>
@@ -648,7 +648,7 @@ onShow(() => {
         </view>
         <view class="pie-legend-row">
           <view class="pie-sample is-due" />
-          <text>红色空心，表示需要你今天复习。</text>
+          <text>红色空心，表示已经到期、现在就该复习。</text>
         </view>
       </view>
       <PixelButton block @click="showPieHelp = false">好</PixelButton>
@@ -894,6 +894,23 @@ onShow(() => {
   border-color: var(--ld-danger);
 }
 
+.study-mark.is-pie.is-new {
+  position: relative;
+  border-color: var(--ld-success);
+}
+
+.study-mark.is-pie.is-group {
+  border-color: var(--ld-accent);
+}
+
+.study-mark.is-pie.is-new::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--ld-success);
+}
+
 .study-mark-check {
   font-size: 10px;
   font-weight: 700;
@@ -1068,6 +1085,19 @@ onShow(() => {
 .pie-sample.is-far {
   background: conic-gradient(var(--ld-success) 0 75%, var(--ld-panel) 75% 100%);
   border: 2px solid var(--ld-success);
+}
+
+.pie-sample.is-new {
+  position: relative;
+  border: 2px solid var(--ld-success);
+}
+
+.pie-sample.is-new::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--ld-success);
 }
 
 .pie-sample.is-soon {
