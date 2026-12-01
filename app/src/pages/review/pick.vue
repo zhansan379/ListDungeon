@@ -124,6 +124,12 @@ function confirmPick(): void {
   void joinSelected();
 }
 
+function adjustQuota(): void {
+  showOverModal.value = false;
+  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
+  uni.switchTab({ url: '/pages/profile/index' });
+}
+
 function goBack(): void {
   uni.navigateBack({
     fail: () => uni.reLaunch({ url: '/pages/review/index' }),
@@ -218,9 +224,11 @@ onLoad(() => {
           @click="fillSlots('random')"
           >随机</view
         >
-        <text class="pick-tally"
+        <text class="pick-tally" :class="{ 'is-over': overCount > 0 }"
           >已选 <text class="pick-tally-num">{{ selectedIds.length }}</text> /
-          计划 {{ remainingSlots }}</text
+          {{
+            overCount > 0 ? `超出 ${overCount}` : `计划 ${remainingSlots}`
+          }}</text
         >
       </view>
       <PixelButton
@@ -237,6 +245,7 @@ onLoad(() => {
       :over="overCount"
       @close="showOverModal = false"
       @confirm="joinSelected"
+      @adjust="adjustQuota"
     />
   </view>
 </template>
@@ -437,6 +446,11 @@ onLoad(() => {
   margin-left: auto;
   font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
+}
+
+.pick-tally.is-over,
+.pick-tally.is-over .pick-tally-num {
+  color: var(--ld-danger-text);
 }
 
 .pick-tally-num {

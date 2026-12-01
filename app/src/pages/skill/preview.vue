@@ -144,6 +144,12 @@ async function addToStudy(force = false): Promise<void> {
   }
 }
 
+function adjustQuota(): void {
+  showOverModal.value = false;
+  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
+  uni.switchTab({ url: '/pages/profile/index' });
+}
+
 function openBuiltinExisting(): void {
   if (!builtinExistingId.value) return;
   uni.navigateTo({
@@ -386,6 +392,7 @@ onShow(() => {
       :over="overCount"
       @close="showOverModal = false"
       @confirm="addToStudy(true)"
+      @adjust="adjustQuota"
     />
   </view>
 </template>
