@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { parseFlashcard } from '@/utils/flashcardMarkdown';
+import {
+  parseFlashcard,
+  renderMarkdown,
+  splitMarkdownImages,
+} from '@/utils/flashcardMarkdown';
+import ImageViewer from './ImageViewer.vue';
 
 const props = defineProps<{
   front: string;
@@ -13,10 +18,55 @@ const emit = defineEmits<{ reveal: [] }>();
 const parsed = computed(() => parseFlashcard(props.front, props.back));
 const selected = ref<number | null>(null);
 
+type RenderSegment =
+  | { type: 'text'; html: string }
+  | { type: 'image'; src: string; alt: string };
+
+function toSegments(
+  text: string,
+  mode: 'question' | 'answer',
+): RenderSegment[] {
+  return splitMarkdownImages(text).map((segment) =>
+    segment.type === 'image'
+      ? segment
+      : { type: 'text' as const, html: renderMarkdown(segment.text, mode) },
+  );
+}
+
+const questionSegments = computed(() =>
+  toSegments(parsed.value.question, 'question'),
+);
+const answerSegments = computed(() =>
+  toSegments(parsed.value.answer, 'answer'),
+);
+
+const cardImages = computed(() => {
+  const question = questionSegments.value
+    .filter((segment) => segment.type === 'image')
+    .map((segment) => segment.src);
+  if (!props.revealed) return question;
+  const answer = answerSegments.value
+    .filter((segment) => segment.type === 'image')
+    .map((segment) => segment.src);
+  return [...question, ...answer];
+});
+
+const hasAnswer = computed(() => answerSegments.value.length > 0);
+
+const viewerVisible = ref(false);
+const viewerIndex = ref(0);
+
+function openImage(src: string): void {
+  const index = cardImages.value.indexOf(src);
+  viewerIndex.value = index >= 0 ? index : 0;
+  viewerVisible.value = true;
+}
+
 watch(
   () => [props.front, props.back],
   () => {
     selected.value = null;
+    viewerVisible.value = false;
   },
 );
 
@@ -66,16 +116,49 @@ function choose(index: number): void {
       </view>
     </view>
 
-    <rich-text
-      v-else
-      class="md-body"
-      :nodes="revealed ? parsed.questionRevealedHtml : parsed.questionHtml"
-    />
+    <template v-if="!parsed.isChoice">
+      <template
+        v-for="(segment, index) in questionSegments"
+        :key="`q-${index}`"
+      >
+        <rich-text
+          v-if="segment.type === 'text'"
+          class="md-body"
+          :nodes="segment.html"
+        />
+        <image
+          v-else
+          class="card-image"
+          :src="segment.src"
+          mode="widthFix"
+          @click="openImage(segment.src)"
+        />
+      </template>
+    </template>
 
-    <view v-if="revealed && parsed.answerHtml" class="answer-block">
+    <view v-if="revealed && hasAnswer" class="answer-block">
       <text class="answer-label">答案</text>
-      <rich-text class="md-body" :nodes="parsed.answerHtml" />
+      <template v-for="(segment, index) in answerSegments" :key="`a-${index}`">
+        <rich-text
+          v-if="segment.type === 'text'"
+          class="md-body"
+          :nodes="segment.html"
+        />
+        <image
+          v-else
+          class="card-image"
+          :src="segment.src"
+          mode="widthFix"
+          @click="openImage(segment.src)"
+        />
+      </template>
     </view>
+
+    <ImageViewer
+      v-model:visible="viewerVisible"
+      v-model:index="viewerIndex"
+      :images="cardImages"
+    />
   </view>
 </template>
 
@@ -91,6 +174,14 @@ function choose(index: number): void {
   color: var(--ld-ink);
   word-break: break-word;
   overflow-wrap: anywhere;
+}
+
+.card-image {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  border-radius: 4px;
+  background-color: var(--ld-bg-alt);
 }
 
 .choice-question > .md-body {

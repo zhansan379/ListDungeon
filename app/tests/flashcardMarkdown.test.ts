@@ -3,6 +3,7 @@ import {
   parseFlashcard,
   plainFlashcardText,
   renderMarkdown,
+  splitMarkdownImages,
 } from '../src/utils/flashcardMarkdown';
 
 describe('flashcard markdown', () => {
@@ -48,5 +49,29 @@ describe('flashcard markdown', () => {
     expect(plainFlashcardText('==重点== 和 {{填空}}\n- [x] 选项')).toBe(
       '重点 和 填空 选项',
     );
+  });
+
+  it('splits markdown images out of the text', () => {
+    const segments = splitMarkdownImages(
+      '开头\n\n![示意图](https://cdn.example.com/a.png)\n\n中间\n\n![第二张](https://cdn.example.com/b.png)\n结尾',
+    );
+    expect(segments.map((segment) => segment.type)).toEqual([
+      'text',
+      'image',
+      'text',
+      'image',
+      'text',
+    ]);
+    expect(segments[1]).toEqual({
+      type: 'image',
+      src: 'https://cdn.example.com/a.png',
+      alt: '示意图',
+    });
+    expect(segments[2]).toMatchObject({ type: 'text', text: '中间' });
+  });
+
+  it('keeps text-only cards unchanged', () => {
+    const segments = splitMarkdownImages('只有文字，没有图片。');
+    expect(segments).toEqual([{ type: 'text', text: '只有文字，没有图片。' }]);
   });
 });

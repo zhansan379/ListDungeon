@@ -204,6 +204,50 @@ export function parseFlashcard(front: string, back: string): ParsedFlashcard {
   };
 }
 
+export interface FlashcardImageSegment {
+  type: 'image';
+  src: string;
+  alt: string;
+}
+
+export interface FlashcardTextSegment {
+  type: 'text';
+  text: string;
+}
+
+export type FlashcardSegment = FlashcardTextSegment | FlashcardImageSegment;
+
+const MARKDOWN_IMAGE_RE = /!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/g;
+
+/**
+ * 把 markdown 里的图片拆成独立片段。
+ * rich-text 里的图片收不到点击事件，拆出来后用 image 组件渲染，才能点开放大。
+ */
+export function splitMarkdownImages(text: string): FlashcardSegment[] {
+  const segments: FlashcardSegment[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  MARKDOWN_IMAGE_RE.lastIndex = 0;
+  while ((match = MARKDOWN_IMAGE_RE.exec(text)) !== null) {
+    const before = text
+      .slice(lastIndex, match.index)
+      .replace(/^\s*\n+|\n+\s*$/g, '');
+    if (before.trim()) segments.push({ type: 'text', text: before });
+    segments.push({
+      type: 'image',
+      src: match[2] ?? '',
+      alt: match[1] ?? '',
+    });
+    lastIndex = match.index + match[0].length;
+  }
+
+  const rest = text.slice(lastIndex).replace(/^\s*\n+|\n+\s*$/g, '');
+  if (rest.trim()) segments.push({ type: 'text', text: rest });
+
+  return segments;
+}
+
 export function plainFlashcardText(text: string): string {
   return text
     .replace(/^\s*[-*]\s+\[[ xX]\]\s+/gm, '')
