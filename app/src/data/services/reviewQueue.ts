@@ -89,8 +89,9 @@ export async function getReviewQueue(
 }
 
 /**
- * 选卡面板候选：未学、未到期、在学习卡池内的卡片。
+ * 选卡面板候选：未学、未到期的卡片。
  * 全局选卡时按技能系/章节分组，单技能系选卡时只返回该技能系。
+ * 不限制 in_study_pool：选卡面板本身就是把新卡加入本轮学习的入口。
  */
 export async function listNewCardCandidates(
   db: AppDatabase,
@@ -109,7 +110,6 @@ export async function listNewCardCandidates(
        JOIN deck d ON d.id = c.deck_id AND d.deleted_at IS NULL
        LEFT JOIN deck ch ON ch.id = c.chapter_id AND ch.deleted_at IS NULL
        WHERE c.deleted_at IS NULL
-         AND m.in_study_pool = 1
          AND m.review_count = 0
          AND m.due_at IS NULL
          ${deckClause}

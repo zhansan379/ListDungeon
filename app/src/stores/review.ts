@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import {
   markCardKnown,
   recordReview,
+  setCardsStudyPool,
   setCardStudyPool,
   updateCard,
 } from '@/data/commands/skillCommands';
@@ -295,12 +296,18 @@ export const useReviewStore = defineStore('review', () => {
   }
 
   async function appendNewCards(ids: readonly string[]): Promise<number> {
-    const take = ids.slice(0, remainingSlots.value);
-    if (take.length === 0) return 0;
+    if (ids.length === 0) return 0;
     try {
       const database = await ensureDb();
-      const items = await getNewCardsByIds(database, take);
+      const items = await getNewCardsByIds(database, ids);
       if (items.length === 0) return 0;
+      // 选卡加入本轮的同时加入学习卡池，返回技能系后仍显示已加入。
+      await setCardsStudyPool(
+        database,
+        makeCommandContext(),
+        items.map((item) => item.card.id),
+        true,
+      );
       queue.value = [...queue.value, ...items];
       const appended = new Set(items.map((item) => item.card.id));
       candidates.value = candidates.value.filter(

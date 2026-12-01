@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
 import { useReviewStore } from '@/stores/review';
@@ -10,23 +11,25 @@ import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 
 const theme = usePageTheme();
 const review = useReviewStore();
-const {
-  candidates,
-  remainingSlots,
-  roundLimit,
-  queue,
-  deckName,
-  deckId,
-  error,
-} = storeToRefs(review);
+const { candidates, remainingSlots, queue, deckName, deckId, error } =
+  storeToRefs(review);
 
 const selectedIds = ref<string[]>([]);
+const autoIds = ref<string[]>([]);
 const openGroups = ref<Record<string, boolean>>({});
 const fillMode = ref<'order' | 'random'>('order');
 const loading = ref(true);
 const submitting = ref(false);
+const showOverModal = ref(false);
 
 const selectedSet = computed(() => new Set(selectedIds.value));
+const manualIds = computed(() => {
+  const auto = new Set(autoIds.value);
+  return selectedIds.value.filter((id) => !auto.has(id));
+});
+const overCount = computed(() =>
+  Math.max(0, selectedIds.value.length - remainingSlots.value),
+);
 
 interface PickGroup {
   key: string;
@@ -59,11 +62,6 @@ const subtitle = computed(() => {
   return `${deckLabel.value} · 从今天开始学几张新卡`;
 });
 
-const hint = computed(
-  () =>
-    `本轮上限 ${roundLimit.value} 张，已排入 ${queue.value.length} 张，最多还能选 ${remainingSlots.value} 张。`,
-);
-
 const backLabel = computed(() =>
   deckName.value ? `← ${deckName.value}` : '← 复习',
 );
@@ -83,21 +81,16 @@ function groupAllSelected(group: PickGroup): boolean {
   return group.items.every((item) => selectedSet.value.has(item.card.id));
 }
 
-function showLimitToast(): void {
-  uni.showToast({
-    title: `本轮最多还能选 ${remainingSlots.value} 张`,
-    icon: 'none',
-  });
+function removeAuto(ids: string[]): void {
+  const drop = new Set(ids);
+  autoIds.value = autoIds.value.filter((id) => !drop.has(id));
 }
 
 function togglePick(cardId: string): void {
   const index = selectedIds.value.indexOf(cardId);
   if (index >= 0) {
     selectedIds.value.splice(index, 1);
-    return;
-  }
-  if (selectedIds.value.length >= remainingSlots.value) {
-    showLimitToast();
+    removeAuto([cardId]);
     return;
   }
   selectedIds.value.push(cardId);
@@ -107,43 +100,50 @@ function toggleGroupAll(group: PickGroup): void {
   const ids = group.items.map((item) => item.card.id);
   if (groupAllSelected(group)) {
     selectedIds.value = selectedIds.value.filter((id) => !ids.includes(id));
+    removeAuto(ids);
     return;
   }
 
   const missing = ids.filter((id) => !selectedSet.value.has(id));
-  const room = remainingSlots.value - selectedIds.value.length;
-  if (room <= 0) {
-    showLimitToast();
-    return;
-  }
-  if (missing.length > room) showLimitToast();
-  selectedIds.value = [...selectedIds.value, ...missing.slice(0, room)];
+  selectedIds.value = [...selectedIds.value, ...missing];
 }
 
+/**
+ * 顺选/随机：保留手动勾选的卡片，重新抽取一批自动选中。
+ * 顺选固定取最前面的几张；随机每次点击重新抽一批。
+ */
 function fillSlots(mode: 'order' | 'random'): void {
   fillMode.value = mode;
-  const room = remainingSlots.value - selectedIds.value.length;
-  if (room <= 0) {
-    showLimitToast();
-    return;
-  }
-
+  const manual = manualIds.value;
+  const manualSet = new Set(manual);
   const pool = candidates.value
-    .filter((item) => !selectedSet.value.has(item.card.id))
-    .map((item) => item.card.id);
+    .map((item) => item.card.id)
+    .filter((id) => !manualSet.has(id));
   if (pool.length === 0) {
     uni.showToast({ title: '没有更多未学卡片', icon: 'none' });
     return;
   }
 
+  const room = Math.max(remainingSlots.value - manual.length, 0);
+  const desired = Math.min(
+    Math.max(room > 0 ? room : autoIds.value.length, 1),
+    pool.length,
+  );
+
+  let picks: string[];
   if (mode === 'random') {
-    for (let i = pool.length - 1; i > 0; i -= 1) {
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
+    picks = shuffled.slice(0, desired);
+  } else {
+    picks = pool.slice(0, desired);
   }
 
-  selectedIds.value = [...selectedIds.value, ...pool.slice(0, room)];
+  autoIds.value = picks;
+  selectedIds.value = [...manual, ...picks];
 }
 
 async function loadCandidates(): Promise<void> {
@@ -152,8 +152,9 @@ async function loadCandidates(): Promise<void> {
   loading.value = false;
 }
 
-async function confirmPick(): Promise<void> {
-  if (submitting.value || selectedIds.value.length === 0) return;
+async function joinSelected(): Promise<void> {
+  if (submitting.value) return;
+  showOverModal.value = false;
   submitting.value = true;
   try {
     const added = await review.appendNewCards(selectedIds.value);
@@ -167,6 +168,15 @@ async function confirmPick(): Promise<void> {
   } finally {
     submitting.value = false;
   }
+}
+
+function confirmPick(): void {
+  if (submitting.value || selectedIds.value.length === 0) return;
+  if (overCount.value > 0) {
+    showOverModal.value = true;
+    return;
+  }
+  void joinSelected();
 }
 
 function goBack(): void {
@@ -184,7 +194,6 @@ onLoad(() => {
   <view class="ld-page pick-page has-fixed-bar" :class="theme.themeClass">
     <view class="top-line">
       <text class="back" @click="goBack">{{ backLabel }}</text>
-      <text class="skip" @click="goBack">跳过，只复习</text>
     </view>
 
     <text class="ld-title">选择新卡</text>
@@ -201,21 +210,15 @@ onLoad(() => {
       </view>
       <view class="pick-stat is-slots">
         <text class="pick-num">{{ remainingSlots }}</text>
-        <text class="pick-label">最多可选</text>
+        <text class="pick-label">计划余量</text>
       </view>
     </view>
-
-    <view class="pick-hint">{{ hint }}</view>
 
     <view v-if="loading" class="empty">正在加载未学卡片…</view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
       <PixelButton variant="ghost" @click="loadCandidates">重试</PixelButton>
-    </view>
-
-    <view v-else-if="remainingSlots === 0" class="empty">
-      本轮已满，先复习到期卡。
     </view>
 
     <view v-else-if="candidates.length === 0" class="empty">
@@ -272,7 +275,7 @@ onLoad(() => {
         >
         <text class="pick-tally"
           >已选 <text class="pick-tally-num">{{ selectedIds.length }}</text> /
-          最多 {{ remainingSlots }}</text
+          计划 {{ remainingSlots }}</text
         >
       </view>
       <PixelButton
@@ -282,6 +285,25 @@ onLoad(() => {
         >加入本轮 · {{ selectedIds.length }} 张</PixelButton
       >
     </view>
+
+    <PixelModal
+      :visible="showOverModal"
+      title="选卡超出规划"
+      @close="showOverModal = false"
+    >
+      <text class="over-text">
+        你本次选的卡片超出你今天的规划量（超出 {{ overCount }}
+        张），这会使你近期复习压力变大。
+      </text>
+      <view class="modal-actions">
+        <PixelButton variant="ghost" @click="showOverModal = false"
+          >取消</PixelButton
+        >
+        <PixelButton :disabled="submitting" @click="joinSelected"
+          >继续加入</PixelButton
+        >
+      </view>
+    </PixelModal>
   </view>
 </template>
 
@@ -290,17 +312,20 @@ onLoad(() => {
   padding-bottom: 132px;
 }
 
-.skip {
-  font-size: 11px;
-  color: var(--ld-muted);
-}
-
 .pick-sub {
   display: block;
   margin-top: 4px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--ld-text-soft);
+}
+
+.over-text {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ld-text);
 }
 
 .pick-summary {
@@ -347,16 +372,6 @@ onLoad(() => {
   font-size: 9px;
   line-height: 1.4;
   color: var(--ld-muted);
-}
-
-.pick-hint {
-  margin-top: 10px;
-  padding: 7px 10px;
-  font-size: 10.5px;
-  line-height: 1.6;
-  color: var(--ld-text);
-  background-color: var(--ld-bg-alt);
-  border-left: 4px solid var(--ld-accent);
 }
 
 .pick-list {

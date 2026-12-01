@@ -157,12 +157,9 @@ describe('getReviewQueue', () => {
 });
 
 describe('new-card candidates', () => {
-  it('lists unlearned cards and excludes cards removed from study', async () => {
+  it('lists unlearned cards even when they are not in the study pool', async () => {
     const { db, deck } = await setupDeck();
     const cards = await addCards(db, deck.id, 3);
-    for (const card of cards) {
-      await setCardStudyPool(db, ctxAt(), card.id, true);
-    }
 
     let candidates = await listNewCardCandidates(db, { deckId: deck.id });
     expect(candidates).toHaveLength(3);
@@ -170,7 +167,20 @@ describe('new-card candidates', () => {
 
     await setCardStudyPool(db, ctxAt(), cards[0]?.id ?? '', false);
     candidates = await listNewCardCandidates(db, { deckId: deck.id });
-    expect(candidates).toHaveLength(2);
+    expect(candidates).toHaveLength(3);
+  });
+
+  it('lists unlearned cards across every deck when no deck is selected', async () => {
+    const { db, deck } = await setupDeck();
+    await addCards(db, deck.id, 2);
+    const other = await createDeck(db, ctxAt(), { name: '另一套技能系' });
+    await addCards(db, other.id, 3);
+
+    const candidates = await listNewCardCandidates(db);
+    expect(candidates).toHaveLength(5);
+    expect(new Set(candidates.map((item) => item.deckName))).toEqual(
+      new Set(['英语词汇', '另一套技能系']),
+    );
   });
 
   it('loads selected new cards by id', async () => {

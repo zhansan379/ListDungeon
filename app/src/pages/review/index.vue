@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -30,6 +32,7 @@ const {
   finished,
   empty,
   error,
+  deckId,
   deckName,
   deckLevel,
   remainingSlots,
@@ -61,8 +64,41 @@ function openDeckSwitch(): void {
 }
 
 function selectDeck(deckId: string | undefined, name: string): void {
-  showDeckSwitch.value = false;
   void review.switchDeck(deckId, name);
+}
+
+const deckSwitchItems = computed<ActionSheetItem[]>(() => [
+  { key: 'all', label: '全部技能系' },
+  ...decks.value.map((item) => ({
+    key: item.deck.id,
+    label: item.deck.name,
+    meta: `Lv.${item.deckLevel.level}`,
+  })),
+]);
+
+const deckSwitchSelected = computed(() => deckId.value || 'all');
+
+function onDeckSwitchSelect(key: string): void {
+  if (key === 'all') {
+    selectDeck(undefined, '');
+    return;
+  }
+  const item = decks.value.find((entry) => entry.deck.id === key);
+  selectDeck(key, item?.deck.name ?? '');
+}
+
+const cardMenuItems: ActionSheetItem[] = [
+  { key: 'edit', label: '编辑卡片' },
+  { key: 'known', label: '标记熟识' },
+  { key: 'skip', label: '跳过闪卡' },
+  { key: 'remove', label: '移出学习', danger: true },
+];
+
+function onCardMenuSelect(key: string): void {
+  if (key === 'edit') menuEditCard();
+  else if (key === 'known') menuMarkKnown();
+  else if (key === 'skip') menuSkipCard();
+  else if (key === 'remove') menuRemoveCard();
 }
 
 function openEdit(): void {
@@ -227,8 +263,10 @@ onShow(() => {
         <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
       </view>
 
-      <view v-if="remainingSlots > 0" class="pick-cta">
-        <text class="pick-cta-text">本轮还有 {{ remainingSlots }} 个位置</text>
+      <view class="pick-cta">
+        <text v-if="remainingSlots > 0" class="pick-cta-text">
+          本轮还有 {{ remainingSlots }} 个位置
+        </text>
         <PixelButton variant="ghost" block @click="openPicker">
           选择新卡继续
         </PixelButton>
@@ -292,47 +330,22 @@ onShow(() => {
       </view>
     </view>
 
-    <view
-      v-if="showDeckSwitch"
-      class="sheet-mask"
-      @click="showDeckSwitch = false"
+    <ActionSheet
+      :visible="showDeckSwitch"
+      :items="deckSwitchItems"
+      :selected-key="deckSwitchSelected"
+      scroll
+      :max-list-height="260"
+      @select="onDeckSwitchSelect"
+      @close="showDeckSwitch = false"
     />
-    <view v-if="showDeckSwitch" class="sheet">
-      <scroll-view
-        scroll-y
-        class="deck-options"
-        :style="{
-          height: Math.min(260, (decks.length + 1) * 50) + 'px',
-        }"
-      >
-        <view class="sheet-row" @click="selectDeck(undefined, '')">
-          <text class="sheet-row-text">全部技能系</text>
-        </view>
-        <view
-          v-for="item in decks"
-          :key="item.deck.id"
-          class="sheet-row"
-          @click="selectDeck(item.deck.id, item.deck.name)"
-        >
-          <text class="sheet-row-level">Lv.{{ item.deckLevel.level }}</text>
-          <text class="sheet-row-text">{{ item.deck.name }}</text>
-        </view>
-      </scroll-view>
-      <view class="sheet-cancel" @click="showDeckSwitch = false">取消</view>
-    </view>
 
-    <view
-      v-if="showCardMenu"
-      class="sheet-mask"
-      @click="showCardMenu = false"
+    <ActionSheet
+      :visible="showCardMenu"
+      :items="cardMenuItems"
+      @select="onCardMenuSelect"
+      @close="showCardMenu = false"
     />
-    <view v-if="showCardMenu" class="sheet">
-      <view class="sheet-row" @click="menuEditCard">编辑卡片</view>
-      <view class="sheet-row" @click="menuMarkKnown">标记熟识</view>
-      <view class="sheet-row" @click="menuSkipCard">跳过闪卡</view>
-      <view class="sheet-row is-danger" @click="menuRemoveCard">移出学习</view>
-      <view class="sheet-cancel" @click="showCardMenu = false">取消</view>
-    </view>
 
     <PixelModal
       :visible="levelUp !== null"
@@ -368,71 +381,6 @@ onShow(() => {
 .review-page .bottom-action,
 .review-page .rating-bar {
   bottom: 0;
-}
-
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
-.sheet {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 80;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius) var(--ld-radius) 0 0;
-  box-shadow: 0 -8px 24px var(--ld-shadow);
-}
-
-.sheet-row {
-  display: flex;
-  align-items: center;
-  height: 50px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--ld-line);
-}
-
-.sheet-row-level {
-  flex-shrink: 0;
-  margin-right: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ld-accent-deep);
-}
-
-.sheet-row-text {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  color: var(--ld-ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.sheet-row.is-danger {
-  color: var(--ld-danger-text);
-}
-
-.sheet-cancel {
-  margin-top: 8px;
-  padding: 14px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--ld-ink);
-  background-color: var(--ld-panel);
-  border-top: var(--ld-stroke-w) solid var(--ld-line);
 }
 
 .back {
