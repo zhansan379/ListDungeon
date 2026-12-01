@@ -1011,11 +1011,6 @@ onShow(() => {
   color: var(--ld-disabled);
 }
 
-.drag-active {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
 .section-head + .task-row {
   border-top: none;
 }

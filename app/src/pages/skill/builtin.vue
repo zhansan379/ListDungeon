@@ -376,10 +376,6 @@ onShow(() => {
   gap: 8px;
 }
 
-.builtin-button-row > * {
-  flex: 1;
-}
-
 .builtin-update {
   display: block;
   margin-top: 8px;

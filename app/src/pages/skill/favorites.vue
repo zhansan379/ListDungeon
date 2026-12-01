@@ -167,11 +167,6 @@ onShow(() => {
   box-shadow: var(--ld-drag-shadow);
 }
 
-.drag-active {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
 .favorite-main {
   flex: 1;
   min-width: 0;

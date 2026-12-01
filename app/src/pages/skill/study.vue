@@ -1002,20 +1002,6 @@ onShow(() => {
   margin-top: 8px;
 }
 
-.quota-modal-text {
-  display: block;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--ld-text);
-}
-
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
 .pie-sheet {
   position: fixed;
   right: 0;

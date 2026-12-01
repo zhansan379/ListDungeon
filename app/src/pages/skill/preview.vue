@@ -489,21 +489,6 @@ onShow(() => {
   text-overflow: ellipsis;
 }
 
-.preview-bottom {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 60;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
-  padding: 9px 16px calc(10px + env(safe-area-inset-bottom));
-  background-color: var(--ld-bg);
-  border-top: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
 .preview-reveal {
   display: flex;
   align-items: center;
@@ -596,22 +581,11 @@ onShow(() => {
   margin-top: 7px;
 }
 
-.builtin-button-row > * {
-  flex: 1;
-}
-
 .builtin-update {
   display: block;
   margin-top: 7px;
   text-align: center;
   font-size: 11px;
   color: var(--ld-accent-deep);
-}
-
-.quota-modal-text {
-  display: block;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--ld-text);
 }
 </style>

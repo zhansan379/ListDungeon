@@ -936,13 +936,6 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  background-color: var(--ld-mask);
-}
-
 .chapter-modal {
   position: fixed;
   right: 0;
