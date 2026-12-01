@@ -3,18 +3,11 @@ import { onShow } from '@dcloudio/uni-app';
 import { onMounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
-import PixelModal from '@/components/pixel/PixelModal.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
-import {
-  openExactAlarmSettings,
-  openNotificationSettings,
-  probeNativeReminder,
-  scheduleTestReminder,
-} from '@/platform/reminder';
 import {
   exportBundle,
   importBundle,
@@ -36,16 +29,10 @@ import { messageOf } from '@/utils/error';
 const busy = ref<'' | 'export' | 'import'>('');
 const dataMessage = ref('');
 const dataError = ref('');
-const reminderNotice = ref('');
-const showReminderHelp = ref(false);
-const reminderNeedsPermission = ref(false);
-const reminderNeedsExactAlarm = ref(false);
 
 const stats = reactive({ task: 0, card: 0, review: 0 });
 const sizeText = ref('—');
 const lastBackupText = ref('—');
-
-const onApp = typeof (globalThis as { plus?: unknown }).plus !== 'undefined';
 
 const settingsStore = useSettingsStore();
 const theme = usePageTheme();
@@ -75,41 +62,6 @@ function adjustRound(delta: number): void {
 
 function setRetention(value: number): void {
   void settingsStore.setTargetRetention(value);
-}
-
-async function testLocalReminder(): Promise<void> {
-  const result = await scheduleTestReminder();
-  reminderNotice.value = result.message;
-  reminderNeedsPermission.value = Boolean(result.needsPermission);
-  reminderNeedsExactAlarm.value = Boolean(result.needsExactAlarm);
-  showReminderHelp.value = Boolean(
-    result.needsPermission || result.needsExactAlarm,
-  );
-}
-
-/** 用户主动点「通知设置」：两个入口都给出，按需跳转。 */
-function openReminderHelp(): void {
-  reminderNeedsPermission.value = true;
-  reminderNeedsExactAlarm.value = onApp;
-  showReminderHelp.value = true;
-}
-
-function goNotificationSettings(): void {
-  if (!openNotificationSettings()) {
-    reminderNotice.value =
-      '无法自动打开设置，请手动进入「设置 → 应用 → ListDungeon → 通知」开启';
-    return;
-  }
-  showReminderHelp.value = false;
-}
-
-function goExactAlarmSettings(): void {
-  if (!openExactAlarmSettings()) {
-    reminderNotice.value =
-      '无法自动打开设置，请手动进入「设置 → 应用 → 特殊权限 → 闹钟和提醒」开启';
-    return;
-  }
-  showReminderHelp.value = false;
 }
 
 function formatBytes(bytes: number): string {
@@ -237,7 +189,6 @@ async function importBackup(): Promise<void> {
 }
 
 onMounted(() => {
-  probeNativeReminder();
   refreshBackupTime();
   void refreshData();
   void settingsStore.load();
@@ -332,19 +283,6 @@ onShow(() => {
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">提醒</text>
-      <view class="action-row" @click="testLocalReminder">
-        <text class="action-label">发送测试提醒</text>
-      </view>
-      <view v-if="onApp" class="action-row" @click="openReminderHelp">
-        <text class="action-label">通知权限设置</text>
-      </view>
-      <text v-if="reminderNotice" class="data-message">{{
-        reminderNotice
-      }}</text>
-    </view>
-
-    <view class="ld-panel">
       <text class="ld-panel-title">数据</text>
 
       <view class="data-stats">
@@ -389,37 +327,6 @@ onShow(() => {
 
       <text v-if="dataMessage" class="data-message">{{ dataMessage }}</text>
     </view>
-
-    <PixelModal
-      :visible="showReminderHelp"
-      title="通知与提醒权限"
-      @close="showReminderHelp = false"
-    >
-      <text class="backup-hint">
-        收不到提醒时，请允许 ListDungeon 发送通知；Android 12
-        以上还需允许「闹钟和提醒」，否则到点可能延迟几分钟。
-      </text>
-      <view class="reminder-modal-actions">
-        <PixelButton
-          v-if="reminderNeedsPermission"
-          block
-          @click="goNotificationSettings"
-        >
-          去开启通知权限
-        </PixelButton>
-        <PixelButton
-          v-if="reminderNeedsExactAlarm"
-          variant="ghost"
-          block
-          @click="goExactAlarmSettings"
-        >
-          去开启闹钟权限
-        </PixelButton>
-        <PixelButton variant="ghost" block @click="showReminderHelp = false">
-          稍后
-        </PixelButton>
-      </view>
-    </PixelModal>
 
     <TabBar />
   </view>
@@ -540,26 +447,6 @@ onShow(() => {
   box-shadow: inset 0 0 0 4px var(--ld-surface);
 }
 
-.action-row {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 2px;
-  border-top: 1px dashed var(--ld-line);
-}
-
-.action-row:first-of-type {
-  border-top: none;
-}
-
-.action-row:active {
-  opacity: 0.6;
-}
-
-.action-label {
-  font-size: var(--ld-fs-body-sm);
-}
-
 .data-stats {
   display: flex;
 }
@@ -620,23 +507,5 @@ onShow(() => {
   font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-success);
-}
-
-.backup-hint {
-  display: block;
-  margin-top: 8px;
-  font-size: var(--ld-fs-note);
-  line-height: 1.5;
-  color: var(--ld-text-soft);
-}
-
-.reminder-modal-actions {
-  display: flex;
-  flex-direction: column;
-  margin-top: 12px;
-}
-
-.reminder-modal-actions > * + * {
-  margin-top: 8px;
 }
 </style>
