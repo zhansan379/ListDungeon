@@ -4,6 +4,7 @@ import { onPageScroll, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
+import DragScrollLock from '@/components/DragScrollLock.vue';
 import TaskSteps from '@/components/TaskSteps.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
@@ -35,7 +36,8 @@ let touchStartY = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 let snapTimer: ReturnType<typeof setTimeout> | undefined;
-const samples: Array<{ at: number; top: number }> = [];
+/** 手指是否还在屏幕上；按住期间不自动吸附 */
+let touchActive = false;
 
 const progress = computed(() =>
   Math.min(1, Math.max(0, scrollTop.value / COLLAPSE_PX)),
@@ -78,14 +80,6 @@ const navTitleStyle = computed(() => ({
   opacity: String(Math.max(0, (progress.value - 0.55) / 0.45)),
 }));
 
-function velocity(): number {
-  if (samples.length < 2) return 0;
-  const first = samples[0]!;
-  const last = samples[samples.length - 1]!;
-  const dt = last.at - first.at;
-  return dt > 0 ? (last.top - first.top) / dt : 0;
-}
-
 function settle(target: number): void {
   if (snapping.value) return;
   snapping.value = true;
@@ -99,7 +93,8 @@ function settle(target: number): void {
   });
   // #endif
   // #ifdef H5
-  document.body.scrollTop = target;
+  window.scrollTo(0, target);
+  document.documentElement.scrollTop = target;
   // #endif
   scrollTop.value = target;
   if (idleTimer) clearTimeout(idleTimer);
@@ -108,24 +103,29 @@ function settle(target: number): void {
   }, 400);
 }
 
-function maybeSettle(useVelocity: boolean): void {
+function maybeSettle(): void {
   if (snapping.value || pulling.value) return;
   const top = scrollTop.value;
   if (top <= 0 || top >= COLLAPSE_PX) return;
 
-  const v = velocity();
-  let target: number;
-  if (useVelocity && Math.abs(v) > 0.12) {
-    target = v > 0 ? COLLAPSE_PX : 0;
-  } else {
-    target = top > COLLAPSE_PX / 2 ? COLLAPSE_PX : 0;
+  // 中间区域保持用户滚到的位置，只在非常贴近两端时补正，
+  // 否则滚动过程中会突然自动吸附，看起来像页面自己跳动。
+  if (top < 2) {
+    settle(0);
+  } else if (top > COLLAPSE_PX - 2) {
+    settle(COLLAPSE_PX);
   }
-  settle(target);
 }
 
 function onHeroTouchStart(event: {
   touches?: Array<{ clientY?: number }>;
 }): void {
+  touchActive = true;
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+  }
+  if (draggingId.value || armed.value) return;
   touchStartY = event.touches?.[0]?.clientY ?? 0;
   pulling.value = scrollTop.value <= 0;
   if (!pulling.value) return;
@@ -135,7 +135,7 @@ function onHeroTouchStart(event: {
 function onHeroTouchMove(event: {
   touches?: Array<{ clientY?: number }>;
 }): void {
-  if (!pulling.value) return;
+  if (draggingId.value || armed.value || !pulling.value) return;
   const y = event.touches?.[0]?.clientY ?? touchStartY;
   pull.value = Math.max(0, y - touchStartY);
   if (releaseTimer) clearTimeout(releaseTimer);
@@ -143,6 +143,8 @@ function onHeroTouchMove(event: {
 }
 
 function onHeroTouchEnd(): void {
+  touchActive = false;
+  if (draggingId.value || armed.value) return;
   if (pulling.value) {
     pulling.value = false;
     pull.value = 0;
@@ -151,19 +153,17 @@ function onHeroTouchEnd(): void {
       releasing.value = false;
     }, 240);
   }
-  maybeSettle(true);
+  maybeSettle();
 }
 
 function applyScroll(top: number): void {
   scrollTop.value = top;
-  const now = Date.now();
-  samples.push({ at: now, top });
-  while (samples.length > 0 && now - samples[0]!.at > 120) samples.shift();
 
-  if (pulling.value || snapping.value) return;
+  // 手指还在屏幕上（哪怕暂时停住）不自动吸附，松手后才决定
+  if (pulling.value || snapping.value || touchActive) return;
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    maybeSettle(false);
+    maybeSettle();
   }, 240);
 }
 
@@ -247,9 +247,10 @@ function rollMotto(): void {
 const {
   order: dragOrder,
   draggingId,
+  armed,
   rowStyle,
   suppressClick,
-  onLongPress,
+  onTouchStart,
   onTouchMove,
   onTouchEnd,
   onMouseDown,
@@ -257,6 +258,15 @@ const {
   rowSelector: '.task-row.is-open',
   ids: () => openTasks.value.map((task) => task.id),
   commit: (orderedIds) => quest.reorder(orderedIds),
+});
+
+// 长按确认拖拽后关闭下拉回弹，避免拖动时头图被 pull 放大
+watch(armed, (value) => {
+  if (!value) return;
+  pulling.value = false;
+  pull.value = 0;
+  releasing.value = false;
+  if (releaseTimer) clearTimeout(releaseTimer);
 });
 
 /** 拖拽过程中按临时顺序渲染，松手后由数据库顺序接管。 */
@@ -358,6 +368,7 @@ onShow(() => {
     @touchend="onHeroTouchEnd"
     @touchcancel="onHeroTouchEnd"
   >
+    <DragScrollLock :active="armed" />
     <view class="quest-nav">
       <view class="quest-nav-bg" :style="navBgStyle" />
       <view class="quest-nav-inner">
@@ -389,9 +400,7 @@ onShow(() => {
           已完成 {{ doneTasks.length }}</text
         >
         <view class="quest-add" @click="openAddDialog">
-          <view class="quest-add-icon"
-            ><text class="icon-plus">+</text></view
-          >
+          <view class="quest-add-icon"><text class="icon-plus">+</text></view>
           <text class="quest-add-text">接受委托</text>
         </view>
       </view>
@@ -458,7 +467,7 @@ onShow(() => {
             }"
             :style="rowStyle(task.id)"
             @click="onRowClick(task)"
-            @longpress="onLongPress(task.id, $event)"
+            @touchstart="onTouchStart(task.id, $event)"
             @touchmove="onTouchMove($event)"
             @touchend="onTouchEnd"
             @touchcancel="onTouchEnd"
@@ -918,8 +927,7 @@ onShow(() => {
   z-index: 20;
   background-color: var(--ld-panel);
   border-bottom-color: transparent;
-  box-shadow: 0 4px 0 var(--ld-shadow);
-  opacity: 0.96;
+  box-shadow: var(--ld-drag-shadow);
 }
 
 .drag-active {

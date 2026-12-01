@@ -165,8 +165,7 @@ export const useQuestStore = defineStore('quest', () => {
   }
 
   async function reorder(orderedIds: string[]): Promise<void> {
-    if (busy.value) return;
-    busy.value = true;
+    // 排序不置 busy：否则所有任务行会因 is-busy 一起变暗，松手时闪一下
     error.value = '';
     try {
       const database = await ensureDb();
@@ -174,8 +173,6 @@ export const useQuestStore = defineStore('quest', () => {
       await refresh();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
-    } finally {
-      busy.value = false;
     }
   }
 

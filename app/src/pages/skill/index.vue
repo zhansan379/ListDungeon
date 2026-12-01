@@ -4,6 +4,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import DragScrollLock from '@/components/DragScrollLock.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -43,9 +44,10 @@ const roundLimit = computed(() => appSettings.value.reviewRoundLimit);
 const {
   order: dragOrder,
   draggingId,
+  armed,
   rowStyle,
   suppressClick,
-  onLongPress,
+  onTouchStart,
   onTouchMove,
   onTouchEnd,
   onMouseDown,
@@ -150,6 +152,7 @@ onShow(() => {
     class="ld-page skill-page has-tabbar"
     :class="[theme.themeClass, { 'drag-active': draggingId }]"
   >
+    <DragScrollLock :active="armed" />
     <view class="train-panel">
       <view class="train-top">
         <view class="train-copy">
@@ -197,7 +200,7 @@ onShow(() => {
         :class="{ 'is-dragging': draggingId === item.deck.id }"
         :style="rowStyle(item.deck.id)"
         @click="onDeckClick(item.deck.id)"
-        @longpress="onLongPress(item.deck.id, $event)"
+        @touchstart="onTouchStart(item.deck.id, $event)"
         @touchmove="onTouchMove($event)"
         @touchend="onTouchEnd"
         @touchcancel="onTouchEnd"
@@ -290,9 +293,7 @@ onShow(() => {
     <view v-if="showCreate" class="sheet-mask" @click="showCreate = false" />
     <view v-if="showCreate" class="sheet">
       <view class="sheet-item" @click="createEmptyDeck">
-        <view class="sheet-icon"
-          ><text class="icon-plus-wide">＋</text></view
-        >
+        <view class="sheet-icon"><text class="icon-plus-wide">＋</text></view>
         <view class="sheet-copy">
           <text class="sheet-title">新建技能系</text>
           <text class="sheet-desc">创建一个空技能系</text>
@@ -525,8 +526,11 @@ onShow(() => {
 
 .deck-card.is-dragging {
   position: relative;
-  z-index: 5;
-  opacity: 0.92;
+  z-index: 20;
+  box-shadow:
+    var(--ld-drag-shadow),
+    inset -2px -2px 0 var(--ld-bevel-dark),
+    inset 2px 2px 0 var(--ld-bevel-light);
 }
 
 .drag-hint {

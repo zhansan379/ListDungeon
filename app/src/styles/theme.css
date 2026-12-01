@@ -46,6 +46,9 @@ body,
   --ld-shadow: rgba(59, 58, 54, 0.12);
   --ld-btn-shade: rgba(59, 58, 54, 0.22);
   --ld-btn-gloss: rgba(255, 253, 247, 0.5);
+  /* 拖拽中的浮起阴影 */
+  --ld-drag-shadow:
+    0 12px 28px rgba(59, 58, 54, 0.22), 0 3px 8px rgba(59, 58, 54, 0.14);
   /* 悬浮底栏 */
   --ld-nav-bg: #fbf7ed;
   --ld-nav-icon: #6f6a60;
@@ -102,6 +105,8 @@ body,
   --ld-shadow: rgba(16, 18, 43, 0.1);
   --ld-btn-shade: transparent;
   --ld-btn-gloss: transparent;
+  --ld-drag-shadow:
+    0 18px 38px rgba(16, 18, 43, 0.16), 0 4px 12px rgba(16, 18, 43, 0.08);
   --ld-nav-bg: #ffffff;
   --ld-nav-icon: #ffffff;
   --ld-nav-border: transparent;
@@ -145,13 +150,13 @@ body,
 }
 
 /* 亮蓝主题：浅色卡片也带一点柔和圆形底纹，避免整块死平 */
-.theme-adaptly .ld-page .ld-panel,
-.theme-adaptly .ld-page .pixel-panel,
-.theme-adaptly .ld-page .panel,
-.theme-adaptly .ld-page .card-panel,
-.theme-adaptly .ld-page .deck-card,
-.theme-adaptly .ld-page .summary-item,
-.theme-adaptly .ld-page .stat {
+.theme-adaptly.ld-page .ld-panel,
+.theme-adaptly.ld-page .pixel-panel,
+.theme-adaptly.ld-page .panel,
+.theme-adaptly.ld-page .card-panel,
+.theme-adaptly.ld-page .deck-card,
+.theme-adaptly.ld-page .summary-item,
+.theme-adaptly.ld-page .stat {
   background-image:
     radial-gradient(
       circle at 108% -12%,
@@ -167,7 +172,7 @@ body,
 }
 
 /* 亮蓝主题：待办做成圆角胶囊行，未完成浅灰底，已完成整行亮蓝 */
-.theme-adaptly .ld-page .task-row {
+.theme-adaptly.ld-page .task-row {
   margin: 0 0 8px;
   padding: 12px;
   background-color: #ffffff;
@@ -175,178 +180,178 @@ body,
   border-radius: 16px;
 }
 
-.theme-adaptly .ld-page .task-row.is-dragging {
+.theme-adaptly.ld-page .task-row.is-dragging {
   background-color: #ffffff;
-  box-shadow: 0 8px 20px rgba(16, 18, 43, 0.12);
+  box-shadow: var(--ld-drag-shadow);
 }
 
-.theme-adaptly .ld-page .task-row .check {
+.theme-adaptly.ld-page .task-row .check {
   margin-top: 2px;
   background-color: #ffffff;
   border: 2px solid #12142e;
 }
 
-.theme-adaptly .ld-page .task-row .step-check {
+.theme-adaptly.ld-page .task-row .step-check {
   background-color: #ffffff;
   border-width: 2px;
   border-color: #12142e;
 }
 
-.theme-adaptly .ld-page .task-row .step-check.is-done {
+.theme-adaptly.ld-page .task-row .step-check.is-done {
   background-color: #4357f8;
   border-color: #4357f8;
 }
 
-.theme-adaptly .ld-page .task-row.is-done {
+.theme-adaptly.ld-page .task-row.is-done {
   background-color: #4357f8;
 }
 
-.theme-adaptly .ld-page .task-row.is-done .task-title {
+.theme-adaptly.ld-page .task-row.is-done .task-title {
   color: #ffffff;
   text-decoration: none;
 }
 
-.theme-adaptly .ld-page .task-row.is-done .task-note {
+.theme-adaptly.ld-page .task-row.is-done .task-note {
   color: rgba(255, 255, 255, 0.8);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .task-xp,
-.theme-adaptly .ld-page .task-row.is-done .task-menu {
+.theme-adaptly.ld-page .task-row.is-done .task-xp,
+.theme-adaptly.ld-page .task-row.is-done .task-menu {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .check.is-checked {
+.theme-adaptly.ld-page .task-row.is-done .check.is-checked {
   background-color: #ffffff;
   border-color: transparent;
 }
 
-.theme-adaptly .ld-page .task-row.is-done .check-mark {
+.theme-adaptly.ld-page .task-row.is-done .check-mark {
   color: #4357f8;
 }
 
-.theme-adaptly .ld-page .task-row.is-done .chip {
+.theme-adaptly.ld-page .task-row.is-done .chip {
   color: #ffffff;
   background-color: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.32);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .step-title {
+.theme-adaptly.ld-page .task-row.is-done .step-title {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .step-title.is-done {
+.theme-adaptly.ld-page .task-row.is-done .step-title.is-done {
   color: rgba(255, 255, 255, 0.6);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .step-check {
+.theme-adaptly.ld-page .task-row.is-done .step-check {
   background-color: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.6);
 }
 
-.theme-adaptly .ld-page .task-row.is-done .step-check.is-done {
+.theme-adaptly.ld-page .task-row.is-done .step-check.is-done {
   background-color: #ffffff;
 }
 
-.theme-adaptly .ld-page .task-row.is-done .step-mark {
+.theme-adaptly.ld-page .task-row.is-done .step-mark {
   color: #4357f8;
 }
 
 /* 亮蓝主题：新增/编辑冒险任务表单改成参考图的白色圆角卡片 */
-.theme-adaptly .editor-page .field-label {
+.theme-adaptly.editor-page .field-label {
   margin: 14px 0 6px;
   font-size: 14px;
   font-weight: 500;
   color: #12142e;
 }
 
-.theme-adaptly .editor-page .head-action.is-strong {
+.theme-adaptly.editor-page .head-action.is-strong {
   font-weight: 500;
 }
 
-.theme-adaptly .editor-page .seg-label {
+.theme-adaptly.editor-page .seg-label {
   font-weight: 500;
 }
 
-.theme-adaptly .editor-page .field-head .field-label {
+.theme-adaptly.editor-page .field-head .field-label {
   margin-bottom: 6px;
 }
 
-.theme-adaptly .editor-page .form-input,
-.theme-adaptly .editor-page .form-textarea,
-.theme-adaptly .editor-page .form-card,
-.theme-adaptly .editor-page .form-pill {
+.theme-adaptly.editor-page .form-input,
+.theme-adaptly.editor-page .form-textarea,
+.theme-adaptly.editor-page .form-card,
+.theme-adaptly.editor-page .form-pill {
   background-color: #ffffff;
   border-color: transparent;
 }
 
-.theme-adaptly .editor-page .form-input {
+.theme-adaptly.editor-page .form-input {
   height: 46px;
 }
 
-.theme-adaptly .editor-page .form-textarea {
+.theme-adaptly.editor-page .form-textarea {
   height: 108px;
 }
 
-.theme-adaptly .editor-page .form-pill {
+.theme-adaptly.editor-page .form-pill {
   min-height: 46px;
 }
 
-.theme-adaptly .editor-page .form-card {
+.theme-adaptly.editor-page .form-card {
   padding: 6px 14px 8px;
 }
 
 /* 子任务 / 标签区域收一点上下留白 */
-.theme-adaptly .editor-page .section-subtasks,
-.theme-adaptly .editor-page .section-tags {
+.theme-adaptly.editor-page .section-subtasks,
+.theme-adaptly.editor-page .section-tags {
   margin: 6px 0;
 }
 
-.theme-adaptly .editor-page .section-subtasks .field-label,
-.theme-adaptly .editor-page .section-tags .field-label {
+.theme-adaptly.editor-page .section-subtasks .field-label,
+.theme-adaptly.editor-page .section-tags .field-label {
   margin-top: 12px;
   margin-bottom: 6px;
 }
 
-.theme-adaptly .editor-page .section-subtasks .form-card,
-.theme-adaptly .editor-page .section-tags .form-card {
+.theme-adaptly.editor-page .section-subtasks .form-card,
+.theme-adaptly.editor-page .section-tags .form-card {
   padding-top: 2px;
   padding-bottom: 4px;
 }
 
-.theme-adaptly .editor-page .section-subtasks .add-row,
-.theme-adaptly .editor-page .section-tags .add-row {
+.theme-adaptly.editor-page .section-subtasks .add-row,
+.theme-adaptly.editor-page .section-tags .add-row {
   padding: 4px 0;
 }
 
-.theme-adaptly .editor-page .section-tags .form-hint {
+.theme-adaptly.editor-page .section-tags .form-hint {
   margin-top: 4px;
 }
 
-.theme-adaptly .editor-page .seg-track {
+.theme-adaptly.editor-page .seg-track {
   padding: 4px;
   background-color: #f1f2f7;
   border-color: transparent;
   border-radius: 999px;
 }
 
-.theme-adaptly .editor-page .seg-indicator {
+.theme-adaptly.editor-page .seg-indicator {
   border-radius: 999px;
 }
 
-.theme-adaptly .editor-page .seg-item {
+.theme-adaptly.editor-page .seg-item {
   border-radius: 999px;
 }
 
-.theme-adaptly .editor-page .step-row {
+.theme-adaptly.editor-page .step-row {
   border-bottom-color: #eef0f6;
 }
 
-.theme-adaptly .editor-page .date-chip {
+.theme-adaptly.editor-page .date-chip {
   background-color: #f7f8fb;
   border-color: transparent;
 }
 
-.theme-adaptly .editor-page .custom-repeat {
+.theme-adaptly.editor-page .custom-repeat {
   background-color: #f7f8fb;
   border-color: transparent;
 }
@@ -363,32 +368,32 @@ body,
   }
 }
 
-.theme-adaptly .editor-page .form-section.is-visible {
+.theme-adaptly.editor-page .form-section.is-visible {
   animation: ld-form-reveal 0.34s ease both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-adaptly .editor-page .form-section.is-visible {
+  .theme-adaptly.editor-page .form-section.is-visible {
     animation: none;
   }
 }
 
 /* 亮蓝主题：主卡片白色，次要信息块淡紫（参考图的面积比例） */
-.theme-adaptly .ld-page .stat,
-.theme-adaptly .ld-page .summary-item,
-.theme-adaptly .ld-page .chapter-chip:not(.is-active),
-.theme-adaptly .ld-page .filter-chip:not(.is-active),
-.theme-adaptly .ld-page .retention-chip:not(.is-active) {
+.theme-adaptly.ld-page .stat,
+.theme-adaptly.ld-page .summary-item,
+.theme-adaptly.ld-page .chapter-chip:not(.is-active),
+.theme-adaptly.ld-page .filter-chip:not(.is-active),
+.theme-adaptly.ld-page .retention-chip:not(.is-active) {
   background-color: #e8e6fa;
   border-color: transparent;
 }
 
-.theme-adaptly .ld-page .ld-panel,
-.theme-adaptly .ld-page .pixel-panel {
+.theme-adaptly.ld-page .ld-panel,
+.theme-adaptly.ld-page .pixel-panel {
   background-color: #ffffff;
 }
 
-.theme-adaptly .ld-page .section-head {
+.theme-adaptly.ld-page .section-head {
   margin-bottom: 8px;
 }
 
@@ -430,6 +435,8 @@ body,
   --ld-shadow: rgba(0, 0, 0, 0.5);
   --ld-btn-shade: rgba(0, 0, 0, 0.35);
   --ld-btn-gloss: rgba(255, 255, 255, 0.08);
+  --ld-drag-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(221, 255, 73, 0.28);
   --ld-nav-bg: #171a33;
   --ld-nav-icon: #a9afd6;
   --ld-nav-border: #2a2f55;
@@ -451,7 +458,7 @@ body,
 }
 
 /* 页面底色：桌面上露出两侧时也是一张旧纸 */
-.theme-paper .quest-page {
+.theme-paper.quest-page {
   background-color: #e6d3aa;
   background-image:
     radial-gradient(
@@ -460,19 +467,17 @@ body,
       rgba(118, 92, 55, 0) 62%
     ),
     url('../assets/textures/parchment-bg.jpg');
-  background-size:
-    auto,
-    cover;
+  background-size: auto, cover;
   background-repeat: no-repeat, no-repeat;
 }
 
 /* 列表承载面板：自然内页 + 带内缘渐隐的九宫格边框 */
 /* 纸页主题让面板一直铺到页面最底部，边框压在悬浮底栏下方 */
-.theme-paper .quest-page.has-tabbar {
+.theme-paper.quest-page.has-tabbar {
   padding-bottom: 0;
 }
 
-.theme-paper .quest-page .quest-sheet {
+.theme-paper.quest-page .quest-sheet {
   min-height: calc(100vh - 27vh);
   padding-bottom: 132px;
   background-color: #e8d5ae;
@@ -501,13 +506,13 @@ body,
 }
 
 /* 内容压在纸张纹理与罗盘水印之上 */
-.theme-paper .quest-page .quest-sheet > * {
+.theme-paper.quest-page .quest-sheet > * {
   position: relative;
   z-index: 1;
 }
 
 /* 九宫格边框：内缘带 alpha 渐隐，直接过渡到内页 */
-.theme-paper .quest-page .quest-sheet::before {
+.theme-paper.quest-page .quest-sheet::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -519,7 +524,7 @@ body,
 }
 
 /* 拉动条改成装订线 */
-.theme-paper .quest-page .sheet-grip {
+.theme-paper.quest-page .sheet-grip {
   width: 56px;
   height: 1px;
   margin-bottom: 14px;
@@ -530,7 +535,7 @@ body,
 }
 
 /* 等级经验块：档案标签牌 */
-.theme-paper .quest-page .sheet-progress {
+.theme-paper.quest-page .sheet-progress {
   margin: 6px 0 6px;
   padding: 10px 12px 9px;
   background-color: rgba(255, 252, 243, 0.5);
@@ -541,23 +546,23 @@ body,
     0 1px 0 rgba(111, 88, 56, 0.08);
 }
 
-.theme-paper .quest-page .sheet-progress-label {
+.theme-paper.quest-page .sheet-progress-label {
   letter-spacing: 1px;
 }
 
 /* 分区标题：左侧档案索引条 + 双线分隔 */
-.theme-paper .quest-page .section-head {
+.theme-paper.quest-page .section-head {
   padding: 0 0 7px 9px;
   border-bottom: 3px double rgba(83, 68, 46, 0.42);
   border-left: 3px solid rgba(107, 127, 99, 0.55);
 }
 
-.theme-paper .quest-page .section-title {
+.theme-paper.quest-page .section-title {
   letter-spacing: 0.5px;
 }
 
 /* 数量做成页码框 */
-.theme-paper .quest-page .section-count {
+.theme-paper.quest-page .section-count {
   padding: 0 6px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.5px;
@@ -566,20 +571,20 @@ body,
   border-radius: 2px;
 }
 
-.theme-paper .quest-page .section-hint {
+.theme-paper.quest-page .section-hint {
   color: rgba(111, 88, 56, 0.6);
 }
 
 /* 条目：档案纸上的横线，不用重卡片 */
-.theme-paper .quest-page .task-row {
+.theme-paper.quest-page .task-row {
   border-bottom: 1px solid rgba(111, 88, 56, 0.18);
 }
 
-.theme-paper .quest-page .task-note {
+.theme-paper.quest-page .task-note {
   color: rgba(74, 62, 42, 0.76);
 }
 
-.theme-paper .quest-page .task-row.is-done {
+.theme-paper.quest-page .task-row.is-done {
   background-image: linear-gradient(
     90deg,
     rgba(111, 88, 56, 0.035),
@@ -587,14 +592,14 @@ body,
   );
 }
 
-.theme-paper .quest-page .check {
+.theme-paper.quest-page .check {
   background-color: rgba(255, 253, 247, 0.78);
   border-color: rgba(59, 58, 54, 0.78);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 /* 标签做成旧档案贴纸 */
-.theme-paper .quest-page .quest-sheet .chip {
+.theme-paper.quest-page .quest-sheet .chip {
   background-color: rgba(255, 252, 243, 0.62);
   border-color: rgba(111, 88, 56, 0.3);
   border-radius: 2px;
@@ -602,7 +607,7 @@ body,
 }
 
 /* 顶部导航：纸张底 + 细描边 */
-.theme-paper .quest-page .quest-nav-bg {
+.theme-paper.quest-page .quest-nav-bg {
   background-color: rgba(235, 217, 182, 0.98);
   background-image: url('../assets/textures/parchment-bg.jpg');
   background-size: cover;
@@ -611,27 +616,27 @@ body,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.theme-paper .quest-page .quest-nav-add {
+.theme-paper.quest-page .quest-nav-add {
   border-radius: 2px;
   box-shadow: 1px 1px 0 rgba(59, 58, 54, 0.22);
 }
 
 /* 接受委托：纸质档案签 */
-.theme-paper .quest-page .quest-add {
+.theme-paper.quest-page .quest-add {
   background-color: rgba(250, 245, 233, 0.92);
   border: 1px solid rgba(59, 58, 54, 0.35);
   border-radius: 3px;
   box-shadow: 1px 2px 0 rgba(59, 58, 54, 0.16);
 }
 
-.theme-paper .quest-page .quest-add-icon {
+.theme-paper.quest-page .quest-add-icon {
   background-color: #fbf7ed;
   border: 1px solid rgba(59, 58, 54, 0.55);
   border-radius: 999px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.theme-paper .quest-page .quest-add-text {
+.theme-paper.quest-page .quest-add-text {
   letter-spacing: 0.5px;
 }
 

@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import DragScrollLock from '@/components/DragScrollLock.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { FavoriteCard } from '@/data/services/favoriteService';
@@ -16,9 +17,10 @@ const { items, loading, busy, error } = storeToRefs(favorite);
 const {
   order: dragOrder,
   draggingId,
+  armed,
   rowStyle,
   suppressClick,
-  onLongPress,
+  onTouchStart,
   onTouchMove,
   onTouchEnd,
   onMouseDown,
@@ -62,6 +64,7 @@ onShow(() => {
     class="ld-page favorite-page"
     :class="[theme.themeClass, { 'drag-active': draggingId }]"
   >
+    <DragScrollLock :active="armed" />
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
@@ -88,7 +91,7 @@ onShow(() => {
         :class="{ 'is-dragging': draggingId === item.card.id }"
         :style="rowStyle(item.card.id)"
         @click="onRowClick(item.card.id)"
-        @longpress="onLongPress(item.card.id, $event)"
+        @touchstart="onTouchStart(item.card.id, $event)"
         @touchmove="onTouchMove($event)"
         @touchend="onTouchEnd"
         @touchcancel="onTouchEnd"
@@ -161,8 +164,8 @@ onShow(() => {
   padding-left: 6px;
   background-color: var(--ld-panel);
   border-bottom-color: transparent;
-  box-shadow: 0 4px 0 var(--ld-shadow);
-  opacity: 0.96;
+  border-radius: var(--ld-radius);
+  box-shadow: var(--ld-drag-shadow);
 }
 
 .drag-active {

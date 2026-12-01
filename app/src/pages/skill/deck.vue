@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import DragScrollLock from '@/components/DragScrollLock.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { deleteCard } from '@/data/commands/skillCommands';
@@ -118,9 +119,10 @@ const activeSectionCards = computed(
 const {
   order: dragOrder,
   draggingId,
+  armed,
   rowStyle,
   suppressClick,
-  onLongPress,
+  onTouchStart,
   onTouchMove,
   onTouchEnd,
   onMouseDown,
@@ -152,21 +154,15 @@ function sectionCards(section: {
     .filter((item): item is CardWithState => Boolean(item));
 }
 
-function pointY(event: any): number {
-  const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
-  if (touch) return Number(touch.clientY ?? touch.pageY ?? 0);
-  return typeof event?.clientY === 'number' ? event.clientY : 0;
-}
-
-async function startCardDrag(
+function onCardTouchStart(
   sectionKey: string,
   cardId: string,
   event: any,
-): Promise<void> {
+): void {
   if (filtering.value) return;
+  // 先激活章节，等 350ms 长按确认时该章节已经渲染出来
   activeSectionKey.value = sectionKey;
-  await nextTick();
-  onLongPress(cardId, { clientY: pointY(event) });
+  onTouchStart(cardId, event);
 }
 
 function startCardDragMouse(
@@ -424,7 +420,11 @@ onShow(() => {
 </script>
 
 <template>
-  <view class="ld-page deck-page has-fixed-bar" :class="theme.themeClass">
+  <view
+    class="ld-page deck-page has-fixed-bar"
+    :class="[theme.themeClass, { 'drag-active': draggingId }]"
+  >
+    <DragScrollLock :active="armed" />
     <view class="top-line">
       <text class="back" @click="goBack">← 技能库</text>
       <text class="new-card-link" @click="openCreateCard"
@@ -522,7 +522,7 @@ onShow(() => {
             }"
             :style="rowStyle(item.card.id)"
             @click="onCardClick(item.card.id)"
-            @longpress="startCardDrag(section.key, item.card.id, $event)"
+            @touchstart="onCardTouchStart(section.key, item.card.id, $event)"
             @touchmove="onTouchMove($event)"
             @touchend="onTouchEnd"
             @touchcancel="onTouchEnd"
@@ -955,8 +955,13 @@ onShow(() => {
 
 .card-row.is-dragging {
   position: relative;
-  z-index: 5;
-  opacity: 0.92;
+  z-index: 20;
+  padding-right: 8px;
+  padding-left: 8px;
+  background-color: var(--ld-panel);
+  border-bottom-color: transparent;
+  border-radius: var(--ld-radius);
+  box-shadow: var(--ld-drag-shadow);
 }
 
 .empty,

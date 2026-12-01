@@ -38,7 +38,7 @@ nativeNotify = {
 
 /**
  * 原生插件调用成功前不信任它：标准基座里没有原生实现，
- * 代理对象存在但调用会抛错，此时要降级到 uni.createPushMessage。
+ * 代理对象存在但调用会抛错，探测失败后不再排程并提示重做基座。
  */
 let nativeUsable = nativeNotify !== null;
 

@@ -178,12 +178,16 @@ page {
   font-synthesis: none;
   -webkit-font-smoothing: none;
   text-rendering: geometricPrecision;
+  /* clip 不会把 page 变成滚动容器：App 端页面才能真正滚动，
+     onPageScroll 才会触发（hidden 会让 body/uni-page-body 变成滚动容器）。 */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 html,
 body {
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 view,

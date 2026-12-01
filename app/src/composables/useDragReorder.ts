@@ -1,4 +1,5 @@
 import { computed, getCurrentInstance, ref } from 'vue';
+import { vibrateShort } from '@/platform/feedback';
 
 export interface DragReorderOptions {
   /** 参与拖拽的行选择器，DOM 顺序必须与 ids() 一致 */
@@ -11,6 +12,10 @@ export interface DragReorderOptions {
   gap?: number;
   /** 桌面端长按触发时长（毫秒） */
   pressMs?: number;
+  /** 触摸端长按触发时长（毫秒），默认 350 */
+  touchPressMs?: number;
+  /** 触摸端允许的手指抖动范围（像素），超过则取消长按，默认 10 */
+  touchSlopPx?: number;
 }
 
 interface RowRect {
@@ -25,6 +30,20 @@ function pointY(event: any): number {
   return 0;
 }
 
+function pointXY(event: any): { x: number; y: number } {
+  const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
+  if (touch) {
+    return {
+      x: Number(touch.clientX ?? touch.pageX ?? 0),
+      y: Number(touch.clientY ?? touch.pageY ?? 0),
+    };
+  }
+  return {
+    x: Number(event?.clientX ?? 0),
+    y: Number(event?.clientY ?? 0),
+  };
+}
+
 /**
  * 长按拖拽排序（触摸 + 桌面鼠标），适合高度不固定的列表。
  * 行高在拖拽开始时测量，拖拽过程中数组顺序实时变化，提交时再落库。
@@ -36,6 +55,8 @@ export function useDragReorder(options: DragReorderOptions) {
   const order = ref<string[] | null>(null);
   const shiftY = ref(0);
   const lastDragAt = ref(0);
+  /** 长按已确认、准备/正在拖拽；用于立刻锁页面滚动 */
+  const armed = ref(false);
 
   const dragging = computed(() => draggingId.value !== '');
 
@@ -45,10 +66,22 @@ export function useDragReorder(options: DragReorderOptions) {
   let grabOffset = 0;
   let initialOrder: string[] = [];
   let session = 0;
+  let commitToken = 0;
 
   let mouseTimer: ReturnType<typeof setTimeout> | undefined;
   let mouseStart = { x: 0, y: 0 };
   let pendingMouseId = '';
+
+  let touchTimer: ReturnType<typeof setTimeout> | undefined;
+  let touchStart = { x: 0, y: 0 };
+  let lastTouchAt = 0;
+
+  function cancelTouchTimer(): void {
+    if (touchTimer) {
+      clearTimeout(touchTimer);
+      touchTimer = undefined;
+    }
+  }
 
   function measure(): Promise<any[] | null> {
     return new Promise((resolve) => {
@@ -78,10 +111,16 @@ export function useDragReorder(options: DragReorderOptions) {
     const ids = options.ids();
     if (ids.length < 2 || !ids.includes(id)) return;
 
+    armed.value = true;
+    vibrateShort();
+
     const current = ++session;
     const rects = await measure();
     if (current !== session) return;
-    if (!rects || rects.length !== ids.length) return;
+    if (!rects || rects.length !== ids.length) {
+      armed.value = false;
+      return;
+    }
 
     const nextLayout = new Map<string, RowRect>();
     ids.forEach((rowId, index) => {
@@ -94,12 +133,16 @@ export function useDragReorder(options: DragReorderOptions) {
     });
 
     const own = nextLayout.get(id);
-    if (!own) return;
+    if (!own) {
+      armed.value = false;
+      return;
+    }
 
     layout = nextLayout;
     gap = options.gap ?? 0;
     listTop = Number(rects[0]?.top ?? own.top);
     initialOrder = ids.slice();
+    commitToken += 1;
     order.value = ids.slice();
     grabOffset = clientY - own.top;
     draggingId.value = id;
@@ -135,18 +178,33 @@ export function useDragReorder(options: DragReorderOptions) {
 
   function end(): void {
     session += 1;
+    const token = ++commitToken;
     const finalOrder = order.value;
     const didDrag = Boolean(draggingId.value);
     if (didDrag) lastDragAt.value = Date.now();
+    cancelTouchTimer();
+    armed.value = false;
     draggingId.value = '';
-    order.value = null;
     shiftY.value = 0;
 
-    if (!didDrag || !finalOrder) return;
+    if (!didDrag || !finalOrder) {
+      order.value = null;
+      return;
+    }
     const changed =
       finalOrder.length !== initialOrder.length ||
       finalOrder.some((id, index) => id !== initialOrder[index]);
-    if (changed) void options.commit(finalOrder);
+    if (!changed) {
+      order.value = null;
+      return;
+    }
+    // 保持临时顺序直到落库并刷新完成，避免松手瞬间先弹回旧顺序再跳回来
+    void Promise.resolve()
+      .then(() => options.commit(finalOrder))
+      .catch(() => undefined)
+      .finally(() => {
+        if (commitToken === token) order.value = null;
+      });
   }
 
   /** 拖拽后短时间内拦截点击，避免误触完成/打开。 */
@@ -159,20 +217,45 @@ export function useDragReorder(options: DragReorderOptions) {
     return { transform: `translateY(${Math.round(shiftY.value)}px)` };
   }
 
-  function onLongPress(id: string, event: any): void {
-    void start(id, pointY(event));
+  function onTouchStart(id: string, event: any): void {
+    lastTouchAt = Date.now();
+    if (draggingId.value || armed.value || touchTimer) return;
+    const point = pointXY(event);
+    touchStart = point;
+    // 必须原地按住超过 touchPressMs 才进入拖拽；手指移动超过抖动范围就取消，
+    // 保证「滑动页面」不会误触发排序。
+    touchTimer = setTimeout(() => {
+      touchTimer = undefined;
+      void start(id, touchStart.y);
+    }, options.touchPressMs ?? 350);
   }
 
   function onTouchMove(event: any): void {
-    if (!draggingId.value) return;
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-    move(pointY(event));
+    if (draggingId.value) {
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      move(pointY(event));
+      return;
+    }
+    if (!touchTimer) return;
+    const point = pointXY(event);
+    const dx = point.x - touchStart.x;
+    const dy = point.y - touchStart.y;
+    const slop = options.touchSlopPx ?? 10;
+    if (dx * dx + dy * dy > slop * slop) cancelTouchTimer();
   }
 
   function onTouchEnd(): void {
-    if (!draggingId.value) return;
-    end();
+    cancelTouchTimer();
+    if (draggingId.value) {
+      end();
+      return;
+    }
+    if (armed.value) {
+      // 长按已确认、行高还没测量完就松手：取消这次拖拽
+      session += 1;
+      armed.value = false;
+    }
   }
 
   function removeMouseListeners(): void {
@@ -192,6 +275,7 @@ export function useDragReorder(options: DragReorderOptions) {
 
   function onWindowMouseMove(event: MouseEvent): void {
     if (!draggingId.value) {
+      if (armed.value) return;
       const dx = event.clientX - mouseStart.x;
       const dy = event.clientY - mouseStart.y;
       if (dx * dx + dy * dy > 64) cancelMouse();
@@ -204,12 +288,22 @@ export function useDragReorder(options: DragReorderOptions) {
   function onWindowMouseUp(): void {
     const wasDragging = Boolean(draggingId.value);
     cancelMouse();
-    if (wasDragging) end();
+    if (wasDragging) {
+      end();
+      return;
+    }
+    // 长按已确认、还没测量完就松手：取消这次拖拽
+    if (armed.value) {
+      session += 1;
+      armed.value = false;
+    }
   }
 
   function onMouseDown(id: string, event: MouseEvent): void {
     // #ifdef H5
     if (draggingId.value || typeof window === 'undefined') return;
+    // 触摸后浏览器合成的 mouse 事件不要再次触发长按
+    if (Date.now() - lastTouchAt < 800) return;
     cancelMouse();
     pendingMouseId = id;
     mouseStart = { x: event.clientX, y: event.clientY };
@@ -225,11 +319,12 @@ export function useDragReorder(options: DragReorderOptions) {
 
   return {
     draggingId,
+    armed,
     order,
     dragging,
     suppressClick,
     rowStyle,
-    onLongPress,
+    onTouchStart,
     onTouchMove,
     onTouchEnd,
     onMouseDown,

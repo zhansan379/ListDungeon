@@ -20,7 +20,9 @@
         },
         "distribute" : {
             "android" : {
-                "permissions" : []
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>"
+                ]
             },
             "ios" : {
                 "dSYMs" : false
