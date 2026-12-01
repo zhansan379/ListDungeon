@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import {
+  choiceKind,
   parseFlashcard,
   renderMarkdown,
+  shuffleChoices,
   splitMarkdownImages,
 } from '@/utils/flashcardMarkdown';
 import ImageViewer from './ImageViewer.vue';
@@ -16,7 +18,14 @@ const props = defineProps<{
 const emit = defineEmits<{ reveal: [] }>();
 
 const parsed = computed(() => parseFlashcard(props.front, props.back));
-const selected = ref<number | null>(null);
+const selected = ref<number[]>([]);
+const shuffled = computed(() => shuffleChoices(parsed.value.choices));
+const kind = computed(() => choiceKind(parsed.value.choices));
+const isMultiple = computed(() => kind.value === 'multiple');
+const choiceLabel = computed(() => {
+  if (kind.value === 'judge') return '判断题';
+  return isMultiple.value ? '多选题' : '单选题';
+});
 
 type RenderSegment =
   | { type: 'text'; html: string }
@@ -65,7 +74,7 @@ function openImage(src: string): void {
 watch(
   () => [props.front, props.back],
   () => {
-    selected.value = null;
+    selected.value = [];
     viewerVisible.value = false;
   },
 );
@@ -73,13 +82,23 @@ watch(
 watch(
   () => props.revealed,
   (value) => {
-    if (!value) selected.value = null;
+    if (!value) selected.value = [];
   },
 );
 
+function isSelected(index: number): boolean {
+  return selected.value.includes(index);
+}
+
 function choose(index: number): void {
   if (props.revealed) return;
-  selected.value = selected.value === index ? null : index;
+  if (isMultiple.value) {
+    selected.value = isSelected(index)
+      ? selected.value.filter((item) => item !== index)
+      : [...selected.value, index];
+    return;
+  }
+  selected.value = isSelected(index) ? [] : [index];
 }
 </script>
 
@@ -94,14 +113,13 @@ function choose(index: number): void {
 
       <view class="choice-list">
         <view
-          v-for="option in parsed.choices"
+          v-for="option in shuffled"
           :key="option.index"
           class="choice-row"
           :class="{
-            'is-selected': selected === option.index,
+            'is-selected': isSelected(option.index),
             'is-correct': revealed && option.correct,
-            'is-wrong':
-              revealed && selected === option.index && !option.correct,
+            'is-wrong': revealed && isSelected(option.index) && !option.correct,
           }"
           @click="choose(option.index)"
         >
@@ -111,7 +129,7 @@ function choose(index: number): void {
       </view>
 
       <view class="choice-footer" @click="!revealed && emit('reveal')">
-        <text class="choice-type">单选题</text>
+        <text class="choice-type">{{ choiceLabel }}</text>
         <text v-if="!revealed" class="choice-action">点此显示答案</text>
       </view>
     </view>

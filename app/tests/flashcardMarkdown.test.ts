@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  choiceKind,
   parseFlashcard,
   plainFlashcardText,
   renderMarkdown,
+  shuffleChoices,
   splitMarkdownImages,
 } from '../src/utils/flashcardMarkdown';
 
@@ -43,6 +45,33 @@ describe('flashcard markdown', () => {
     expect(parsed.choices).toHaveLength(3);
     expect(parsed.choices[1]?.correct).toBe(true);
     expect(parsed.choices[0]?.correct).toBe(false);
+  });
+
+  it('classifies single, multiple and judge choices', () => {
+    const single = parseFlashcard('题\n- [ ] A\n- [x] B', '');
+    expect(choiceKind(single.choices)).toBe('single');
+
+    const multiple = parseFlashcard('题\n- [x] A\n- [x] B\n- [ ] C', '');
+    expect(choiceKind(multiple.choices)).toBe('multiple');
+
+    const judge = parseFlashcard('地球是圆的\n- [x] 正确\n- [ ] 错误', '');
+    expect(choiceKind(judge.choices)).toBe('judge');
+  });
+
+  it('shuffles choices without dropping or duplicating options', () => {
+    const parsed = parseFlashcard('题\n- [ ] A\n- [x] B\n- [ ] C', '');
+    const shuffled = shuffleChoices(parsed.choices, () => 0);
+    expect(shuffled).not.toBe(parsed.choices);
+    expect(shuffled.map((option) => option.text).sort()).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(shuffled.map((option) => option.correct).sort()).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('strips special syntax for list previews', () => {

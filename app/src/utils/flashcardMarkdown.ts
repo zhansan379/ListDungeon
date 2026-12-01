@@ -134,7 +134,7 @@ export function renderInlineMarkdown(text: string): string {
   return replaceSpecial(md.renderInline(output), replacements);
 }
 
-function splitAnswerLine(
+export function splitAnswerLineText(
   text: string,
 ): { question: string; answer: string } | null {
   const multi = text.match(/\n\s*\?\s*\n/);
@@ -182,10 +182,43 @@ function extractChoices(question: string): {
   };
 }
 
+export type ChoiceKind = 'single' | 'multiple' | 'judge';
+
+/** 两个选项且都是“正确/错误”时按判断题展示，多个正确选项按多选题展示。 */
+export function choiceKind(choices: readonly ChoiceOption[]): ChoiceKind {
+  if (
+    choices.length === 2 &&
+    choices.every((option) => option.text === '正确' || option.text === '错误')
+  ) {
+    return 'judge';
+  }
+  return choices.filter((option) => option.correct).length > 1
+    ? 'multiple'
+    : 'single';
+}
+
+/** 每次展示打乱选项顺序；传入 random 便于测试。 */
+export function shuffleChoices(
+  choices: readonly ChoiceOption[],
+  random: () => number = Math.random,
+): ChoiceOption[] {
+  const list = [...choices];
+  for (let index = list.length - 1; index > 0; index -= 1) {
+    const j = Math.floor(random() * (index + 1));
+    const a = list[index];
+    const b = list[j];
+    if (a && b) {
+      list[index] = b;
+      list[j] = a;
+    }
+  }
+  return list;
+}
+
 export function parseFlashcard(front: string, back: string): ParsedFlashcard {
   const rawQuestion = front.replace(/\r\n/g, '\n').trim();
   const rawBack = back.replace(/\r\n/g, '\n').trim();
-  const split = splitAnswerLine(rawQuestion);
+  const split = splitAnswerLineText(rawQuestion);
   const baseQuestion = split ? split.question : rawQuestion;
   const answerParts = [split?.answer ?? '', rawBack].filter(
     (part) => part.trim() !== '',

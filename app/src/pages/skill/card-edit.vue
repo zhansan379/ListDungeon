@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
@@ -17,6 +19,7 @@ import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { pickImageAsDataUrl } from '@/platform/image';
 import { messageOf } from '@/utils/error';
+import { splitAnswerLineText } from '@/utils/flashcardMarkdown';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
@@ -27,27 +30,38 @@ const deckId = ref('');
 const chapterId = ref<string | null>(null);
 const originalChapterId = ref<string | null>(null);
 const chapters = ref<DeckRow[]>([]);
-const front = ref('');
-const back = ref('');
+/** 单框编辑：题面和答案写在同一个输入框里，用「答案线」分隔。 */
+const body = ref('');
 const order = ref(1);
 const total = ref(1);
 const saving = ref(false);
 const error = ref('');
 const previewRevealed = ref(false);
-const activeField = ref<'front' | 'back'>('front');
-const frontCursor = ref(0);
-const backCursor = ref(0);
-const frontCursorKnown = ref(false);
-const backCursorKnown = ref(false);
+const bodyCursor = ref(0);
+const bodyCursorKnown = ref(false);
 const showImage = ref(false);
 const imageUrl = ref('');
 const pickingImage = ref(false);
+const showChoiceSheet = ref(false);
 
-const FRONT_MAX = 200000;
-const BACK_MAX = 200000;
+const choiceTypeItems: ActionSheetItem[] = [
+  { key: 'single', label: '单选题' },
+  { key: 'multiple', label: '多选题' },
+  { key: 'judge', label: '判断题' },
+];
 
-const charCount = computed(() => front.value.length + back.value.length);
-const canSave = computed(() => front.value.trim().length > 0 && !saving.value);
+const BODY_MAX = 200000;
+
+const questionText = computed(() => {
+  const split = splitAnswerLineText(body.value);
+  return (split ? split.question : body.value).trim();
+});
+const answerText = computed(() => {
+  const split = splitAnswerLineText(body.value);
+  return (split ? split.answer : '').trim();
+});
+const charCount = computed(() => body.value.length);
+const canSave = computed(() => questionText.value.length > 0 && !saving.value);
 
 function setMode(next: 'edit' | 'preview'): void {
   mode.value = next;
@@ -58,56 +72,27 @@ function goBack(): void {
   navigateBackOr({ url: '/pages/skill/index', tab: true });
 }
 
-function valueOf(target: 'front' | 'back') {
-  return target === 'front' ? front : back;
-}
-
-function cursorOf(target: 'front' | 'back') {
-  return target === 'front' ? frontCursor : backCursor;
-}
-
-function cursorKnown(target: 'front' | 'back') {
-  return target === 'front' ? frontCursorKnown : backCursorKnown;
-}
-
 /** input / blur 都带 detail.cursor，用它记录光标，工具条插入才有位置可用。 */
-function trackCursor(
-  target: 'front' | 'back',
-  event: { detail?: { cursor?: number } },
-): void {
-  activeField.value = target;
+function trackCursor(event: { detail?: { cursor?: number } }): void {
   const cursor = Number(event?.detail?.cursor);
   if (!Number.isFinite(cursor) || cursor < 0) return;
-  cursorOf(target).value = Math.min(
-    Math.round(cursor),
-    valueOf(target).value.length,
-  );
-  cursorKnown(target).value = true;
+  bodyCursor.value = Math.min(Math.round(cursor), body.value.length);
+  bodyCursorKnown.value = true;
 }
 
-function insert(text: string, target?: 'front' | 'back'): void {
-  const field = target ?? activeField.value;
-  const refValue = valueOf(field);
-  const limit = field === 'front' ? FRONT_MAX : BACK_MAX;
-  if (refValue.value.length + text.length > limit) {
+function insert(text: string): void {
+  if (body.value.length + text.length > BODY_MAX) {
     uni.showToast({ title: '内容超出长度限制', icon: 'none' });
     return;
   }
-  // 只有正在编辑且光标位置已知的输入框才用光标；否则直接追加
-  const at =
-    activeField.value === field && cursorKnown(field).value
-      ? Math.min(cursorOf(field).value, refValue.value.length)
-      : refValue.value.length;
-  refValue.value =
-    refValue.value.slice(0, at) + text + refValue.value.slice(at);
-  cursorOf(field).value = at + text.length;
-  cursorKnown(field).value = true;
-  activeField.value = field;
+  // 光标未知时直接追加到末尾
+  const at = bodyCursorKnown.value
+    ? Math.min(bodyCursor.value, body.value.length)
+    : body.value.length;
+  body.value = body.value.slice(0, at) + text + body.value.slice(at);
+  bodyCursor.value = at + text.length;
+  bodyCursorKnown.value = true;
   mode.value = 'edit';
-}
-
-function insertAtActive(text: string): void {
-  insert(text, activeField.value);
 }
 
 // #ifdef H5
@@ -122,15 +107,9 @@ onMounted(() => {
     const element = document.activeElement as HTMLTextAreaElement | null;
     if (!element || element.tagName !== 'TEXTAREA') return;
     const areas = Array.from(document.querySelectorAll('textarea'));
-    const index = areas.indexOf(element);
-    if (index !== 0 && index !== 1) return;
-    const field = index === 0 ? 'front' : 'back';
-    activeField.value = field;
-    cursorOf(field).value = Math.min(
-      element.selectionEnd,
-      valueOf(field).value.length,
-    );
-    cursorKnown(field).value = true;
+    if (areas.indexOf(element) !== 0) return;
+    bodyCursor.value = Math.min(element.selectionEnd, body.value.length);
+    bodyCursorKnown.value = true;
   };
   document.addEventListener('selectionchange', sync);
   detachSelectionSync = () =>
@@ -141,22 +120,34 @@ onUnmounted(() => detachSelectionSync?.());
 // #endif
 
 function insertHighlight(): void {
-  insertAtActive('==高亮==');
+  insert('==高亮==');
 }
 
 function insertCloze(): void {
-  insertAtActive('{{填空}}');
+  insert('{{填空}}');
 }
 
 function insertAnswerLine(): void {
-  insert('\n?\n', 'front');
+  insert('\n?\n');
 }
 
 function insertChoice(): void {
-  insert(
-    '\n\n- [ ] 选项 A\n- [ ] 选项 B\n- [ ] 选项 C\n- [x] 正确选项\n',
-    'front',
-  );
+  showChoiceSheet.value = true;
+}
+
+function pickChoiceType(key: string): void {
+  showChoiceSheet.value = false;
+  if (key === 'multiple') {
+    insert(
+      '\n\n- [x] 正确选项 A\n- [x] 正确选项 B\n- [ ] 错误选项 C\n- [ ] 错误选项 D\n',
+    );
+    return;
+  }
+  if (key === 'judge') {
+    insert('\n\n- [x] 正确\n- [ ] 错误\n');
+    return;
+  }
+  insert('\n\n- [ ] 选项 A\n- [ ] 选项 B\n- [ ] 选项 C\n- [x] 正确选项\n');
 }
 
 function insertImage(): void {
@@ -166,7 +157,7 @@ function insertImage(): void {
 
 function confirmImage(): void {
   const url = imageUrl.value.trim();
-  if (url) insertAtActive(`\n![图片](${url})\n`);
+  if (url) insert(`\n![图片](${url})\n`);
   showImage.value = false;
 }
 
@@ -176,7 +167,7 @@ async function chooseLocalImage(): Promise<void> {
   try {
     const dataUrl = await pickImageAsDataUrl();
     if (!dataUrl) return;
-    insertAtActive(`\n![图片](${dataUrl})\n`);
+    insert(`\n![图片](${dataUrl})\n`);
     showImage.value = false;
   } catch (errorValue) {
     const message = messageOf(errorValue);
@@ -192,6 +183,18 @@ async function chooseLocalImage(): Promise<void> {
   }
 }
 
+/** 把分开存储的题面/答案拼回单框文本；已有答案线时也合并成一条。 */
+function composeBody(question: string, answer: string): string {
+  const normalized = question.replace(/\r\n/g, '\n');
+  const split = splitAnswerLineText(normalized);
+  const head = (split ? split.question : normalized).trim();
+  const parts = [split?.answer ?? '', answer.replace(/\r\n/g, '\n')]
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  if (parts.length === 0) return head;
+  return `${head}\n?\n${parts.join('\n\n')}`;
+}
+
 async function save(): Promise<void> {
   if (!canSave.value) return;
   saving.value = true;
@@ -199,11 +202,13 @@ async function save(): Promise<void> {
   try {
     const db = await getDatabase();
     const ctx = makeCommandContext();
+    const question = questionText.value;
+    const answer = answerText.value;
     if (cardId.value) {
       await updateCard(db, ctx, {
         cardId: cardId.value,
-        front: front.value,
-        back: back.value,
+        front: question,
+        back: answer,
       });
       if (chapterId.value !== originalChapterId.value) {
         await moveCardToChapter(db, ctx, {
@@ -215,8 +220,8 @@ async function save(): Promise<void> {
       await createCard(db, ctx, {
         deckId: deckId.value,
         chapterId: chapterId.value,
-        front: front.value,
-        back: back.value,
+        front: question,
+        back: answer,
       });
     }
     navigateBackOr({ url: '/pages/skill/index', tab: true });
@@ -245,8 +250,7 @@ onLoad(async (options) => {
       deckId.value = detail.card.deck_id;
       chapterId.value = detail.card.chapter_id;
       originalChapterId.value = detail.card.chapter_id;
-      front.value = detail.card.front;
-      back.value = detail.card.back;
+      body.value = composeBody(detail.card.front, detail.card.back);
 
       const deckDetail = await getDeckDetail(db, detail.card.deck_id);
       chapters.value = deckDetail?.chapters ?? detail.chapters;
@@ -273,7 +277,10 @@ onLoad(async (options) => {
 </script>
 
 <template>
-  <view class="ld-page editor-page has-fixed-bar" :class="theme.themeClass">
+  <view
+    class="ld-page editor-page has-fixed-bar"
+    :class="[theme.themeClass, { 'is-editing': mode === 'edit' }]"
+  >
     <view class="top-line editor-top">
       <text class="back" @click="goBack">‹ 返回</text>
       <view class="mode-switch">
@@ -324,22 +331,12 @@ onLoad(async (options) => {
 
     <view v-if="mode === 'edit'" class="editor-body">
       <textarea
-        v-model="front"
-        class="editor-textarea is-front"
-        placeholder="题面：支持 Markdown、==高亮==、{{挖空}}、- [x] 选择题"
-        :maxlength="FRONT_MAX"
-        @focus="activeField = 'front'"
-        @input="trackCursor('front', $event)"
-        @blur="trackCursor('front', $event)"
-      />
-      <textarea
-        v-model="back"
-        class="editor-textarea is-back"
-        placeholder="答案：可留空；补充解释写在这里"
-        :maxlength="BACK_MAX"
-        @focus="activeField = 'back'"
-        @input="trackCursor('back', $event)"
-        @blur="trackCursor('back', $event)"
+        v-model="body"
+        class="editor-textarea"
+        placeholder="题面：支持 Markdown、==高亮==、{{挖空}}；点「答案线」在下方写答案"
+        :maxlength="BODY_MAX"
+        @input="trackCursor($event)"
+        @blur="trackCursor($event)"
       />
       <text class="char-count">字符 {{ charCount }}</text>
     </view>
@@ -347,8 +344,8 @@ onLoad(async (options) => {
     <view v-else class="preview-wrap">
       <view class="preview-card">
         <FlashcardView
-          :front="front"
-          :back="back"
+          :front="body"
+          :back="''"
           :revealed="previewRevealed"
           @reveal="previewRevealed = true"
         />
@@ -356,11 +353,26 @@ onLoad(async (options) => {
     </view>
 
     <view v-if="mode === 'edit'" class="toolbar">
-      <view class="tool" @click="insertHighlight">高亮</view>
-      <view class="tool" @click="insertAnswerLine">答案线</view>
-      <view class="tool" @click="insertImage">图片</view>
-      <view class="tool" @click="insertCloze">挖空</view>
-      <view class="tool" @click="insertChoice">选择题</view>
+      <view class="tool" @click="insertHighlight">
+        <view class="tool-icon icon-highlight" />
+        <text class="tool-label">高亮</text>
+      </view>
+      <view class="tool" @click="insertAnswerLine">
+        <view class="tool-icon icon-answer-line" />
+        <text class="tool-label">答案线</text>
+      </view>
+      <view class="tool" @click="insertImage">
+        <view class="tool-icon icon-image" />
+        <text class="tool-label">图片</text>
+      </view>
+      <view class="tool" @click="insertCloze">
+        <view class="tool-icon icon-cloze" />
+        <text class="tool-label">挖空</text>
+      </view>
+      <view class="tool" @click="insertChoice">
+        <view class="tool-icon icon-choice" />
+        <text class="tool-label">选择题</text>
+      </view>
     </view>
 
     <view v-else class="preview-bottom">
@@ -394,12 +406,27 @@ onLoad(async (options) => {
         >
       </view>
     </PixelModal>
+
+    <ActionSheet
+      :visible="showChoiceSheet"
+      :items="choiceTypeItems"
+      @close="showChoiceSheet = false"
+      @select="pickChoiceType"
+    />
   </view>
 </template>
 
 <style scoped>
 .editor-page {
   padding-bottom: 108px;
+}
+
+/* 编辑模式铺满整页：输入框吃掉剩余高度，页面本身不滚动 */
+.editor-page.is-editing {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 
 .editor-top {
@@ -481,12 +508,18 @@ onLoad(async (options) => {
   margin-top: 10px;
 }
 
+.editor-page.is-editing .editor-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .image-link {
   margin-top: 10px;
 }
 
 .editor-textarea {
   width: 100%;
+  min-height: 320px;
   padding: 12px;
   background-color: var(--ld-surface);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
@@ -497,13 +530,13 @@ onLoad(async (options) => {
   box-sizing: border-box;
 }
 
-.editor-textarea.is-front {
-  min-height: 180px;
+.editor-page.is-editing .editor-textarea {
+  flex: 1;
+  min-height: 0;
 }
 
-.editor-textarea.is-back {
-  min-height: 150px;
-  margin-top: 10px;
+.editor-page.is-editing .editor-textarea :deep(textarea) {
+  height: 100%;
 }
 
 .char-count {
@@ -538,17 +571,68 @@ onLoad(async (options) => {
   max-width: 560px;
   margin-right: auto;
   margin-left: auto;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
   background-color: var(--ld-bg);
   border-top: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .tool {
+  display: flex;
   flex: 1;
-  padding: 8px 0;
-  text-align: center;
-  font-size: 11px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 0;
   color: var(--ld-text);
+}
+
+.tool-icon {
+  width: 20px;
+  height: 20px;
+  background-color: var(--ld-text-soft);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  transition: transform 0.12s ease;
+}
+
+.tool:active .tool-icon {
+  transform: scale(0.88);
+}
+
+.tool-label {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ld-text);
+}
+
+.icon-highlight {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20h14'/%3E%3Cpath d='M15.5 4.5l4 4L9 19H5v-4z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20h14'/%3E%3Cpath d='M15.5 4.5l4 4L9 19H5v-4z'/%3E%3C/svg%3E");
+}
+
+.icon-answer-line {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18h16'/%3E%3Cpath d='M9 5.5a3 3 0 1 1 5 2.2c-.8.7-1.3 1.2-1.3 2.3'/%3E%3Cpath d='M12.7 13.2h.01'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 18h16'/%3E%3Cpath d='M9 5.5a3 3 0 1 1 5 2.2c-.8.7-1.3 1.2-1.3 2.3'/%3E%3Cpath d='M12.7 13.2h.01'/%3E%3C/svg%3E");
+}
+
+.icon-image {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.4'/%3E%3Cpath d='M20.5 15.5l-4.8-4.8L5.5 20.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.4'/%3E%3Cpath d='M20.5 15.5l-4.8-4.8L5.5 20.5'/%3E%3C/svg%3E");
+}
+
+.icon-cloze {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H5.5v16H9'/%3E%3Cpath d='M15 4h3.5v16H15'/%3E%3Cpath d='M9.5 12h5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4H5.5v16H9'/%3E%3Cpath d='M15 4h3.5v16H15'/%3E%3Cpath d='M9.5 12h5'/%3E%3C/svg%3E");
+}
+
+.icon-choice {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M7 9.5h.01M7 14.5h.01'/%3E%3Cpath d='M10.5 9.5h6M10.5 14.5h6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='4.5' width='17' height='15' rx='2'/%3E%3Cpath d='M7 9.5h.01M7 14.5h.01'/%3E%3Cpath d='M10.5 9.5h6M10.5 14.5h6'/%3E%3C/svg%3E");
 }
 
 .modal-actions {
@@ -566,5 +650,14 @@ onLoad(async (options) => {
 .error-text {
   font-size: 12px;
   color: var(--ld-danger-deep);
+}
+
+/* 选择题类型面板：只留三个选项，字号比默认列表大一点 */
+.editor-page :deep(.as-sheet.is-row .as-item) {
+  height: 56px;
+}
+
+.editor-page :deep(.as-sheet.is-row .as-title) {
+  font-size: 16px;
 }
 </style>
