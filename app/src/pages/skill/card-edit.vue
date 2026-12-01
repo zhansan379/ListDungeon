@@ -349,6 +349,7 @@ onLoad(async (options) => {
           :front="body"
           :back="''"
           :revealed="previewRevealed"
+          hide-choice-footer
           @reveal="previewRevealed = true"
         />
       </view>

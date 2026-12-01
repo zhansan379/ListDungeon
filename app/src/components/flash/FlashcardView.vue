@@ -13,6 +13,8 @@ const props = defineProps<{
   front: string;
   back: string;
   revealed: boolean;
+  /** 预览页自己提供答案开关时，隐藏卡内「题型 / 点此显示答案」行 */
+  hideChoiceFooter?: boolean;
 }>();
 
 const emit = defineEmits<{ reveal: [] }>();
@@ -128,7 +130,11 @@ function choose(index: number): void {
         </view>
       </view>
 
-      <view class="choice-footer" @click="!revealed && emit('reveal')">
+      <view
+        v-if="!hideChoiceFooter"
+        class="choice-footer"
+        @click="!revealed && emit('reveal')"
+      >
         <text class="choice-type">{{ choiceLabel }}</text>
         <text v-if="!revealed" class="choice-action">点此显示答案</text>
       </view>

@@ -313,6 +313,7 @@ onShow(() => {
           :front="activeCard.front"
           :back="activeCard.back"
           :revealed="revealed"
+          hide-choice-footer
           @reveal="revealed = true"
         />
       </view>
