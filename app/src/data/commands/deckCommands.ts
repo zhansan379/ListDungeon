@@ -250,6 +250,70 @@ export async function moveCardToChapter(
   });
 }
 
+export interface MoveCardToChapterAtInput {
+  cardId: string;
+  chapterId: string | null;
+  index: number;
+}
+
+/** 把卡片移动到指定分支的指定位置；同一分支内可用于拖动排序。 */
+export async function moveCardToChapterAt(
+  db: AppDatabase,
+  ctx: CommandContext,
+  input: MoveCardToChapterAtInput,
+): Promise<void> {
+  await db.write(async (tx) => {
+    const card = await tx.get<CardRow>(
+      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+      [input.cardId],
+    );
+    if (!card) throw new Error('CARD_NOT_FOUND');
+
+    if (input.chapterId) {
+      const chapter = await tx.get<DeckRow>(
+        `SELECT * FROM deck
+         WHERE id = ? AND parent_id = ? AND deleted_at IS NULL`,
+        [input.chapterId, card.deck_id],
+      );
+      if (!chapter) throw new Error('CHAPTER_NOT_FOUND');
+    }
+
+    const targetCards = await tx.all<{ id: string }>(
+      `SELECT id FROM card
+       WHERE deck_id = ? AND deleted_at IS NULL
+         AND id <> ?
+         AND ((chapter_id IS NULL AND ? IS NULL) OR chapter_id = ?)
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+      [card.deck_id, card.id, input.chapterId, input.chapterId],
+    );
+
+    const ordered = targetCards.map((item) => item.id);
+    const index = Math.max(0, Math.min(input.index, ordered.length));
+    ordered.splice(index, 0, card.id);
+
+    for (let position = 0; position < ordered.length; position += 1) {
+      const cardId = ordered[position];
+      if (!cardId) continue;
+      if (cardId === card.id) {
+        await tx.exec(
+          `UPDATE card
+           SET chapter_id = ?, sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+           WHERE id = ?`,
+          [input.chapterId, position, ctx.now, ctx.deviceId, cardId],
+        );
+      } else {
+        await tx.exec(
+          `UPDATE card
+           SET sort_order = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+           WHERE id = ?`,
+          [position, ctx.now, ctx.deviceId, cardId],
+        );
+      }
+      await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+    }
+  });
+}
+
 export type MoveDirection = 'up' | 'down';
 
 /** 在同一分支/未分组内上移或下移卡片。 */

@@ -209,6 +209,7 @@ export async function recordReview(
          last_rating = excluded.last_rating,
          review_count = memory_state.review_count + 1,
          updated_at = excluded.updated_at,
+         in_study_pool = 1,
          first_reviewed_at = COALESCE(memory_state.first_reviewed_at, excluded.first_reviewed_at),
          first_review_local_date = COALESCE(memory_state.first_review_local_date, excluded.first_review_local_date)`,
       [

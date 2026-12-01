@@ -2,11 +2,15 @@ import type { RawSql } from '../driver';
 import type { AppDatabase } from '../sqlite/appDatabase';
 
 export interface AppSettings {
+  dailyNewLimit: number;
   reviewRoundLimit: number;
   targetRetention: number;
 }
 
-export type SettingKey = 'review_round_limit' | 'target_retention';
+export type SettingKey =
+  | 'new_card_daily_limit'
+  | 'review_round_limit'
+  | 'target_retention';
 
 async function readNumber(
   tx: RawSql,
@@ -23,6 +27,7 @@ async function readNumber(
 
 export async function readSettings(db: AppDatabase): Promise<AppSettings> {
   return db.read(async (tx) => ({
+    dailyNewLimit: await readNumber(tx, 'new_card_daily_limit', 10),
     reviewRoundLimit: await readNumber(tx, 'review_round_limit', 20),
     targetRetention: await readNumber(tx, 'target_retention', 0.9),
   }));

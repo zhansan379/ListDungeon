@@ -25,9 +25,21 @@
       }
     },
     {
-      "path": "pages/skill/deck",
+      "path": "pages/skill/study",
       "style": {
-        "navigationBarTitleText": "技能系"
+        "navigationBarTitleText": "选择学习卡片"
+      }
+    },
+    {
+      "path": "pages/skill/editor",
+      "style": {
+        "navigationBarTitleText": "编辑内容"
+      }
+    },
+    {
+      "path": "pages/skill/preview",
+      "style": {
+        "navigationBarTitleText": "卡片预览"
       }
     },
     {
@@ -37,15 +49,15 @@
       }
     },
     {
-      "path": "pages/skill/card",
-      "style": {
-        "navigationBarTitleText": "卡片"
-      }
-    },
-    {
       "path": "pages/skill/card-edit",
       "style": {
         "navigationBarTitleText": "编辑卡片"
+      }
+    },
+    {
+      "path": "pages/skill/chapters",
+      "style": {
+        "navigationBarTitleText": "章节管理"
       }
     },
     {
@@ -70,6 +82,12 @@
       "path": "pages/review/index",
       "style": {
         "navigationBarTitleText": "训练"
+      }
+    },
+    {
+      "path": "pages/review/pick",
+      "style": {
+        "navigationBarTitleText": "选择新卡"
       }
     }
   ],

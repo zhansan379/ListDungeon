@@ -11,6 +11,7 @@ import {
   reorderCards,
   reorderChapters,
   reorderDecks,
+  setCardsStudyPool as setCardsStudyPoolCommand,
   toggleCardFavorite,
   updateDeck,
   type MoveDirection,
@@ -322,6 +323,31 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
+  async function setCardsStudyPool(
+    cardIds: string[],
+    inPool: boolean,
+  ): Promise<boolean> {
+    if (cardIds.length === 0) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await setCardsStudyPoolCommand(
+        database,
+        makeCommandContext(),
+        cardIds,
+        inPool,
+      );
+      if (deck.value) await loadDeck(deck.value.id);
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function toggleFavorite(cardId: string): Promise<boolean> {
     busy.value = true;
     error.value = '';
@@ -469,6 +495,7 @@ export const useSkillStore = defineStore('skill', () => {
     reorderDeckItems,
     reorderCardsInSection,
     reorderChapterItems,
+    setCardsStudyPool,
     createEmptyDeck,
     renameChapter,
     removeChapter,

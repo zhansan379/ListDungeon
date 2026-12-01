@@ -59,6 +59,10 @@ const retentionOptions = [
   { value: 0.95, label: '0.95 稳固' },
 ];
 
+function adjustDailyLimit(delta: number): void {
+  void settingsStore.setDailyNewLimit(settings.value.dailyNewLimit + delta);
+}
+
 function adjustRound(delta: number): void {
   void settingsStore.setReviewRoundLimit(
     settings.value.reviewRoundLimit + delta,
@@ -278,6 +282,16 @@ onMounted(() => {
 
 onShow(() => {
   tabNav.show('profile');
+  if (uni.getStorageSync('listdungeon.focusStudyPlan')) {
+    uni.removeStorageSync('listdungeon.focusStudyPlan');
+    setTimeout(() => {
+      uni.pageScrollTo({
+        selector: '.study-plan-panel',
+        duration: 260,
+        fail: () => undefined,
+      });
+    }, 120);
+  }
 });
 </script>
 
@@ -323,10 +337,26 @@ onShow(() => {
       </text>
     </view>
 
-    <view class="ld-panel">
+    <view class="ld-panel study-plan-panel">
       <view class="panel-head">
         <text class="ld-panel-title">学习计划</text>
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
+      </view>
+
+      <view class="setting-row">
+        <view class="setting-copy">
+          <text class="setting-label">每日学习量</text>
+          <text class="setting-hint">0–100 张，每天可加入学习的新卡</text>
+        </view>
+        <view class="stepper">
+          <text class="step-btn" @click="adjustDailyLimit(-1)"
+            ><text class="icon-minus">−</text></text
+          >
+          <text class="step-value">{{ settings.dailyNewLimit }}</text>
+          <text class="step-btn" @click="adjustDailyLimit(1)"
+            ><text class="icon-plus-wide">＋</text></text
+          >
+        </view>
       </view>
 
       <view class="setting-row">
@@ -458,8 +488,8 @@ onShow(() => {
       @close="showReminderHelp = false"
     >
       <text class="backup-hint">
-        收不到提醒时，请允许 ListDungeon
-        发送通知；Android 12 以上还需允许「闹钟和提醒」，否则到点可能延迟几分钟。
+        收不到提醒时，请允许 ListDungeon 发送通知；Android 12
+        以上还需允许「闹钟和提醒」，否则到点可能延迟几分钟。
       </text>
       <view class="reminder-modal-actions">
         <PixelButton

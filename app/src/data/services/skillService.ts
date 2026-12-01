@@ -1,5 +1,6 @@
 import { levelFromTotalXP } from '../../domain/level';
 import type { LevelInfo } from '../../domain/types';
+import { getMetaNumber } from '../commands/common';
 import type { CardRow, DeckRow, MemoryStateRow, ReviewRow } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
 
@@ -30,6 +31,36 @@ export interface CardDetail extends CardWithState {
   lastReview: ReviewRow | null;
   chapter: DeckRow | null;
   chapters: DeckRow[];
+}
+
+export interface StudyQuota {
+  /** 每日学习量上限 */
+  limit: number;
+  /** 今天已加入学习或首次学习的卡片数 */
+  used: number;
+}
+
+/**
+ * 每日学习量：今天加入学习卡池的卡片 + 今天首次学习的卡片，按卡片去重。
+ * 统计范围是所有技能系，而不是当前技能系。
+ */
+export async function getStudyQuota(
+  db: AppDatabase,
+  today: string,
+): Promise<StudyQuota> {
+  return db.read(async (tx) => {
+    const limit = await getMetaNumber(tx, 'new_card_daily_limit', 10);
+    const row = await tx.get<{ n: number }>(
+      `SELECT COUNT(DISTINCT m.card_id) AS n
+       FROM memory_state m
+       JOIN card c ON c.id = m.card_id
+       WHERE c.deleted_at IS NULL
+         AND m.in_study_pool = 1
+         AND (m.study_added_local_date = ? OR m.first_review_local_date = ?)`,
+      [today, today],
+    );
+    return { limit, used: Number(row?.n ?? 0) };
+  });
 }
 
 export async function listDeckSummaries(
@@ -224,6 +255,7 @@ export async function getCardDetail(
         first_reviewed_at: null,
         first_review_local_date: null,
         in_study_pool: 1,
+        study_added_local_date: null,
       },
       lastReview: lastReview ?? null,
       chapter: chapter ?? null,

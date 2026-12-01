@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS memory_state (
   difficulty         REAL,
   retrievability     REAL,
   updated_at         INTEGER NOT NULL,
-  in_study_pool      INTEGER NOT NULL DEFAULT 1
+  in_study_pool      INTEGER NOT NULL DEFAULT 1,
+  study_added_local_date TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_memory_due ON memory_state(due_at);
 

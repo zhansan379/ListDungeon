@@ -1,4 +1,6 @@
+import { localDate } from '../../domain/time';
 import type { CardRow, DeckRow } from '../rows';
+import type { RawSql } from '../driver';
 import type { AppDatabase } from '../sqlite/appDatabase';
 import { enqueue, type CommandContext } from './common';
 
@@ -86,7 +88,7 @@ export async function createCard(
          card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability,
          updated_at, in_study_pool
-       ) VALUES (?,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?,1)`,
+       ) VALUES (?,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?,0)`,
       [row.id, ctx.now],
     );
 
@@ -157,6 +159,34 @@ export async function deleteCard(
 /**
  * 加入/移出学习卡池。卡片始终留在原技能系，移出只改变队列可见性。
  */
+async function upsertStudyPool(
+  tx: RawSql,
+  ctx: CommandContext,
+  cardId: string,
+  inPool: boolean,
+): Promise<boolean> {
+  const card = await tx.get<CardRow>(
+    'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
+    [cardId],
+  );
+  if (!card) return false;
+
+  const addedDate = inPool ? localDate(ctx.now, ctx.tz) : null;
+  await tx.exec(
+    `INSERT INTO memory_state (
+       card_id, last_interval_days, due_at, schedule_id, last_rating,
+       review_count, updated_at, in_study_pool, study_added_local_date
+     ) VALUES (?,0,NULL,NULL,NULL,0,?,?,?)
+     ON CONFLICT(card_id) DO UPDATE SET
+       in_study_pool = excluded.in_study_pool,
+       study_added_local_date = excluded.study_added_local_date,
+       updated_at = excluded.updated_at`,
+    [cardId, ctx.now, inPool ? 1 : 0, addedDate],
+  );
+  await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+  return true;
+}
+
 export async function setCardStudyPool(
   db: AppDatabase,
   ctx: CommandContext,
@@ -164,23 +194,23 @@ export async function setCardStudyPool(
   inPool: boolean,
 ): Promise<void> {
   await db.write(async (tx) => {
-    const card = await tx.get<CardRow>(
-      'SELECT * FROM card WHERE id = ? AND deleted_at IS NULL',
-      [cardId],
-    );
-    if (!card) throw new Error('CARD_NOT_FOUND');
+    const ok = await upsertStudyPool(tx, ctx, cardId, inPool);
+    if (!ok) throw new Error('CARD_NOT_FOUND');
+  });
+}
 
-    await tx.exec(
-      `INSERT INTO memory_state (
-         card_id, last_interval_days, due_at, schedule_id, last_rating,
-         review_count, updated_at, in_study_pool
-       ) VALUES (?,0,NULL,NULL,NULL,0,?,?)
-       ON CONFLICT(card_id) DO UPDATE SET
-         in_study_pool = excluded.in_study_pool,
-         updated_at = excluded.updated_at`,
-      [cardId, ctx.now, inPool ? 1 : 0],
-    );
-    await enqueue(tx, 'entity', `card:${cardId}`, ctx.now);
+/** 批量加入/移出学习卡池，用于章节全选。 */
+export async function setCardsStudyPool(
+  db: AppDatabase,
+  ctx: CommandContext,
+  cardIds: readonly string[],
+  inPool: boolean,
+): Promise<void> {
+  if (cardIds.length === 0) return;
+  await db.write(async (tx) => {
+    for (const cardId of cardIds) {
+      await upsertStudyPool(tx, ctx, cardId, inPool);
+    }
   });
 }
 

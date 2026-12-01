@@ -79,7 +79,7 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
     addedIds.value = [...addedIds.value, item.id];
     await skill.loadDecks();
     uni.showToast({ title: '已添加技能系', icon: 'none' });
-    uni.navigateTo({ url: `/pages/skill/deck?id=${deck.id}` });
+    uni.navigateTo({ url: `/pages/skill/study?deckId=${deck.id}` });
   } catch {
     uni.showToast({ title: '添加失败', icon: 'none' });
   } finally {
@@ -146,7 +146,13 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
               'icon-plus-wide':
                 !addedIds.includes(item.id) && addingId !== item.id,
             }"
-            >{{ addedIds.includes(item.id) ? '✓' : addingId === item.id ? '…' : '＋' }}</text
+            >{{
+              addedIds.includes(item.id)
+                ? '✓'
+                : addingId === item.id
+                  ? '…'
+                  : '＋'
+            }}</text
           >
         </view>
       </view>

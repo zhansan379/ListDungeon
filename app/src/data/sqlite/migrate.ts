@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -205,6 +205,17 @@ export async function migrate(raw: RawSql): Promise<void> {
        WHERE source_type = 'review' AND deck_id IS NULL`,
     );
     await writeVersion(raw, 8);
+  }
+
+  if (current < 9) {
+    // v9：记录卡片加入学习卡池的本地日期，用于每日学习量。
+    await addColumnIfMissing(
+      raw,
+      'memory_state',
+      'study_added_local_date',
+      'TEXT',
+    );
+    await writeVersion(raw, 9);
   }
 }
 

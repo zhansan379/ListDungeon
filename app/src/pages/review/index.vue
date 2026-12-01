@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
@@ -17,9 +17,8 @@ const review = useReviewStore();
 const skill = useSkillStore();
 const { decks } = storeToRefs(skill);
 
-const showPicker = ref(false);
 const showDeckSwitch = ref(false);
-const selectedIds = ref<string[]>([]);
+const showCardMenu = ref(false);
 
 const {
   current,
@@ -32,7 +31,6 @@ const {
   error,
   deckName,
   deckLevel,
-  candidates,
   remainingSlots,
   stats,
   toast,
@@ -90,60 +88,8 @@ async function refreshCurrentCard(): Promise<void> {
   }
 }
 
-const candidateGroups = computed(() => {
-  const groups = new Map<
-    string,
-    { key: string; label: string; items: typeof candidates.value }
-  >();
-  for (const item of candidates.value) {
-    const label = `${item.deckName} / ${item.chapterName ?? '未分组'}`;
-    const key = label;
-    const group = groups.get(key);
-    if (group) group.items.push(item);
-    else groups.set(key, { key, label, items: [item] });
-  }
-  return [...groups.values()];
-});
-
-async function openPicker(): Promise<void> {
-  await review.loadCandidates();
-  selectedIds.value = [];
-  showPicker.value = true;
-}
-
-function togglePick(cardId: string): void {
-  const index = selectedIds.value.indexOf(cardId);
-  if (index >= 0) {
-    selectedIds.value.splice(index, 1);
-    return;
-  }
-  if (selectedIds.value.length >= remainingSlots.value) {
-    uni.showToast({
-      title: `本轮最多还能选 ${remainingSlots.value} 张`,
-      icon: 'none',
-    });
-    return;
-  }
-  selectedIds.value.push(cardId);
-}
-
-function pickAll(): void {
-  selectedIds.value = candidates.value
-    .slice(0, remainingSlots.value)
-    .map((item) => item.card.id);
-}
-
-function clearPick(): void {
-  selectedIds.value = [];
-}
-
-async function confirmPick(): Promise<void> {
-  const added = await review.appendNewCards(selectedIds.value);
-  if (added > 0) {
-    showPicker.value = false;
-    selectedIds.value = [];
-    uni.showToast({ title: `加入 ${added} 张新卡`, icon: 'none' });
-  }
+function openPicker(): void {
+  uni.navigateTo({ url: '/pages/review/pick' });
 }
 
 function confirmMarkKnown(): void {
@@ -170,15 +116,27 @@ function confirmRemove(): void {
 
 function openCardMenu(): void {
   if (!current.value) return;
-  uni.showActionSheet({
-    itemList: ['编辑卡片', '标记熟识', '跳过闪卡', '移出学习'],
-    success: (result) => {
-      if (result.tapIndex === 0) openEdit();
-      else if (result.tapIndex === 1) confirmMarkKnown();
-      else if (result.tapIndex === 2) review.skip();
-      else if (result.tapIndex === 3) confirmRemove();
-    },
-  });
+  showCardMenu.value = true;
+}
+
+function menuEditCard(): void {
+  showCardMenu.value = false;
+  openEdit();
+}
+
+function menuMarkKnown(): void {
+  showCardMenu.value = false;
+  confirmMarkKnown();
+}
+
+function menuSkipCard(): void {
+  showCardMenu.value = false;
+  review.skip();
+}
+
+function menuRemoveCard(): void {
+  showCardMenu.value = false;
+  confirmRemove();
 }
 
 onLoad((options) => {
@@ -206,8 +164,8 @@ onShow(() => {
       <text class="back" @click="goBack">‹ 返回</text>
       <view class="deck-switch" @click="openDeckSwitch">
         <text class="deck-name"
-          >{{ deckName || '今日训练'
-          }}{{ deckLevel ? ' · Lv.' + deckLevel.level : '' }}</text
+          >{{ deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
+          }}{{ deckName || '今日训练' }}</text
         >
         <view class="deck-caret" />
       </view>
@@ -357,76 +315,25 @@ onShow(() => {
           class="sheet-row"
           @click="selectDeck(item.deck.id, item.deck.name)"
         >
-          <text class="sheet-row-text"
-            >{{ item.deck.name }} · Lv.{{ item.deckLevel.level }}</text
-          >
+          <text class="sheet-row-level">Lv.{{ item.deckLevel.level }}</text>
+          <text class="sheet-row-text">{{ item.deck.name }}</text>
         </view>
       </scroll-view>
       <view class="sheet-cancel" @click="showDeckSwitch = false">取消</view>
     </view>
 
-    <PixelModal
-      :visible="showPicker"
-      title="选择新卡"
-      @close="showPicker = false"
-    >
-      <view class="pick-summary">
-        <view class="pick-stat">
-          <text class="pick-num">{{ candidates.length }}</text>
-          <text class="pick-label">未学</text>
-        </view>
-        <view class="pick-stat">
-          <text class="pick-num">{{ selectedIds.length }}</text>
-          <text class="pick-label">已选</text>
-        </view>
-        <view class="pick-stat">
-          <text class="pick-num">{{ remainingSlots }}</text>
-          <text class="pick-label">本轮空位</text>
-        </view>
-      </view>
-
-      <view v-if="remainingSlots === 0" class="pick-empty">
-        本轮已满，先复习到期卡。
-      </view>
-      <view v-else-if="candidates.length === 0" class="pick-empty">
-        这个范围里没有未学卡片。
-      </view>
-      <scroll-view v-else scroll-y class="pick-scroll">
-        <view
-          v-for="group in candidateGroups"
-          :key="group.key"
-          class="pick-group"
-        >
-          <text class="pick-group-label">{{ group.label }}</text>
-          <view
-            v-for="item in group.items"
-            :key="item.card.id"
-            class="pick-row"
-            @click="togglePick(item.card.id)"
-          >
-            <view
-              class="pick-check"
-              :class="{ 'is-on': selectedIds.includes(item.card.id) }"
-            >
-              <text v-if="selectedIds.includes(item.card.id)">✓</text>
-            </view>
-            <text class="pick-text">{{ item.card.front }}</text>
-          </view>
-        </view>
-      </scroll-view>
-
-      <view v-if="candidates.length > 0" class="pick-links">
-        <text class="pick-link" @click="pickAll">全选空位</text>
-        <text class="pick-link" @click="clearPick">清空</text>
-      </view>
-
-      <PixelButton
-        :disabled="selectedIds.length === 0"
-        block
-        @click="confirmPick"
-        >加入本轮 · {{ selectedIds.length }} 张</PixelButton
-      >
-    </PixelModal>
+    <view
+      v-if="showCardMenu"
+      class="sheet-mask"
+      @click="showCardMenu = false"
+    />
+    <view v-if="showCardMenu" class="sheet">
+      <view class="sheet-row" @click="menuEditCard">编辑卡片</view>
+      <view class="sheet-row" @click="menuMarkKnown">标记熟识</view>
+      <view class="sheet-row" @click="menuSkipCard">跳过闪卡</view>
+      <view class="sheet-row is-danger" @click="menuRemoveCard">移出学习</view>
+      <view class="sheet-cancel" @click="showCardMenu = false">取消</view>
+    </view>
 
     <PixelModal
       :visible="levelUp !== null"
@@ -496,6 +403,14 @@ onShow(() => {
   border-bottom: 1px solid var(--ld-line);
 }
 
+.sheet-row-level {
+  flex-shrink: 0;
+  margin-right: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+}
+
 .sheet-row-text {
   display: block;
   flex: 1;
@@ -505,6 +420,10 @@ onShow(() => {
   color: var(--ld-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.sheet-row.is-danger {
+  color: var(--ld-danger-text);
 }
 
 .sheet-cancel {
@@ -852,108 +771,5 @@ onShow(() => {
   text-align: center;
   font-size: 11px;
   color: var(--ld-text-soft);
-}
-
-.pick-summary {
-  display: flex;
-  margin-bottom: 12px;
-  padding: 8px 0;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
-.pick-stat {
-  flex: 1;
-  text-align: center;
-  border-left: 1px dashed var(--ld-line);
-}
-
-.pick-stat:first-child {
-  border-left: 0;
-}
-
-.pick-num {
-  display: block;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ld-accent-deep);
-}
-
-.pick-label {
-  display: block;
-  margin-top: 2px;
-  font-size: 9px;
-  color: var(--ld-muted);
-}
-
-.pick-empty {
-  padding: 18px 0;
-  text-align: center;
-  font-size: 11px;
-  color: var(--ld-muted);
-}
-
-.pick-scroll {
-  height: 280px;
-}
-
-.pick-group {
-  margin-bottom: 10px;
-}
-
-.pick-group-label {
-  display: block;
-  padding-bottom: 4px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--ld-text-soft);
-  border-bottom: 1px solid var(--ld-line);
-}
-
-.pick-row {
-  display: flex;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px dashed var(--ld-line);
-}
-
-.pick-check {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  margin-right: 9px;
-  font-size: 11px;
-  color: var(--ld-on-accent);
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-}
-
-.pick-check.is-on {
-  background-color: var(--ld-accent);
-}
-
-.pick-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--ld-ink);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.pick-links {
-  display: flex;
-  justify-content: space-between;
-  margin: 8px 0 12px;
-}
-
-.pick-link {
-  font-size: 11px;
-  color: var(--ld-accent-dark);
 }
 </style>

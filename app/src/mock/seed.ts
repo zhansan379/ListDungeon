@@ -930,8 +930,9 @@ async function seedMockData(db: AppDatabase): Promise<void> {
         `INSERT INTO memory_state (
            card_id, last_interval_days, due_at, schedule_id,
            last_rating, review_count, stability, difficulty, retrievability,
-           updated_at, first_reviewed_at, first_review_local_date, in_study_pool
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+           updated_at, first_reviewed_at, first_review_local_date, in_study_pool,
+           study_added_local_date
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)`,
         [
           card.id,
           intervalDays,
@@ -945,6 +946,7 @@ async function seedMockData(db: AppDatabase): Promise<void> {
           now - DAY_MS,
           firstReviewAt,
           firstReviewDate,
+          reviewCount === 0 ? 0 : 1,
         ],
       );
 

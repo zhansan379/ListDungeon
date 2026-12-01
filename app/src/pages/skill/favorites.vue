@@ -40,7 +40,7 @@ const displayItems = computed(() => {
 });
 
 function openCard(cardId: string): void {
-  uni.navigateTo({ url: `/pages/skill/card?id=${cardId}` });
+  uni.navigateTo({ url: `/pages/skill/preview?cardId=${cardId}` });
 }
 
 function onRowClick(cardId: string): void {

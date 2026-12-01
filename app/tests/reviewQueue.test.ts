@@ -45,7 +45,7 @@ async function makeDue(
 }
 
 describe('getReviewQueue', () => {
-  it('only returns due cards; new cards stay out of the queue', async () => {
+  it('returns due cards and leaves cards outside the study pool out', async () => {
     const { db, deck } = await setupDeck();
     const [first] = await addCards(db, deck.id, 3);
 
@@ -61,6 +61,23 @@ describe('getReviewQueue', () => {
     expect(queue[0]?.card.id).toBe(first?.id);
     expect(queue[0]?.isNew).toBe(false);
     expect(queue[0]?.rewarded).toBe(true);
+  });
+
+  it('fills the remaining slots with new cards in the study pool', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 3);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+
+    const queue = await getReviewQueue(db, {
+      now: T0,
+      today: '2026-11-29',
+      limit: 2,
+    });
+
+    expect(queue).toHaveLength(2);
+    expect(queue.every((item) => item.isNew)).toBe(true);
   });
 
   it('honors the per-round limit', async () => {
@@ -143,6 +160,9 @@ describe('new-card candidates', () => {
   it('lists unlearned cards and excludes cards removed from study', async () => {
     const { db, deck } = await setupDeck();
     const cards = await addCards(db, deck.id, 3);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
 
     let candidates = await listNewCardCandidates(db, { deckId: deck.id });
     expect(candidates).toHaveLength(3);

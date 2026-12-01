@@ -23,6 +23,7 @@ function emptyState(card: CardRow): MemoryStateRow {
     first_reviewed_at: null,
     first_review_local_date: null,
     in_study_pool: 1,
+    study_added_local_date: null,
   };
 }
 

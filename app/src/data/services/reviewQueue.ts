@@ -28,7 +28,8 @@ export async function getReviewRoundLimit(db: AppDatabase): Promise<number> {
 }
 
 /**
- * 只取到期卡。新卡不再自动补充，由用户在复习页/选卡面板手动选择。
+ * 到期卡优先，剩余名额补入已加入学习卡池的未学卡。
+ * 未学卡由用户在技能系的选卡页手动加入，不再自动补充。
  */
 export async function getReviewQueue(
   db: AppDatabase,
@@ -54,11 +55,36 @@ export async function getReviewQueue(
       [options.now, ...deckParams, roundLimit],
     );
 
-    const ids = due.map((row) => row.card_id);
-    if (ids.length === 0) return [];
+    const dueIds = due.map((row) => row.card_id);
+    const remaining = Math.max(0, roundLimit - dueIds.length);
 
-    const items = await loadItems(tx, ids);
-    return items.map((item) => ({ ...item, isNew: false }));
+    let newIds: string[] = [];
+    if (remaining > 0) {
+      const fresh = await tx.all<{ card_id: string }>(
+        `SELECT m.card_id
+         FROM memory_state m
+         JOIN card c ON c.id = m.card_id
+         WHERE c.deleted_at IS NULL
+           AND m.in_study_pool = 1
+           AND m.review_count = 0
+           AND m.due_at IS NULL
+           ${deckClause}
+         ORDER BY c.created_at ASC, c.sort_order ASC, c.rowid ASC
+         LIMIT ?`,
+        [...deckParams, remaining],
+      );
+      newIds = fresh.map((row) => row.card_id);
+    }
+
+    if (dueIds.length === 0 && newIds.length === 0) return [];
+
+    const dueItems = dueIds.length > 0 ? await loadItems(tx, dueIds) : [];
+    const newItems = newIds.length > 0 ? await loadItems(tx, newIds) : [];
+
+    return [
+      ...dueItems.map((item) => ({ ...item, isNew: false })),
+      ...newItems.map((item) => ({ ...item, isNew: true })),
+    ];
   });
 }
 

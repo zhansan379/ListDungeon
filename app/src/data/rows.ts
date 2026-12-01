@@ -85,6 +85,8 @@ export interface MemoryStateRow {
   first_review_local_date: string | null;
   /** 1 = 在学习卡池；0 = 已移出学习，但仍在原技能系 */
   in_study_pool: number;
+  /** 最近一次加入学习卡池的本地日期（YYYY-MM-DD），用于每日学习量 */
+  study_added_local_date: string | null;
 }
 
 export interface ReviewRow {

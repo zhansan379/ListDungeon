@@ -422,8 +422,9 @@ async function importMemoryStates(
       `INSERT OR REPLACE INTO memory_state (
          card_id, last_interval_days, due_at, schedule_id,
          last_rating, review_count, stability, difficulty, retrievability,
-         updated_at, first_reviewed_at, first_review_local_date, in_study_pool
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         updated_at, first_reviewed_at, first_review_local_date, in_study_pool,
+         study_added_local_date
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         state.card_id,
         state.last_interval_days,
@@ -438,6 +439,7 @@ async function importMemoryStates(
         state.first_reviewed_at ?? null,
         state.first_review_local_date ?? null,
         state.in_study_pool ?? 1,
+        state.study_added_local_date ?? null,
       ],
     );
   }
