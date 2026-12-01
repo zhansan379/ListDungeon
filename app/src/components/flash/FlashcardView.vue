@@ -15,9 +15,14 @@ const props = defineProps<{
   revealed: boolean;
   /** 预览页自己提供答案开关时，隐藏卡内「题型 / 点此显示答案」行 */
   hideChoiceFooter?: boolean;
+  /** 由外层统一渲染图片查看器，避免卡片 transform 把 fixed 定位困住 */
+  externalViewer?: boolean;
 }>();
 
-const emit = defineEmits<{ reveal: [] }>();
+const emit = defineEmits<{
+  reveal: [];
+  preview: [{ images: string[]; index: number }];
+}>();
 
 const parsed = computed(() => parseFlashcard(props.front, props.back));
 const selected = ref<number[]>([]);
@@ -69,7 +74,12 @@ const viewerIndex = ref(0);
 
 function openImage(src: string): void {
   const index = cardImages.value.indexOf(src);
-  viewerIndex.value = index >= 0 ? index : 0;
+  const target = index >= 0 ? index : 0;
+  if (props.externalViewer) {
+    emit('preview', { images: cardImages.value, index: target });
+    return;
+  }
+  viewerIndex.value = target;
   viewerVisible.value = true;
 }
 
@@ -123,6 +133,8 @@ function choose(index: number): void {
             'is-correct': revealed && option.correct,
             'is-wrong': revealed && isSelected(option.index) && !option.correct,
           }"
+          @touchstart.stop
+          @mousedown.stop
           @click="choose(option.index)"
         >
           <view class="choice-radio" />
@@ -133,6 +145,8 @@ function choose(index: number): void {
       <view
         v-if="!hideChoiceFooter"
         class="choice-footer"
+        @touchstart.stop
+        @mousedown.stop
         @click="!revealed && emit('reveal')"
       >
         <text class="choice-type">{{ choiceLabel }}</text>
@@ -155,6 +169,8 @@ function choose(index: number): void {
           class="card-image"
           :src="segment.src"
           mode="widthFix"
+          @touchstart.stop
+          @mousedown.stop
           @click="openImage(segment.src)"
         />
       </template>
@@ -173,12 +189,15 @@ function choose(index: number): void {
           class="card-image"
           :src="segment.src"
           mode="widthFix"
+          @touchstart.stop
+          @mousedown.stop
           @click="openImage(segment.src)"
         />
       </template>
     </view>
 
     <ImageViewer
+      v-if="!externalViewer"
       v-model:visible="viewerVisible"
       v-model:index="viewerIndex"
       :images="cardImages"

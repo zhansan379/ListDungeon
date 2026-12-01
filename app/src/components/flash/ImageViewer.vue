@@ -84,7 +84,13 @@ function toggleZoom(): void {
 </script>
 
 <template>
-  <view v-if="visible" class="viewer" @touchmove.stop.prevent>
+  <view
+    v-if="visible"
+    class="viewer"
+    @touchstart.stop
+    @touchend.stop
+    @touchmove.stop.prevent
+  >
     <view class="stage" :style="stageStyle">
       <movable-area class="area">
         <movable-view

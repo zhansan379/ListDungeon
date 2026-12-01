@@ -82,7 +82,8 @@ export const useReviewStore = defineStore('review', () => {
   const candidates = ref<NewCardCandidate[]>([]);
   const roundLimit = ref(20);
   const index = ref(0);
-  const revealed = ref(false);
+  /** 已揭晓答案的卡片 id；切卡时清空，保证补位卡不会继承答案 */
+  const revealedCardId = ref('');
   const loading = ref(false);
   const busy = ref(false);
   const started = ref(false);
@@ -102,6 +103,10 @@ export const useReviewStore = defineStore('review', () => {
   } | null>(null);
 
   const current = computed(() => queue.value[index.value] ?? null);
+  const revealed = computed(() => {
+    const item = current.value;
+    return !!item && revealedCardId.value === item.card.id;
+  });
   const remainingSlots = computed(() =>
     Math.max(0, roundLimit.value - queue.value.length),
   );
@@ -156,7 +161,7 @@ export const useReviewStore = defineStore('review', () => {
     started.value = true;
     finished.value = false;
     empty.value = false;
-    revealed.value = false;
+    revealedCardId.value = '';
     index.value = 0;
     queue.value = [];
     candidates.value = [];
@@ -193,12 +198,19 @@ export const useReviewStore = defineStore('review', () => {
   }
 
   function reveal(): void {
-    if (current.value) revealed.value = true;
+    if (current.value) revealedCardId.value = current.value.card.id;
+  }
+
+  function toggleReveal(): void {
+    const item = current.value;
+    if (!item) return;
+    revealedCardId.value =
+      revealedCardId.value === item.card.id ? '' : item.card.id;
   }
 
   function advance(): void {
     index.value += 1;
-    revealed.value = false;
+    revealedCardId.value = '';
     if (index.value >= queue.value.length) {
       finished.value = true;
     }
@@ -289,7 +301,7 @@ export const useReviewStore = defineStore('review', () => {
       );
       empty.value = false;
       finished.value = false;
-      revealed.value = false;
+      revealedCardId.value = '';
       return items.length;
     } catch (errorValue) {
       error.value = messageOf(errorValue);
@@ -359,6 +371,7 @@ export const useReviewStore = defineStore('review', () => {
     index,
     current,
     revealed,
+    revealedCardId,
     loading,
     busy,
     started,
@@ -375,6 +388,7 @@ export const useReviewStore = defineStore('review', () => {
     previews,
     start,
     reveal,
+    toggleReveal,
     rate,
     skip,
     markKnown,

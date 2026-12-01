@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
@@ -35,6 +36,7 @@ const sizeText = ref('—');
 const lastBackupText = ref('—');
 
 const settingsStore = useSettingsStore();
+const reviewPrefs = useReviewPrefsStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const themeOptions = THEME_OPTIONS;
@@ -48,6 +50,11 @@ const retentionOptions = [
   { value: 0.85, label: '0.85 轻松' },
   { value: 0.9, label: '0.90 均衡' },
   { value: 0.95, label: '0.95 稳固' },
+];
+
+const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
+  { id: 'buttons', name: '按钮评分' },
+  { id: 'gesture', name: '手势滑卡' },
 ];
 
 function adjustDailyLimit(delta: number): void {
@@ -267,6 +274,23 @@ onShow(() => {
     </view>
 
     <view class="ld-panel">
+      <text class="ld-panel-title">复习</text>
+      <view class="option-list">
+        <view
+          v-for="item in reviewModeOptions"
+          :key="item.id"
+          class="option-row"
+          :class="{ 'is-active': reviewPrefs.mode === item.id }"
+          @click="reviewPrefs.setMode(item.id)"
+        >
+          <text class="option-label">{{ item.name }}</text>
+          <view class="option-radio" />
+        </view>
+      </view>
+      <text class="option-hint">手势模式：双击看答案，左右上下滑评分</text>
+    </view>
+
+    <view class="ld-panel">
       <text class="ld-panel-title">外观</text>
       <view class="option-list">
         <view
@@ -448,6 +472,14 @@ onShow(() => {
 .option-label {
   font-size: var(--ld-fs-body);
   color: var(--ld-ink);
+}
+
+.option-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--ld-fs-note);
+  line-height: 1.5;
+  color: var(--ld-muted);
 }
 
 .option-row.is-active .option-label {

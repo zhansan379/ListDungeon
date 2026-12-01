@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
+import ReviewCardStack from '@/components/review/ReviewCardStack.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
@@ -11,6 +12,7 @@ import LdToast from '@/components/LdToast.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { getCardDetail } from '@/data/services/skillService';
 import { getDatabase } from '@/platform/db';
+import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
 import { confirmModal } from '@/utils/confirm';
@@ -18,11 +20,15 @@ import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const review = useReviewStore();
+const reviewPrefs = useReviewPrefsStore();
 const skill = useSkillStore();
 const { decks } = storeToRefs(skill);
+const { mode: reviewMode } = storeToRefs(reviewPrefs);
 
 const showDeckSwitch = ref(false);
 const showCardMenu = ref(false);
+const showRatingMenu = ref(false);
+const gestureLocked = ref(false);
 
 const {
   current,
@@ -42,7 +48,11 @@ const {
   levelUp,
   progressLabel,
   previews,
+  queue,
+  index,
 } = storeToRefs(review);
+
+const nextCard = computed(() => queue.value[index.value + 1] ?? null);
 
 function goBack(): void {
   navigateBackOr({ url: '/pages/skill/index', tab: true });
@@ -84,18 +94,49 @@ function onDeckSwitchSelect(key: string): void {
   selectDeck(key, item?.deck.name ?? '');
 }
 
-const cardMenuItems: ActionSheetItem[] = [
-  { key: 'edit', label: '编辑卡片' },
-  { key: 'known', label: '标记熟识' },
-  { key: 'skip', label: '跳过闪卡' },
-  { key: 'remove', label: '移出学习', danger: true },
-];
+const cardMenuItems = computed<ActionSheetItem[]>(() => {
+  const items: ActionSheetItem[] = [];
+  if (reviewMode.value === 'gesture') {
+    items.push(
+      revealed.value
+        ? { key: 'rating', label: '手动评分' }
+        : { key: 'reveal', label: '查看答案' },
+    );
+  }
+  items.push(
+    { key: 'edit', label: '编辑卡片' },
+    { key: 'known', label: '标记熟识' },
+    { key: 'skip', label: '跳过闪卡' },
+    { key: 'remove', label: '移出学习', danger: true },
+  );
+  return items;
+});
+
+const ratingMenuItems = computed<ActionSheetItem[]>(() =>
+  previews.value.map((preview) => ({
+    key: preview.rating,
+    label: `${preview.label} · ${preview.intervalText}`,
+    meta: preview.xpText,
+  })),
+);
 
 function onCardMenuSelect(key: string): void {
-  if (key === 'edit') menuEditCard();
+  if (key === 'rating') {
+    showCardMenu.value = false;
+    showRatingMenu.value = true;
+  } else if (key === 'reveal') {
+    showCardMenu.value = false;
+    review.reveal();
+  } else if (key === 'edit') menuEditCard();
   else if (key === 'known') menuMarkKnown();
   else if (key === 'skip') menuSkipCard();
   else if (key === 'remove') menuRemoveCard();
+}
+
+function onRatingMenuSelect(key: string): void {
+  showRatingMenu.value = false;
+  const preview = previews.value.find((item) => item.rating === key);
+  if (preview) void review.rate(preview.rating);
 }
 
 function openEdit(): void {
@@ -143,7 +184,7 @@ async function confirmRemove(): Promise<void> {
 }
 
 function openCardMenu(): void {
-  if (!current.value) return;
+  if (!current.value || gestureLocked.value) return;
   showCardMenu.value = true;
 }
 
@@ -167,6 +208,59 @@ function menuRemoveCard(): void {
   void confirmRemove();
 }
 
+function toggleReviewMode(): void {
+  if (gestureLocked.value) return;
+  reviewPrefs.toggleMode();
+  uni.showToast({
+    title: reviewMode.value === 'gesture' ? '手势模式' : '按钮模式',
+    icon: 'none',
+  });
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  // #ifdef H5
+  if (reviewMode.value !== 'gesture' || !current.value || finished.value) {
+    return;
+  }
+  if (
+    showCardMenu.value ||
+    showRatingMenu.value ||
+    showDeckSwitch.value ||
+    levelUp.value
+  ) {
+    return;
+  }
+  if (event.key === 'ArrowRight') {
+    event.preventDefault();
+    if (revealed.value) void review.rate('good');
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault();
+    if (revealed.value) void review.rate('again');
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (revealed.value) void review.rate('hard');
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    review.skip();
+  } else if (event.key === ' ' || event.key === 'Enter') {
+    event.preventDefault();
+    review.toggleReveal();
+  }
+  // #endif
+}
+
+onMounted(() => {
+  // #ifdef H5
+  window.addEventListener('keydown', onKeydown);
+  // #endif
+});
+
+onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('keydown', onKeydown);
+  // #endif
+});
+
 onLoad((options) => {
   const deckId =
     typeof options?.deckId === 'string' ? options.deckId : undefined;
@@ -186,7 +280,13 @@ onShow(() => {
 <template>
   <view
     class="ld-page review-page has-fixed-bar"
-    :class="[theme.themeClass, { 'has-rating': revealed && current }]"
+    :class="[
+      theme.themeClass,
+      {
+        'has-rating': revealed && current && reviewMode === 'buttons',
+        'is-gesture': reviewMode === 'gesture',
+      },
+    ]"
   >
     <view class="ld-appbar">
       <text class="ld-appbar-back" @click="goBack">‹</text>
@@ -199,7 +299,12 @@ onShow(() => {
           <view class="deck-caret" />
         </view>
       </view>
-      <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
+      <view class="ld-appbar-actions">
+        <text class="mode-toggle" @click="toggleReviewMode">
+          {{ reviewMode === 'gesture' ? '手势' : '按钮' }}
+        </text>
+        <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
+      </view>
     </view>
 
     <view v-if="loading" class="empty">正在准备复习队列…</view>
@@ -277,7 +382,11 @@ onShow(() => {
       </view>
     </view>
 
-    <view v-else-if="started && current" class="session">
+    <view
+      v-else-if="started && current"
+      class="session"
+      :class="{ 'is-gesture': reviewMode === 'gesture' }"
+    >
       <view class="progress-line">
         <text class="progress-text">{{ progressLabel }}</text>
         <text class="progress-tag">
@@ -289,28 +398,70 @@ onShow(() => {
         </text>
       </view>
 
-      <view class="card-panel">
-        <FlashcardView
-          :front="current.card.front"
-          :back="current.card.back"
+      <template v-if="reviewMode === 'gesture'">
+        <ReviewCardStack
+          :current="current"
+          :next="nextCard"
           :revealed="revealed"
-          @reveal="review.reveal()"
+          :busy="busy"
+          @reveal="review.toggleReveal()"
+          @rate="review.rate"
+          @skip="review.skip"
+          @lock="gestureLocked = $event"
         />
-      </view>
+        <text class="gesture-hint">
+          {{
+            revealed
+              ? '← 忘记　　↑ 模糊　　→ 认识　　· 下滑跳过'
+              : '双击查看答案 · 下滑跳过'
+          }}
+        </text>
+      </template>
 
-      <text v-if="revealed && current.rewarded" class="retry-note">
-        本周期已结算，本次只更新记忆状态
-      </text>
+      <template v-else>
+        <view class="card-panel">
+          <FlashcardView
+            :front="current.card.front"
+            :back="current.card.back"
+            :revealed="revealed"
+            @reveal="review.reveal()"
+          />
+        </view>
+
+        <text v-if="revealed && current.rewarded" class="retry-note">
+          本周期已结算，本次只更新记忆状态
+        </text>
+      </template>
     </view>
 
     <view
-      v-if="started && current && !revealed && !finished"
+      v-if="
+        started && current && !revealed && !finished && reviewMode === 'buttons'
+      "
       class="bottom-action"
     >
       <PixelButton block @click="review.reveal()">查看答案</PixelButton>
     </view>
 
-    <view v-if="revealed && current && !finished" class="rating-bar">
+    <view
+      v-if="started && current && !finished && reviewMode === 'gesture'"
+      class="bottom-action gesture-bottom"
+    >
+      <view class="skip-wrap">
+        <PixelButton
+          variant="ghost"
+          :disabled="busy || gestureLocked"
+          @click="review.skip"
+        >
+          跳过
+        </PixelButton>
+      </view>
+    </view>
+
+    <view
+      v-if="revealed && current && !finished && reviewMode === 'buttons'"
+      class="rating-bar"
+    >
       <view
         v-for="preview in previews"
         :key="preview.rating"
@@ -341,6 +492,13 @@ onShow(() => {
       @close="showCardMenu = false"
     />
 
+    <ActionSheet
+      :visible="showRatingMenu"
+      :items="ratingMenuItems"
+      @select="onRatingMenuSelect"
+      @close="showRatingMenu = false"
+    />
+
     <LevelUpDialog
       :visible="levelUp !== null"
       :from="levelUp?.from ?? 0"
@@ -362,6 +520,39 @@ onShow(() => {
 
 .review-page.has-rating {
   padding-bottom: 150px;
+}
+
+.review-page.is-gesture {
+  overflow-x: clip;
+}
+
+.mode-toggle {
+  margin-right: 2px;
+  padding: 2px 7px;
+  font-size: var(--ld-fs-note);
+  font-weight: 600;
+  color: var(--ld-accent-deep);
+  border: 1px dashed var(--ld-line);
+  border-radius: 999px;
+}
+
+.gesture-hint {
+  display: block;
+  margin-top: 20px;
+  text-align: center;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-muted);
+}
+
+.review-page .gesture-bottom {
+  padding-top: 6px;
+  background-color: transparent;
+  border-top: none;
+}
+
+.skip-wrap {
+  width: 168px;
+  margin: 0 auto;
 }
 
 .review-page .bottom-action,
