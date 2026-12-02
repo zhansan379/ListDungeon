@@ -77,9 +77,8 @@ const rangeEnd = ref('');
 const note = ref('');
 const steps = ref<StepDraft[]>([]);
 const stepDraft = ref('');
-const showCustomRemind = ref(false);
-const remindDate = ref('');
-const remindTime = ref('09:00');
+const remindDraft = ref(Date.now());
+const remindPickerRef = ref<{ open: () => void } | null>(null);
 
 const difficultyOptions: Array<{
   value: Difficulty;
@@ -273,9 +272,7 @@ function fillForm(task: TaskListItem | null): void {
     done: step.done === 1,
   }));
   stepDraft.value = '';
-  showCustomRemind.value = false;
-  remindDate.value = localDate(Date.now(), getTimeZone());
-  remindTime.value = '09:00';
+  remindDraft.value = remindAt.value ?? Date.now();
   error.value = '';
 }
 
@@ -307,23 +304,18 @@ function onRemindSelect(key: string): void {
   switch (Number(key)) {
     case 0:
       remindAt.value = null;
-      showCustomRemind.value = false;
       break;
     case 1:
       remindAt.value = inMinutes(10);
-      showCustomRemind.value = false;
       break;
     case 2:
       remindAt.value = inMinutes(30);
-      showCustomRemind.value = false;
       break;
     case 3:
       remindAt.value = inMinutes(60);
-      showCustomRemind.value = false;
       break;
     case 4:
       remindAt.value = dayAt(1, 9);
-      showCustomRemind.value = false;
       break;
     case 5:
       openCustomReminder();
@@ -333,27 +325,21 @@ function onRemindSelect(key: string): void {
   }
 }
 
+/** 自定义提醒用 uv-datetime-picker 抽屉，避开原生日期/时间控件 */
 function openCustomReminder(): void {
-  const base = remindAt.value ?? Date.now();
-  remindDate.value = localDate(base, getTimeZone());
-  const date = new Date(base);
-  remindTime.value = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  showCustomRemind.value = true;
+  // 没设过提醒、或原提醒已过期时，默认给一个近期时间
+  remindDraft.value =
+    remindAt.value !== null && remindAt.value > Date.now()
+      ? remindAt.value
+      : Date.now() + 30 * 60 * 1000;
+  // 等提醒菜单退场，避免两个弹层同时播放动画
+  setTimeout(() => remindPickerRef.value?.open(), 220);
 }
 
-function onRemindDate(event: { detail: { value: string } }): void {
-  remindDate.value = event.detail.value;
-}
-
-function onRemindTime(event: { detail: { value: string } }): void {
-  remindTime.value = event.detail.value;
-}
-
-function applyCustomReminder(): void {
-  if (!remindDate.value || !remindTime.value) return;
-  const [hours, minutes] = remindTime.value.split(':').map(Number);
-  remindAt.value = localDateToEpoch(remindDate.value, hours ?? 9, minutes ?? 0);
-  showCustomRemind.value = false;
+function onRemindConfirm(event: { value: number | string }): void {
+  const value = Number(event?.value);
+  if (!Number.isFinite(value)) return;
+  remindAt.value = value;
 }
 
 function reminderText(value: number | null): string {
@@ -826,15 +812,6 @@ onUnmounted(() => {
             </view>
           </view>
         </view>
-        <view v-if="showCustomRemind" class="custom-remind">
-          <picker mode="date" :value="remindDate" @change="onRemindDate">
-            <view class="date-chip">{{ remindDate }}</view>
-          </picker>
-          <picker mode="time" :value="remindTime" @change="onRemindTime">
-            <view class="date-chip">{{ remindTime }}</view>
-          </picker>
-          <text class="custom-confirm" @click="applyCustomReminder">确定</text>
-        </view>
       </view>
 
       <view class="form-section">
@@ -976,6 +953,17 @@ onUnmounted(() => {
       :selected-key="quadrant ?? 'none'"
       @select="selectQuadrant"
       @close="quadrantSheetVisible = false"
+    />
+
+    <uv-datetime-picker
+      ref="remindPickerRef"
+      mode="datetime"
+      :value="remindDraft"
+      title="提醒时间"
+      confirm-text="确定"
+      cancel-text="取消"
+      :round="16"
+      @confirm="onRemindConfirm"
     />
 
     <uv-calendars
@@ -1340,27 +1328,6 @@ onUnmounted(() => {
   font-size: var(--ld-fs-note);
   font-weight: 700;
   color: var(--ld-muted);
-}
-
-.custom-remind {
-  display: flex;
-  align-items: center;
-  margin-top: 10px;
-}
-
-.date-chip {
-  margin-right: 8px;
-  padding: 8px 10px;
-  background-color: var(--ld-surface);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  font-size: var(--ld-fs-caption);
-  color: var(--ld-ink);
-}
-
-.custom-confirm {
-  font-size: var(--ld-fs-note);
-  color: var(--ld-accent);
 }
 
 .step-row {
