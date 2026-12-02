@@ -13,6 +13,7 @@ import {
   listNewCardCandidates,
 } from '../src/data/services/reviewQueue';
 import { writeSettings } from '../src/data/services/settingsService';
+import { getStudyQuota } from '../src/data/services/skillService';
 import { DAY, MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 async function setupDeck() {
@@ -67,17 +68,16 @@ describe('getReviewQueue', () => {
     expect(queue[0]?.rewarded).toBe(true);
   });
 
-  it('fills the remaining quota with new cards in the study pool', async () => {
+  it('serves every unlearned pool card when new cards are not capped', async () => {
     const { db, deck } = await setupDeck();
     const cards = await addCards(db, deck.id, 5);
     for (const card of cards) {
       await setCardStudyPool(db, ctxAt(), card.id, true);
     }
-    await writeSettings(db, { new_card_daily_limit: 2 });
 
     const queue = await getReviewQueue(db, { now: T0, today: TODAY });
 
-    expect(queue).toHaveLength(2);
+    expect(queue).toHaveLength(5);
     expect(queue.every((item) => item.isNew)).toBe(true);
   });
 
@@ -187,9 +187,17 @@ describe('getReviewQueue', () => {
 });
 
 describe('getReviewBudget', () => {
-  it('counts first studies and due reviews separately', async () => {
+  it('counts pool additions, first studies and due reviews separately', async () => {
     const { db, deck } = await setupDeck();
     const [first, second] = await addCards(db, deck.id, 2);
+
+    await setCardStudyPool(db, ctxAt(), first?.id ?? '', true);
+    await setCardStudyPool(db, ctxAt(), second?.id ?? '', true);
+
+    let budget = await getReviewBudget(db, { now: T0, today: TODAY });
+    expect(budget.newAdded).toBe(2);
+    expect(budget.remainingNew).toBe(budget.newLimit - 2);
+    expect(budget.newLearned).toBe(0);
 
     await recordReview(db, ctxAt(T0), {
       cardId: first?.id ?? '',
@@ -200,9 +208,10 @@ describe('getReviewBudget', () => {
       rating: 'good',
     });
 
-    let budget = await getReviewBudget(db, { now: T0, today: TODAY });
+    budget = await getReviewBudget(db, { now: T0, today: TODAY });
     expect(budget.newLearned).toBe(2);
     expect(budget.reviewed).toBe(0);
+    // 学习不改变新增额度
     expect(budget.remainingNew).toBe(budget.newLimit - 2);
 
     const nextDay = T0 + DAY;
@@ -215,6 +224,7 @@ describe('getReviewBudget', () => {
       now: nextDay,
       today: '2026-11-30',
     });
+    expect(budget.newAdded).toBe(0);
     expect(budget.newLearned).toBe(0);
     expect(budget.reviewed).toBe(1);
   });
@@ -237,6 +247,22 @@ describe('getReviewBudget', () => {
     });
     expect(budget.dueCount).toBe(1);
     expect(budget.remainingNew).toBeGreaterThan(0);
+  });
+});
+
+describe('getStudyQuota', () => {
+  it('counts cards added today and releases them when removed', async () => {
+    const { db, deck } = await setupDeck();
+    const [first] = await addCards(db, deck.id, 1);
+
+    await setCardStudyPool(db, ctxAt(), first?.id ?? '', true);
+    let quota = await getStudyQuota(db, TODAY);
+    expect(quota.used).toBe(1);
+    expect(quota.limit).toBe(10);
+
+    await setCardStudyPool(db, ctxAt(), first?.id ?? '', false);
+    quota = await getStudyQuota(db, TODAY);
+    expect(quota.used).toBe(0);
   });
 });
 

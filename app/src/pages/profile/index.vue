@@ -65,7 +65,7 @@ const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
 const showPlanHelp = ref(false);
 const planReady = ref(false);
 const plan = reactive({
-  newLearned: 0,
+  newAdded: 0,
   newLimit: 10,
   reviewed: 0,
   reviewLimit: 100,
@@ -79,12 +79,12 @@ const limitDialogValue = computed(() =>
 
 const planUsage = computed(
   () =>
-    `今日新学 ${plan.newLearned}/${settings.value.dailyNewLimit} · 今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
+    `今日新增 ${plan.newAdded}/${settings.value.dailyNewLimit} · 今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
 );
 
 const dailyHelp = computed(
   () =>
-    `每天最多学 ${settings.value.dailyNewLimit} 张新卡。只统计今天真正学过的卡，把卡片加入学习卡池不算。`,
+    `每天最多把 ${settings.value.dailyNewLimit} 张卡加入学习卡池。加入后就算占额度，暂时不学也算；移出学习会释放。`,
 );
 
 const reviewHelp = computed(
@@ -106,7 +106,7 @@ async function refreshPlan(): Promise<void> {
       now,
       today: localDate(now, getTimeZone()),
     });
-    plan.newLearned = budget.newLearned;
+    plan.newAdded = budget.newAdded;
     plan.newLimit = budget.newLimit;
     plan.reviewed = budget.reviewed;
     plan.reviewLimit = budget.reviewLimit;
@@ -302,7 +302,7 @@ onShow(() => {
       </view>
 
       <view class="setting-row" @click="openLimit('new')">
-        <text class="setting-label">每日新学上限（卡/天）</text>
+        <text class="setting-label">每日新增上限（卡/天）</text>
         <view class="setting-value">
           <text class="setting-number">{{ settings.dailyNewLimit }}</text>
           <text class="setting-chevron">›</text>
@@ -435,7 +435,7 @@ onShow(() => {
       @close="showPlanHelp = false"
     >
       <view class="plan-help-block">
-        <text class="plan-help-term">每日新学上限</text>
+        <text class="plan-help-term">每日新增上限</text>
         <text class="plan-help-text">{{ dailyHelp }}</text>
       </view>
       <view class="plan-help-block">
@@ -450,7 +450,7 @@ onShow(() => {
 
     <NumberDialog
       :visible="limitDialog !== ''"
-      :title="limitDialog === 'review' ? '每日复习上限' : '每日新学上限'"
+      :title="limitDialog === 'review' ? '每日复习上限' : '每日新增上限'"
       :value="limitDialogValue"
       :max="limitDialog === 'review' ? 500 : 100"
       unit="卡/天"

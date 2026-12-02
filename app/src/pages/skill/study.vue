@@ -82,7 +82,7 @@ const remaining = computed(() =>
 
 const quotaLabel = computed(
   () =>
-    `已选 ${pendingCount.value} · 今日新学 ${quota.value.used}/${quota.value.limit}`,
+    `已选 ${pendingCount.value} · 今日新增 ${quota.value.used}/${quota.value.limit}`,
 );
 
 const filtering = computed(() => search.value.trim() !== '');
@@ -114,7 +114,9 @@ const {
   unavailable: (item) => item.state.in_study_pool === 1,
   enabled: () => !busy.value,
   // 允许先超过每日上限，提交时再提示复习压力
-  allowOverLimit: true,
+  allowOverLimit: false,
+  onOverLimit: () =>
+    uni.showToast({ title: '已达到今日新增上限', icon: 'none' }),
   onEmpty: () => uni.showToast({ title: '没有未选卡片', icon: 'none' }),
 });
 
@@ -259,11 +261,24 @@ async function fillPending(mode: 'order' | 'random'): Promise<void> {
 
 async function submitPending(): Promise<void> {
   if (pendingIds.value.length === 0 || busy.value) return;
+  await refreshQuota();
+  if (remaining.value <= 0) {
+    uni.showToast({ title: '今日新增额度已用完', icon: 'none' });
+    return;
+  }
+  if (pendingIds.value.length > remaining.value) {
+    uni.showToast({
+      title: `今日还能加入 ${remaining.value} 张`,
+      icon: 'none',
+    });
+    return;
+  }
   const ids = pendingIds.value.slice();
   const ok = await skill.setCardsStudyPool(ids, true);
   if (ok) {
     clearSelection();
     activeTab.value = 'selected';
+    await loadQuota();
     uni.showToast({ title: `已加入 ${ids.length} 张`, icon: 'none' });
   }
 }

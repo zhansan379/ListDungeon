@@ -27,7 +27,7 @@ const {
   limit: () => remainingSlots.value,
   allowOverLimit: false,
   onOverLimit: () =>
-    uni.showToast({ title: '已达到今日新学上限', icon: 'none' }),
+    uni.showToast({ title: '已达到今日新增上限', icon: 'none' }),
   onEmpty: () => uni.showToast({ title: '没有更多未学卡片', icon: 'none' }),
 });
 
@@ -146,7 +146,7 @@ onLoad(() => {
       </view>
       <view class="pick-stat is-slots">
         <text class="pick-num">{{ remainingSlots }}</text>
-        <text class="pick-label">今日余量</text>
+        <text class="pick-label">今日可加</text>
       </view>
     </view>
 

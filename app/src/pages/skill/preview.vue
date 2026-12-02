@@ -115,6 +115,12 @@ async function addToStudy(): Promise<void> {
   adding.value = true;
   try {
     const db = await getDatabase();
+    // 设置里可能刚改过，先取一次最新额度再判断
+    quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
+    if (quota.value.used >= quota.value.limit) {
+      uni.showToast({ title: '今日新增额度已用完', icon: 'none' });
+      return;
+    }
     await setCardStudyPool(
       db,
       makeCommandContext(),
@@ -318,7 +324,7 @@ onShow(() => {
           <text v-if="isSelected" class="preview-mark-check">✓</text>
         </view>
         <text class="preview-quota"
-          >今日新学 {{ quota.used }}/{{ quota.limit }}</text
+          >今日新增 {{ quota.used }}/{{ quota.limit }}</text
         >
         <view
           class="preview-add"

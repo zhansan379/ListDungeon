@@ -378,7 +378,7 @@ onShow(() => {
 
       <view v-if="remainingSlots > 0" class="pick-cta">
         <text class="pick-cta-text">
-          今日还能学 {{ remainingSlots }} 张新卡
+          今日还能加入 {{ remainingSlots }} 张新卡
         </text>
         <PixelButton variant="ghost" block @click="openPicker">
           选择新卡继续

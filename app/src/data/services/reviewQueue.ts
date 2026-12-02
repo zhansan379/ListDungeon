@@ -24,9 +24,11 @@ export interface ReviewQueueOptions {
 }
 
 export interface ReviewBudget {
-  /** 每日新学上限 */
+  /** 每日新增上限：每天最多把多少张卡加入学习卡池 */
   newLimit: number;
-  /** 今日已首学的新卡数 */
+  /** 今日已加入学习卡池的卡数 */
+  newAdded: number;
+  /** 今日已首学的卡数，用于判断新学是否占用复习额度 */
   newLearned: number;
   /** 每日复习上限 */
   reviewLimit: number;
@@ -34,19 +36,21 @@ export interface ReviewBudget {
   reviewed: number;
   /** 新学是否计入每日复习上限 */
   newCountsInReview: boolean;
-  /** 今日还能学几张新卡 */
+  /** 今日还能加入几张新卡 */
   remainingNew: number;
   /** 今日还能复习几张到期卡 */
   remainingReviews: number;
   /** 学习卡池里已到期的卡数，不受上限截断 */
   dueCount: number;
+  /** 学习卡池里还没学过的卡数，队列补位用 */
+  newPoolCount: number;
 }
 
 /**
  * 今日额度：
- * - 新学按「今天首次学习的卡」统计，加入卡池本身不占额度；
+ * - 新增按「今天加入学习卡池的卡」统计，加入即占额度，移出学习会释放；
  * - 复习按「今天复习过的到期卡」去重统计，首次学习的卡不算复习；
- * - 开启「新学受复习上限影响」时，新学也消耗复习额度。
+ * - 开启「新学受复习上限影响」时，今天首学的新卡也消耗复习额度。
  */
 async function computeBudget(
   tx: RawSql,
@@ -56,6 +60,16 @@ async function computeBudget(
   const reviewLimit = await getMetaNumber(tx, 'review_daily_limit', 100);
   const newCountsInReview =
     (await getMetaNumber(tx, 'new_card_counts_in_review_limit', 1)) !== 0;
+
+  const added = await tx.get<{ n: number }>(
+    `SELECT COUNT(*) AS n
+     FROM memory_state m
+     JOIN card c ON c.id = m.card_id
+     WHERE c.deleted_at IS NULL
+       AND m.in_study_pool = 1
+       AND m.study_added_local_date = ?`,
+    [options.today],
+  );
 
   const learned = await tx.get<{ n: number }>(
     `SELECT COUNT(*) AS n
@@ -76,6 +90,7 @@ async function computeBudget(
   );
 
   const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
+  const deckParams = options.deckId ? [options.deckId] : [];
   const due = await tx.get<{ n: number }>(
     `SELECT COUNT(*) AS n
      FROM memory_state m
@@ -85,22 +100,37 @@ async function computeBudget(
        AND m.due_at IS NOT NULL
        AND m.due_at <= ?
        ${deckClause}`,
-    options.deckId ? [options.now, options.deckId] : [options.now],
+    [options.now, ...deckParams],
   );
 
+  const poolNew = await tx.get<{ n: number }>(
+    `SELECT COUNT(*) AS n
+     FROM memory_state m
+     JOIN card c ON c.id = m.card_id
+     WHERE c.deleted_at IS NULL
+       AND m.in_study_pool = 1
+       AND m.review_count = 0
+       AND m.due_at IS NULL
+       ${deckClause}`,
+    deckParams,
+  );
+
+  const newAdded = Number(added?.n ?? 0);
   const newLearned = Number(learned?.n ?? 0);
   const reviewedToday = Number(reviewed?.n ?? 0);
   const reviewUsed = reviewedToday + (newCountsInReview ? newLearned : 0);
 
   return {
     newLimit,
+    newAdded,
     newLearned,
     reviewLimit,
     reviewed: reviewedToday,
     newCountsInReview,
-    remainingNew: Math.max(0, newLimit - newLearned),
+    remainingNew: Math.max(0, newLimit - newAdded),
     remainingReviews: Math.max(0, reviewLimit - reviewUsed),
     dueCount: Number(due?.n ?? 0),
+    newPoolCount: Number(poolNew?.n ?? 0),
   };
 }
 
@@ -113,8 +143,8 @@ export async function getReviewBudget(
 
 /**
  * 到期卡优先，剩余额度补入已加入学习卡池的未学卡。
- * 未学卡由用户在技能系的选卡页手动加入，不再自动补充；
- * 两类卡都受每日上限约束，新学是否占用复习额度由设置决定。
+ * 未学卡由用户在技能系的选卡页手动加入，手动加入受每日新增上限约束；
+ * 已经进池的未学卡由队列按复习额度（开启开关时）或全部放行。
  */
 export async function getReviewQueue(
   db: AppDatabase,
@@ -126,7 +156,7 @@ export async function getReviewQueue(
     const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
     const deckParams = options.deckId ? [options.deckId] : [];
 
-    if (dueTake <= 0 && budget.remainingNew <= 0) return [];
+    if (dueTake <= 0 && budget.newPoolCount <= 0) return [];
 
     const due =
       dueTake > 0
@@ -148,8 +178,8 @@ export async function getReviewQueue(
     const dueIds = due.map((row) => row.card_id);
     const reviewLeft = Math.max(0, budget.remainingReviews - dueIds.length);
     const newTake = budget.newCountsInReview
-      ? Math.min(budget.remainingNew, reviewLeft)
-      : budget.remainingNew;
+      ? Math.min(budget.newPoolCount, reviewLeft)
+      : budget.newPoolCount;
 
     const fresh =
       newTake > 0

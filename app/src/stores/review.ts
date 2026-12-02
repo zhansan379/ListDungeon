@@ -84,6 +84,7 @@ export const useReviewStore = defineStore('review', () => {
   const candidates = ref<NewCardCandidate[]>([]);
   const budget = ref<ReviewBudget>({
     newLimit: 10,
+    newAdded: 0,
     newLearned: 0,
     reviewLimit: 100,
     reviewed: 0,
@@ -91,6 +92,7 @@ export const useReviewStore = defineStore('review', () => {
     remainingNew: 10,
     remainingReviews: 100,
     dueCount: 0,
+    newPoolCount: 0,
   });
   const index = ref(0);
   /** 已揭晓答案的卡片 id；切卡时清空，保证补位卡不会继承答案 */
@@ -118,13 +120,8 @@ export const useReviewStore = defineStore('review', () => {
     const item = current.value;
     return !!item && revealedCardId.value === item.card.id;
   });
-  /** 队列里还没评分的未学卡，已经从今日新学额度里预留 */
-  const newInQueue = computed(
-    () => queue.value.filter((item) => item.isNew).length,
-  );
-  const remainingSlots = computed(() =>
-    Math.max(0, budget.value.remainingNew - newInQueue.value),
-  );
+  /** 今日还能往池子里加几张新卡 */
+  const remainingSlots = computed(() => budget.value.remainingNew);
   /** 到期卡还在，但今天的复习额度已经用完 */
   const limitReached = computed(
     () => budget.value.dueCount > 0 && budget.value.remainingReviews <= 0,
@@ -329,11 +326,11 @@ export const useReviewStore = defineStore('review', () => {
     if (ids.length === 0) return 0;
     try {
       const database = await ensureDb();
-      // 今日新学额度用完就不再往本轮加卡，多余的明天再学
+      // 今日新增额度用完就不再往池子里加卡，多余的明天再加
       const room = remainingSlots.value;
       const picked = ids.slice(0, Math.max(0, room));
       if (picked.length === 0) {
-        showToast('今天的复习额度已用完');
+        showToast('今日新增额度已用完');
         return 0;
       }
       const items = await getNewCardsByIds(database, picked);
