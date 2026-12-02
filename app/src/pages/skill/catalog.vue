@@ -129,7 +129,7 @@ onShow(() => {
       >
     </scroll-view>
 
-    <view class="sub-row">
+    <view v-if="subs.length > 1" class="sub-row">
       <view
         v-for="sub in subs"
         :key="sub.key"

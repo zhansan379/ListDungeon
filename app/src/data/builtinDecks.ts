@@ -29,18 +29,71 @@ export interface BuiltinCategory {
 export const BUILTIN_CATEGORIES: BuiltinCategory[] = [
   { key: 'all', label: '全部', subs: [{ key: 'all', label: '全部' }] },
   {
-    key: 'interview',
-    label: '面试',
+    key: 'code',
+    label: '编程',
     subs: [
       { key: 'all', label: '全部' },
-      { key: 'code', label: '编程' },
-      { key: 'testing', label: '测试' },
-      { key: 'os', label: '操作系统' },
-      { key: 'db', label: '数据库' },
-      { key: 'network', label: '计算机网络' },
-      { key: 'algo', label: '算法' },
-      { key: 'arch', label: '架构' },
-      { key: 'tools', label: '工具' },
+      { key: 'java', label: 'Java' },
+      { key: 'cpp', label: 'C++' },
+      { key: 'golang', label: 'Go' },
+      { key: 'python', label: 'Python' },
+    ],
+  },
+  {
+    key: 'testing',
+    label: '测试',
+    subs: [
+      { key: 'all', label: '全部' },
+      { key: 'business', label: '业务测试' },
+      { key: 'automation', label: '自动化测试' },
+      { key: 'performance', label: '性能测试' },
+    ],
+  },
+  {
+    key: 'os',
+    label: '操作系统',
+    subs: [
+      { key: 'all', label: '全部' },
+      { key: 'os-theory', label: '原理' },
+      { key: 'linux', label: 'Linux' },
+    ],
+  },
+  {
+    key: 'db',
+    label: '数据库',
+    subs: [
+      { key: 'all', label: '全部' },
+      { key: 'mysql', label: 'MySQL' },
+      { key: 'redis', label: 'Redis' },
+    ],
+  },
+  {
+    key: 'network',
+    label: '计算机网络',
+    subs: [{ key: 'all', label: '全部' }],
+  },
+  {
+    key: 'algo',
+    label: '算法',
+    subs: [{ key: 'all', label: '全部' }],
+  },
+  {
+    key: 'arch',
+    label: '架构',
+    subs: [
+      { key: 'all', label: '全部' },
+      { key: 'mq', label: '消息队列' },
+      { key: 'distributed', label: '分布式' },
+      { key: 'systemdesign', label: '系统设计' },
+    ],
+  },
+  {
+    key: 'tools',
+    label: '工具',
+    subs: [
+      { key: 'all', label: '全部' },
+      { key: 'git', label: 'Git' },
+      { key: 'docker', label: 'Docker' },
     ],
   },
 ];

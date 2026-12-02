@@ -40,7 +40,7 @@ describe('builtin deck catalog', () => {
       1657,
     );
     for (const deck of decks) {
-      expect(deck.category).toBe('interview');
+      expect(deck.category).not.toBe('all');
       expect(deck.description.length).toBeGreaterThan(0);
     }
   });

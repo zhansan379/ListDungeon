@@ -23,31 +23,31 @@ const INDEX_URL = 'https://xiaolincoding.com/interview/';
 /** 导读/路线图页面，没有问答 */
 const SKIP_PAGES = new Set(['test_dev', 'win']);
 
-/** 页面 → 内置牌组子分类（分类统一为 interview） */
-const SUBCATEGORY = {
-  java: 'code',
-  collections: 'code',
-  juc: 'code',
-  jvm: 'code',
-  spring: 'code',
-  cpp: 'code',
-  golang: 'code',
-  python: 'code',
-  mysql: 'db',
-  redis: 'db',
-  network: 'network',
-  os: 'os',
-  data: 'algo',
-  mq: 'arch',
-  cap: 'arch',
-  systemdesign: 'arch',
-  linux: 'os',
-  git: 'tools',
-  docker: 'tools',
-  business_testing: 'testing',
-  python_automation: 'testing',
-  java_automation: 'testing',
-  performance_testing: 'testing',
+/** 页面 → 内置牌组分类（分类 + 子分类） */
+const TAXONOMY = {
+  java: ['code', 'java'],
+  collections: ['code', 'java'],
+  juc: ['code', 'java'],
+  jvm: ['code', 'java'],
+  spring: ['code', 'java'],
+  cpp: ['code', 'cpp'],
+  golang: ['code', 'golang'],
+  python: ['code', 'python'],
+  mysql: ['db', 'mysql'],
+  redis: ['db', 'redis'],
+  network: ['network', 'all'],
+  os: ['os', 'os-theory'],
+  data: ['algo', 'all'],
+  mq: ['arch', 'mq'],
+  cap: ['arch', 'distributed'],
+  systemdesign: ['arch', 'systemdesign'],
+  linux: ['os', 'linux'],
+  git: ['tools', 'git'],
+  docker: ['tools', 'docker'],
+  business_testing: ['testing', 'business'],
+  python_automation: ['testing', 'automation'],
+  java_automation: ['testing', 'automation'],
+  performance_testing: ['testing', 'performance'],
 };
 
 /** 已经发布过的牌组名，保持稳定避免重复添加 */
@@ -124,12 +124,13 @@ async function main() {
         ? `小林coding 面试题 · ${chapterCount} 章 ${page.cards.length} 题`
         : `小林coding 面试题 · ${page.cards.length} 题`;
 
+    const [category, subcategory] = TAXONOMY[link.slug] ?? ['all', 'all'];
     decks.push({
       id: `builtin-xiaolin-${link.slug}`,
       name: deckName,
       description,
-      category: 'interview',
-      subcategory: SUBCATEGORY[link.slug] ?? 'cs',
+      category,
+      subcategory,
       cards: page.cards,
     });
 
