@@ -10,7 +10,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Java基础面试题",
     description: "小林coding 面试题 · 16 章 79 题",
     category: "interview",
-    subcategory: "java",
+    subcategory: "code",
     cards: [
       {
         front: "说一下Java的特点",
@@ -414,7 +414,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Java集合面试题",
     description: "小林coding 面试题 · 5 章 69 题",
     category: "interview",
-    subcategory: "java",
+    subcategory: "code",
     cards: [
       {
         front: "数组与集合区别，用过哪些？",
@@ -768,7 +768,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Java并发编程面试题",
     description: "小林coding 面试题 · 4 章 73 题",
     category: "interview",
-    subcategory: "java",
+    subcategory: "code",
     cards: [
       {
         front: "Java 的内存模型（JMM）介绍一下",
@@ -1142,7 +1142,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Java虚拟机面试题",
     description: "小林coding 面试题 · 4 章 60 题",
     category: "interview",
-    subcategory: "java",
+    subcategory: "code",
     cards: [
       {
         front: "JVM的内存模型介绍一下",
@@ -1451,7 +1451,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Spring面试题",
     description: "小林coding 面试题 · 5 章 84 题",
     category: "interview",
-    subcategory: "java",
+    subcategory: "code",
     cards: [
       {
         front: "说一下你对 Spring 的理解",
@@ -1880,7 +1880,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "C++ 面试题",
     description: "小林coding 面试题 · 10 章 112 题",
     category: "interview",
-    subcategory: "cpp",
+    subcategory: "code",
     cards: [
       {
         front: "什么是指针？指针的大小及用法？",
@@ -2449,7 +2449,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Golang面试题",
     description: "小林coding 面试题 · 12 章 113 题",
     category: "interview",
-    subcategory: "golang",
+    subcategory: "code",
     cards: [
       {
         front: "1.1 与其他语言相比，使用 Go 有什么好处?",
@@ -3023,7 +3023,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Python面试题",
     description: "小林coding 面试题 · 12 章 118 题",
     category: "interview",
-    subcategory: "python",
+    subcategory: "code",
     cards: [
       {
         front: "1.1 Python是动态类型语言，也是强类型语言，这两个概念有什么区别？",
@@ -4560,7 +4560,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "计算机网络面试题",
     description: "小林coding 面试题 · 6 章 96 题",
     category: "interview",
-    subcategory: "cs",
+    subcategory: "network",
     cards: [
       {
         front: "网络OSI模型和TCP/IP模型分别介绍一下",
@@ -5049,7 +5049,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "操作系统面试题",
     description: "小林coding 面试题 · 7 章 75 题",
     category: "interview",
-    subcategory: "cs",
+    subcategory: "os",
     cards: [
       {
         front: "用户态和内核态的区别？",
@@ -5433,7 +5433,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "数据结构与算法面试题",
     description: "小林coding 面试题 · 3 章 53 题",
     category: "interview",
-    subcategory: "cs",
+    subcategory: "algo",
     cards: [
       {
         front: "了解哪些数据结构？",
@@ -6245,7 +6245,7 @@ export const XIAOLIN_INTERVIEW_DECKS: BuiltinDeck[] = [
     name: "Linux 命令面试题",
     description: "小林coding 面试题 · 21 题",
     category: "interview",
-    subcategory: "tools",
+    subcategory: "os",
     cards: [
       {
         front: "Linux的常用命令了解过哪些？",
