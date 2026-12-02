@@ -1,7 +1,7 @@
 import type { AppDatabase } from '../sqlite/appDatabase';
 
 export interface AppSettings {
-  /** 每日新学上限（卡/天） */
+  /** 每日新增上限（卡/天） */
   dailyNewLimit: number;
   /** 每日复习上限（卡/天） */
   reviewDailyLimit: number;
