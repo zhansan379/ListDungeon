@@ -4,6 +4,9 @@
  * 注意：原生 tabBar 与页面底色由 stores/theme.ts 在运行时同步。
  */
 
+/* :root 也挂一份默认值：html 的 background-color 依赖 --ld-bg，
+   只写在 body / .ld-page 上时 html 取不到变量，页面首帧会露出 WebView 白底。 */
+:root,
 body,
 .ld-page {
   /* 底与面 */

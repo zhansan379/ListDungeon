@@ -7,6 +7,16 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <title>ListDungeon</title>
+    <style>
+      /* H5 首帧兜底：样式包加载前先铺默认「羊皮卷」底色，避免打开时白屏。 */
+      html,
+      body,
+      #app {
+        min-height: 100%;
+        margin: 0;
+        background-color: #f5f0e6;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

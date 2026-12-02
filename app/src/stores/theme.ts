@@ -11,11 +11,11 @@ export interface ThemeOption {
 export const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'paper',
-    name: '像素羊皮卷',
+    name: '像素风',
   },
   {
     id: 'adaptly',
-    name: '晴空',
+    name: '现代风',
   },
 ];
 
@@ -72,6 +72,11 @@ export const useThemeStore = defineStore('theme', () => {
     const body = document.body;
     body.classList.remove('theme-paper', 'theme-adaptly');
     body.classList.add(`theme-${theme.value}`);
+    // html 不在 body 的变量作用域内，单独同步底色，避免 H5 首帧/回弹露白。
+    const root = document.documentElement;
+    if (root) {
+      root.style.backgroundColor = PAGE_BACKGROUND[theme.value];
+    }
   }
 
   /** 同步原生 tabBar 与页面底色；非 tab 页调用失败时静默忽略。 */
