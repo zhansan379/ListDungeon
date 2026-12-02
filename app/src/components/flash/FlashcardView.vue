@@ -67,7 +67,8 @@ const cardImages = computed(() => {
   return [...question, ...answer];
 });
 
-const hasAnswer = computed(() => answerSegments.value.length > 0);
+// 不要用 answerSegments 判断：那会在未揭晓时就把整段答案 Markdown 渲染出来
+const hasAnswer = computed(() => parsed.value.answer.trim().length > 0);
 
 const viewerVisible = ref(false);
 const viewerIndex = ref(0);

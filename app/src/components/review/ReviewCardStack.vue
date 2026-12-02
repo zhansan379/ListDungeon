@@ -51,6 +51,8 @@ const exitX = ref(0);
 const exitY = ref(0);
 const exitRotate = ref(0);
 const locked = ref(false);
+/** 仅用于判断长按期间内容是否已经开始滚动 */
+const scrollTop = ref(0);
 const stackWidth = ref(320);
 const stackHeight = ref(440);
 
@@ -69,6 +71,7 @@ interface GestureState {
   armed: boolean;
   /** 长按前就滑动了，这一下交给 scroll-view */
   canceled: boolean;
+  scrollTop: number;
 }
 
 const TOUCH_PRESS_MS = 350;
@@ -103,21 +106,6 @@ const progress = computed(() => {
 });
 
 const rotation = computed(() => swipeRotation(dragX.value, stackWidth.value));
-
-/**
- * 补位卡只渲染纯文本预览。
- * 长卡片如果把下一张的完整 markdown / 图片也渲染一遍，滚动和拖动都会明显变卡。
- */
-const nextPreview = computed(() => {
-  const front = props.next?.card.front ?? '';
-  return front
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 120);
-});
 
 const mainStyle = computed(() => {
   if (phase.value === 'exit') {
@@ -244,6 +232,11 @@ function armGesture(): void {
   ) {
     return;
   }
+  // 原生 scroll-view 可能吞掉 touchmove，用滚动位置兜底判断长按期间是否在滑动
+  if (Math.abs(scrollTop.value - state.scrollTop) > 2) {
+    state.canceled = true;
+    return;
+  }
   state.armed = true;
   // 从长按确认的位置开始算位移，避免确认前的小抖动让卡片跳一下
   state.startX = state.lastX;
@@ -269,11 +262,39 @@ function startGesture(x: number, y: number, isTouch: boolean): void {
     samples: [],
     armed: false,
     canceled: false,
+    scrollTop: scrollTop.value,
   };
   pressTimer = setTimeout(
     armGesture,
     isTouch ? TOUCH_PRESS_MS : MOUSE_PRESS_MS,
   );
+}
+
+function onScrollTrack(event: any): void {
+  const detail = event?.detail;
+  if (typeof detail?.scrollTop === 'number') {
+    scrollTop.value = detail.scrollTop;
+  }
+}
+
+/**
+ * 捕获阶段拿到 touchmove，避免 scroll-view 先把纵向移动吃掉后
+ * 我们收不到事件、长按计时器仍然触发。
+ */
+function onTouchMoveCapture(event: any): void {
+  const state = gesture;
+  if (!state || state.armed || state.canceled) return;
+  const touch = event?.touches?.[0];
+  if (!touch) return;
+  state.lastX = Number(touch.clientX ?? touch.pageX ?? 0);
+  state.lastY = Number(touch.clientY ?? touch.pageY ?? 0);
+  if (
+    swipeDistance(state.lastX - state.startX, state.lastY - state.startY) >
+    SWIPE_AXIS_SLOP
+  ) {
+    state.canceled = true;
+    clearPressTimer();
+  }
 }
 
 function moveGesture(x: number, y: number): void {
@@ -381,6 +402,7 @@ function resetAfterAdvance(): void {
   exitY.value = 0;
   exitRotate.value = 0;
   locked.value = false;
+  scrollTop.value = 0;
   viewerVisible.value = false;
   pendingId = '';
   scheduleMeasureStack();
@@ -533,7 +555,6 @@ onMounted(() => {
     <view class="review-card review-card-next" :style="behindStyle">
       <view v-if="next" class="review-card-next-body">
         <text class="review-card-next-kicker">下一张</text>
-        <text class="review-card-next-text">{{ nextPreview }}</text>
       </view>
     </view>
 
@@ -562,7 +583,9 @@ onMounted(() => {
         class="review-card-scroll"
         :scroll-y="phase !== 'drag'"
         :show-scrollbar="false"
+        @scroll="onScrollTrack"
         @touchstart="onTouchStart"
+        @touchmove.capture="onTouchMoveCapture"
         @touchmove="onTouchMove"
         @touchend="onTouchEnd"
         @touchcancel="onTouchCancel"
@@ -633,19 +656,6 @@ onMounted(() => {
   color: var(--ld-muted);
 }
 
-.review-card-next-text {
-  display: -webkit-box;
-  margin-top: 8px;
-  overflow: hidden;
-  font-size: var(--ld-fs-number);
-  font-weight: 700;
-  line-height: 1.45;
-  color: var(--ld-ink);
-  word-break: break-word;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
 .review-card-main {
   z-index: 3;
   user-select: none;
@@ -662,6 +672,8 @@ onMounted(() => {
 
 .review-card-scroll {
   height: 100%;
+  /* 原生 scroll-view 首次挂载时透明，显式底色避免露出补位卡 */
+  background-color: var(--ld-panel);
 }
 
 .review-card-content {

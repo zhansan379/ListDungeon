@@ -3,8 +3,8 @@ import type { Rating } from '@/domain/types';
 export type SwipeDirection = 'left' | 'right' | 'up' | 'down';
 export type SwipeAction = Rating | 'skip';
 
-/** 手势主轴锁定的最小位移 */
-export const SWIPE_AXIS_SLOP = 8;
+/** 长按成立/点击判定的最小位移 */
+export const SWIPE_AXIS_SLOP = 10;
 /** 松手时判定为有效滑出的位移阈值 */
 export const SWIPE_DISTANCE_THRESHOLD = 105;
 /** 松手时判定为有效滑出的速度阈值（px / ms） */

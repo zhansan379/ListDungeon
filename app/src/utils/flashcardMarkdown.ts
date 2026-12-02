@@ -226,6 +226,10 @@ export function parseFlashcard(front: string, back: string): ParsedFlashcard {
   const answer = answerParts.join('\n\n');
   const { question, choices } = extractChoices(baseQuestion);
 
+  // 答案往往很长：只有真正展示答案的页面才渲染，避免翻卡时先把整段
+  // Markdown 渲染一遍（FlashcardView 自己还会分段渲染）。
+  let answerHtmlCache: string | null = null;
+
   return {
     question,
     answer,
@@ -233,7 +237,12 @@ export function parseFlashcard(front: string, back: string): ParsedFlashcard {
     isChoice: choices.length > 0,
     questionHtml: renderMarkdown(question, 'question'),
     questionRevealedHtml: renderMarkdown(question, 'answer'),
-    answerHtml: renderMarkdown(answer, 'answer'),
+    get answerHtml(): string {
+      if (answerHtmlCache === null) {
+        answerHtmlCache = renderMarkdown(answer, 'answer');
+      }
+      return answerHtmlCache;
+    },
   };
 }
 
