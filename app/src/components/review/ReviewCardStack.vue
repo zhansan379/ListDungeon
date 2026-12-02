@@ -104,6 +104,21 @@ const progress = computed(() => {
 
 const rotation = computed(() => swipeRotation(dragX.value, stackWidth.value));
 
+/**
+ * 补位卡只渲染纯文本预览。
+ * 长卡片如果把下一张的完整 markdown / 图片也渲染一遍，滚动和拖动都会明显变卡。
+ */
+const nextPreview = computed(() => {
+  const front = props.next?.card.front ?? '';
+  return front
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+});
+
 const mainStyle = computed(() => {
   if (phase.value === 'exit') {
     return {
@@ -516,14 +531,9 @@ onMounted(() => {
 
     <view class="review-card review-card-third" :style="behindSecondStyle" />
     <view class="review-card review-card-next" :style="behindStyle">
-      <view class="review-card-next-body">
-        <FlashcardView
-          v-if="next"
-          :front="next.card.front"
-          :back="next.card.back"
-          :revealed="false"
-          hide-choice-footer
-        />
+      <view v-if="next" class="review-card-next-body">
+        <text class="review-card-next-kicker">下一张</text>
+        <text class="review-card-next-text">{{ nextPreview }}</text>
       </view>
     </view>
 
@@ -550,7 +560,7 @@ onMounted(() => {
       <scroll-view
         :key="current.card.id"
         class="review-card-scroll"
-        scroll-y
+        :scroll-y="phase !== 'drag'"
         :show-scrollbar="false"
         @touchstart="onTouchStart"
         @touchmove="onTouchMove"
@@ -614,6 +624,26 @@ onMounted(() => {
   height: 100%;
   padding: 18px;
   overflow: hidden;
+}
+
+.review-card-next-kicker {
+  display: block;
+  font-size: var(--ld-fs-micro);
+  letter-spacing: 1px;
+  color: var(--ld-muted);
+}
+
+.review-card-next-text {
+  display: -webkit-box;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: var(--ld-fs-number);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ld-ink);
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .review-card-main {

@@ -169,6 +169,7 @@ function choose(index: number): void {
           class="card-image"
           :src="segment.src"
           mode="widthFix"
+          lazy-load
           @touchstart.stop
           @mousedown.stop
           @click="openImage(segment.src)"
@@ -189,6 +190,7 @@ function choose(index: number): void {
           class="card-image"
           :src="segment.src"
           mode="widthFix"
+          lazy-load
           @touchstart.stop
           @mousedown.stop
           @click="openImage(segment.src)"
