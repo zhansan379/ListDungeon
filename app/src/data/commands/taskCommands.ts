@@ -363,6 +363,36 @@ export async function setTaskQuadrant(
   });
 }
 
+/** 批量把未分类任务移入某个象限，单事务完成。 */
+export async function setTasksQuadrant(
+  db: AppDatabase,
+  ctx: CommandContext,
+  taskIds: readonly string[],
+  quadrant: Quadrant | null,
+): Promise<number> {
+  if (quadrant !== null && !isQuadrant(quadrant)) {
+    throw new Error('QUADRANT_INVALID');
+  }
+
+  const ids = [...new Set(taskIds)].filter(Boolean);
+  if (ids.length === 0) return 0;
+
+  return db.write(async (tx) => {
+    let updated = 0;
+    for (const taskId of ids) {
+      await tx.exec(
+        `UPDATE task
+         SET quadrant = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+         WHERE id = ? AND deleted_at IS NULL`,
+        [quadrant, ctx.now, ctx.deviceId, taskId],
+      );
+      await enqueue(tx, 'entity', `task:${taskId}`, ctx.now);
+      updated += 1;
+    }
+    return updated;
+  });
+}
+
 export interface CompleteTaskInput {
   taskId: string;
   /** 周期任务用 taskId:日期；一次性任务默认 taskId */

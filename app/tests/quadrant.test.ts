@@ -3,6 +3,7 @@ import {
   completeTask,
   createTask,
   setTaskQuadrant,
+  setTasksQuadrant,
   updateTask,
 } from '../src/data/commands/taskCommands';
 import { listTaskItems } from '../src/data/services/taskService';
@@ -28,6 +29,28 @@ describe('quadrant', () => {
     await setTaskQuadrant(db, ctxAt(T0 + 1_000), task.id, 'q1');
     const [updated] = await listTaskItems(db, 'open');
     expect(updated?.quadrant).toBe('q1');
+
+    const events = await db.read((tx) =>
+      tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM action_event'),
+    );
+    expect(events?.n).toBe(0);
+  });
+
+  it('moves multiple tasks into a quadrant in one batch', async () => {
+    const { db } = await openTestDb();
+    const first = await createTask(db, ctxAt(), { title: '批量任务 A' });
+    const second = await createTask(db, ctxAt(), { title: '批量任务 B' });
+
+    const count = await setTasksQuadrant(
+      db,
+      ctxAt(T0 + 1_000),
+      [first.id, second.id, first.id],
+      'q2',
+    );
+
+    expect(count).toBe(2);
+    const items = await listTaskItems(db, 'all');
+    expect(items.filter((task) => task.quadrant === 'q2')).toHaveLength(2);
 
     const events = await db.read((tx) =>
       tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM action_event'),

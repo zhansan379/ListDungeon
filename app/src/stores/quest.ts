@@ -9,6 +9,7 @@ import {
   deleteTask as deleteTaskCommand,
   reorderTasks as reorderTasksCommand,
   setTaskQuadrant,
+  setTasksQuadrant as setTasksQuadrantCommand,
   toggleTaskStep,
   undoTaskComplete,
 } from '@/data/commands/taskCommands';
@@ -319,6 +320,29 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
+  /** 批量归类未分类任务，返回实际提交数量。 */
+  async function assignTasksToQuadrant(
+    taskIds: string[],
+    quadrant: Quadrant,
+  ): Promise<number> {
+    if (taskIds.length === 0) return 0;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const count = await setTasksQuadrantCommand(
+        database,
+        makeCommandContext(),
+        taskIds,
+        quadrant,
+      );
+      await refresh();
+      return count;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return 0;
+    }
+  }
+
   function dismissLevelUp(): void {
     levelUp.value = null;
   }
@@ -348,6 +372,7 @@ export const useQuestStore = defineStore('quest', () => {
     pinTask,
     toggleStep,
     setQuadrant,
+    assignTasksToQuadrant,
     dismissLevelUp,
   };
 });

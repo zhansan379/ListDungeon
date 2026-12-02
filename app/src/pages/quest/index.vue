@@ -11,6 +11,7 @@ import DragScrollLock from '@/components/DragScrollLock.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import QuadrantBoard from '@/components/QuadrantBoard.vue';
+import QuadrantAssignSheet from '@/components/QuadrantAssignSheet.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -19,7 +20,7 @@ import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useTabNavStore } from '@/stores/tabNav';
 import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
-import { QUADRANTS, parseQuadrant } from '@/domain/quadrant';
+import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
@@ -32,6 +33,7 @@ const tabNav = useTabNavStore();
 
 const quadrantEnabled = computed(() => questView.quadrantEnabled);
 const quadrantView = ref(false);
+const assignQuadrant = ref<Quadrant | null>(null);
 
 watch(quadrantEnabled, (enabled) => {
   if (!enabled) quadrantView.value = false;
@@ -664,6 +666,7 @@ onHide(() => {
         <QuadrantBoard
           v-if="quadrantEnabled && quadrantView"
           :active-tags="activeTags"
+          @assign="assignQuadrant = $event"
           @show-list="quadrantView = false"
         />
 
@@ -814,6 +817,13 @@ onHide(() => {
       :max-list-height="360"
       @select="onTaskSheetSelect"
       @close="taskSheetVisible = false"
+    />
+
+    <QuadrantAssignSheet
+      :visible="assignQuadrant !== null"
+      :quadrant="assignQuadrant"
+      :active-tags="activeTags"
+      @close="assignQuadrant = null"
     />
 
     <TabBar />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -25,7 +25,10 @@ const props = withDefaults(
   },
 );
 
-const emit = defineEmits<{ showList: [] }>();
+const emit = defineEmits<{
+  showList: [];
+  assign: [quadrant: Quadrant];
+}>();
 
 /** 参考图顺序：上排 重要不紧急 / 重要且紧急，下排 不重要但紧急 / 不重要不紧急 */
 const DISPLAY_ORDER: Quadrant[] = ['q2', 'q1', 'q3', 'q4'];
@@ -140,6 +143,49 @@ function onTaskSheetSelect(key: string): void {
     void removeTask(task);
   }
 }
+
+function openAssignSheet(quadrant: Quadrant): void {
+  emit('assign', quadrant);
+}
+
+type TouchPoint = { clientX?: number; clientY?: number };
+type TouchEventLike = { touches?: TouchPoint[] };
+
+let suppressAssignTap = false;
+let assignTouchStart = { x: 0, y: 0 };
+let suppressTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onListTouchStart(event: TouchEventLike): void {
+  const touch = event.touches?.[0];
+  if (!touch) return;
+  assignTouchStart = { x: touch.clientX ?? 0, y: touch.clientY ?? 0 };
+}
+
+function onListTouchMove(event: TouchEventLike): void {
+  const touch = event.touches?.[0];
+  if (!touch) return;
+  const dx = (touch.clientX ?? 0) - assignTouchStart.x;
+  const dy = (touch.clientY ?? 0) - assignTouchStart.y;
+  if (dx * dx + dy * dy <= 64) return;
+  suppressAssignTap = true;
+  if (suppressTimer) clearTimeout(suppressTimer);
+  suppressTimer = setTimeout(() => {
+    suppressAssignTap = false;
+    suppressTimer = undefined;
+  }, 350);
+}
+
+function onListClick(quadrant: Quadrant, event?: Event): void {
+  const target = event?.target as Element | null;
+  // 点在任务卡/原任务行上不算空白；其余列表区域都打开抽屉。
+  if (target?.closest?.('.quadrant-task, .task-row')) return;
+  if (suppressAssignTap) return;
+  openAssignSheet(quadrant);
+}
+
+onBeforeUnmount(() => {
+  if (suppressTimer) clearTimeout(suppressTimer);
+});
 </script>
 
 <template>
@@ -167,7 +213,12 @@ function onTaskSheetSelect(key: string): void {
           <text class="quadrant-cell-title">{{ group.meta.label }}</text>
         </view>
 
-        <view class="quadrant-list">
+        <view
+          class="quadrant-list"
+          @touchstart="onListTouchStart"
+          @touchmove="onListTouchMove"
+          @click="onListClick(group.key, $event)"
+        >
           <view
             v-for="task in group.tasks"
             :key="task.id"
@@ -197,7 +248,12 @@ function onTaskSheetSelect(key: string): void {
         <text class="quadrant-cell-title">{{ focusedGroup.meta.label }}</text>
       </view>
 
-      <view class="quadrant-focus-list">
+      <view
+        class="quadrant-focus-list"
+        @touchstart="onListTouchStart"
+        @touchmove="onListTouchMove"
+        @click="onListClick(focusedGroup.key, $event)"
+      >
         <QuestTaskRow
           v-for="task in focusedGroup.tasks"
           :key="task.id"
