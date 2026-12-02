@@ -42,6 +42,10 @@ let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 let snapTimer: ReturnType<typeof setTimeout> | undefined;
 /** 手指是否还在屏幕上；按住期间不自动吸附 */
 let touchActive = false;
+/** 滚动原始位置与 rAF 合并，避免一帧内多次 setState */
+let rawScrollTop = 0;
+let pendingScrollTop = 0;
+let scrollFrame: number | null = null;
 
 const progress = computed(() =>
   Math.min(1, Math.max(0, scrollTop.value / COLLAPSE_PX)),
@@ -73,10 +77,13 @@ const fadeStyle = computed(() => ({
 
 const navBgStyle = computed(() => {
   const p = progress.value;
+  // 没滚动时不要挂 backdrop-filter(0)，否则会白白创建一层合成层。
+  if (p <= 0) return { opacity: '0' };
+  const blur = `blur(${p * 14}px)`;
   return {
     opacity: String(p),
-    backdropFilter: `blur(${p * 14}px)`,
-    WebkitBackdropFilter: `blur(${p * 14}px)`,
+    backdropFilter: blur,
+    WebkitBackdropFilter: blur,
   };
 });
 
@@ -84,9 +91,19 @@ const navTitleStyle = computed(() => ({
   opacity: String(Math.max(0, (progress.value - 0.55) / 0.45)),
 }));
 
+function cancelScrollFrame(): void {
+  if (scrollFrame === null) return;
+  if (typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(scrollFrame);
+  }
+  scrollFrame = null;
+}
+
 function settle(target: number): void {
   if (snapping.value) return;
   snapping.value = true;
+  cancelScrollFrame();
+  pendingScrollTop = target;
   if (idleTimer) clearTimeout(idleTimer);
   if (snapTimer) clearTimeout(snapTimer);
   // #ifndef H5
@@ -100,6 +117,7 @@ function settle(target: number): void {
   window.scrollTo(0, target);
   document.documentElement.scrollTop = target;
   // #endif
+  rawScrollTop = target;
   scrollTop.value = target;
   if (idleTimer) clearTimeout(idleTimer);
   snapTimer = setTimeout(() => {
@@ -109,7 +127,7 @@ function settle(target: number): void {
 
 function maybeSettle(): void {
   if (snapping.value || pulling.value) return;
-  const top = scrollTop.value;
+  const top = rawScrollTop;
   if (top <= 0 || top >= COLLAPSE_PX) return;
 
   // 中间区域保持用户滚到的位置，只在非常贴近两端时补正，
@@ -160,15 +178,31 @@ function onHeroTouchEnd(): void {
   maybeSettle();
 }
 
-function applyScroll(top: number): void {
-  scrollTop.value = top;
+function flushScroll(): void {
+  scrollFrame = null;
+  rawScrollTop = pendingScrollTop;
 
-  // 手指还在屏幕上（哪怕暂时停住）不自动吸附，松手后才决定
+  // 头图折叠后（top >= COLLAPSE_PX）样式不再变化，不更新 ref，避免列表滚动时整页重渲染。
+  const next = Math.max(0, Math.min(rawScrollTop, COLLAPSE_PX));
+  if (next !== scrollTop.value) scrollTop.value = next;
+
+  // 只有头图折叠区需要吸附；列表深处滚动不挂定时器。
   if (pulling.value || snapping.value || touchActive) return;
+  if (rawScrollTop <= 0 || rawScrollTop >= COLLAPSE_PX) return;
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     maybeSettle();
   }, 240);
+}
+
+function applyScroll(top: number): void {
+  pendingScrollTop = top;
+  if (scrollFrame !== null) return;
+  if (typeof requestAnimationFrame === 'function') {
+    scrollFrame = requestAnimationFrame(flushScroll);
+  } else {
+    flushScroll();
+  }
 }
 
 // #ifndef H5
@@ -200,6 +234,7 @@ onUnmounted(() => {
   if (idleTimer) clearTimeout(idleTimer);
   if (snapTimer) clearTimeout(snapTimer);
   if (releaseTimer) clearTimeout(releaseTimer);
+  cancelScrollFrame();
 });
 const {
   tasks,
@@ -593,6 +628,13 @@ onShow(() => {
             <QuestTaskRow
               v-for="task in filteredFutureTasks"
               :key="task.id"
+              v-memo="[
+                task.updated_at,
+                task.title,
+                task.tags,
+                task.due_at,
+                futureLabel(task),
+              ]"
               :task="task"
               variant="future"
               :future-label="futureLabel(task)"
@@ -624,6 +666,15 @@ onShow(() => {
           <QuestTaskRow
             v-for="task in filteredRecentDone"
             :key="task.id"
+            v-memo="[
+              task.updated_at,
+              task.status,
+              task.stepDone,
+              task.title,
+              task.note,
+              task.tags,
+              task.difficulty,
+            ]"
             :task="task"
             variant="done"
             :show-xp="false"

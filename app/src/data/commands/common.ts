@@ -20,11 +20,22 @@ export function createContext(input: CommandContextInput): CommandContext {
   };
 }
 
+/**
+ * 总经验优先读 daily_stat（最多几百行），避免每次切页都全表扫 action_event。
+ * daily_stat 会在每次写事件后重建；只有旧库还没生成统计时回退到事件表。
+ */
 export async function totalXP(tx: RawSql): Promise<number> {
-  const row = await tx.get<{ total: number | null }>(
+  const daily = await tx.get<{ total: number | null }>(
+    'SELECT SUM(xp_gained) AS total FROM daily_stat',
+  );
+  if (daily?.total !== null && daily?.total !== undefined) {
+    return Number(daily.total);
+  }
+
+  const events = await tx.get<{ total: number | null }>(
     'SELECT COALESCE(SUM(xp), 0) AS total FROM action_event',
   );
-  return Number(row?.total ?? 0);
+  return Number(events?.total ?? 0);
 }
 
 export async function nextSeq(tx: RawSql, deviceId: string): Promise<number> {

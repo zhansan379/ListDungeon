@@ -103,6 +103,26 @@ export const useQuestStore = defineStore('quest', () => {
     );
   }
 
+  /** 列表内容没变时保留旧对象，避免整页重新渲染。 */
+  function sameTaskList(next: TaskListItem[], prev: TaskListItem[]): boolean {
+    if (next.length !== prev.length) return false;
+    for (let index = 0; index < next.length; index += 1) {
+      const a = next[index];
+      const b = prev[index];
+      if (!a || !b) return false;
+      if (
+        a.id !== b.id ||
+        a.updated_at !== b.updated_at ||
+        a.status !== b.status ||
+        a.stepDone !== b.stepDone ||
+        a.completed_at !== b.completed_at
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function countTags(
     list: TaskListItem[],
   ): Array<{ tag: string; count: number }> {
@@ -124,7 +144,7 @@ export const useQuestStore = defineStore('quest', () => {
     const database = await ensureDb();
     if (scope === 'all') {
       const all = await listTaskItems(database, 'all');
-      tasks.value = all;
+      if (!sameTaskList(all, tasks.value)) tasks.value = all;
       totalDoneCount.value = all.filter(
         (task) => task.status === 'done',
       ).length;
@@ -133,7 +153,9 @@ export const useQuestStore = defineStore('quest', () => {
       tagCounts.value = countTags(all);
     } else {
       const overview = await listTaskOverview(database, recentDoneCutoff());
-      tasks.value = overview.tasks;
+      if (!sameTaskList(overview.tasks, tasks.value)) {
+        tasks.value = overview.tasks;
+      }
       totalDoneCount.value = overview.totalDoneCount;
       olderDoneCount.value = overview.olderDoneCount;
       olderDoneTags.value = overview.olderDoneTags;

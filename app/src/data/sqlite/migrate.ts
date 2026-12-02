@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -303,6 +303,15 @@ export async function migrate(raw: RawSql): Promise<void> {
          ON task(status, updated_at)`,
     );
     await writeVersion(raw, 14);
+  }
+
+  if (current < 15) {
+    // v15：技能系列表按 deck 汇总复习经验，覆盖索引避免每次回表读 xp。
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_event_deck_type_xp
+         ON action_event(deck_id, type, xp)`,
+    );
+    await writeVersion(raw, 15);
   }
 }
 
