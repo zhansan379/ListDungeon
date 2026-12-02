@@ -66,7 +66,7 @@ paintTerrain(seed,maxV)→ idx[]（生物群系上色）
 carveRivers(seed,n,maxV) → 河流 + connectLakes()
 scatter(seed,maxV)     → 山体精灵、树
 placeAuto / placeByRoute → 章节落点
-drawRoad → drawBuilding → fogRegions
+drawRoad → drawBuilding → fogRegions（写 owner 区域归属）→ growOwner（补贴图外沿）
 layoutLabels           → 地名坐标
 render(theme)          → RGBA
 applyTime(rgba, ...)   → 昼夜
@@ -131,13 +131,13 @@ m   = 噪声(扭曲坐标) + max(0, 0.24 - coastDist*0.018)   // 离海越近越
 
 **沙漠看干湿，不看纬度**。之前按纬度切，出来是一条横贯全图的沙带，很假。
 
-### 3.5 世界图：Bridson 泊松盘 + 最远点挑选
+### 3.5 世界图：Bridson 泊松盘 + 错位选点
 
-- **画布高度按面积反推**：`WH = Σ(160 × h) / (可用宽度 × fill) + 2 × pad`，fill 由排布档位决定（舒展 0.72 / 标准 0.9 / 紧密 1.02）
+- **画布高度按面积反推**：`WH = Σ(160 × h) / (可用宽度 × fill) + 2 × pad`，fill 由排布档位决定（舒展 0.55 / 标准 0.68 / 紧密 0.95）
 - 用 **Bridson 泊松盘**在画布内生成点云（最小间距 `candDist ≈ k × 最小半径 / 2`），保证蓝噪声、不抱团
-- 从点云里按「离已选点最远」依次挑岛，四角和边缘先被占住；放不下就回溯换点，再不行才加高画布
+- 从点云里选岛：评分 = 离已选点最远 + 行高错位奖励，然后在候选里随机挑并回溯；四角不再固定先占，所以同一套数据换 seed 会得到不同的散点布局
 - 岛与岛约束是 `d ≥ k × (r_i + r_j)`，k 小一点（紧密）就允许轻微交叠，连成半岛
-- 放完按包围盒重新居中、裁掉多余空海，底部/右侧不再留大片空海
+- 放完按包围盒重新居中、裁掉多余空海；画布宽 356 时，160px 宽的岛最多 2 列，这是宽度决定的硬约束
 - 技能系名字直接压在岛中央，**不做避让、不加引线**（用户明确要求）
 - 海面：长条波纹（密度 0.45%）+ 极少量暗涌 + 零散礁石
 
@@ -170,12 +170,14 @@ node tools/mapgen/studio.mjs
 - 种子：换一张；同一 seed 结果固定
 - 时间滑块 0–3：黎明 → 白天 → 黄昏 → 夜晚，连续插值
 - 缩放 1×–4× / 适应，滚轮缩放、拖动平移，导出 PNG
+- 点击章节名 → 只框和该章建筑相连的最大一块陆地；点击技能系牌匾 → 整座岛外框，并把岛内各章节的领地一起描出来（含离岸小岛）；再点一次或点海面取消
 
 服务端 `GET /api/map?mode=&theme=&seed=&ridges=&rivers=&lakes=&chapters=&pack=`：
 
-- `gen.mjs` 新增 `generateWorld()` / `generateContinent()`，返回 1x 底色 RGBA + `labels` + `lamps`
+- `gen.mjs` 新增 `generateWorld()` / `generateContinent()`，返回 1x 底色 RGBA + `labels` + `lamps` + `owner` 区域归属
 - 结果按参数缓存 10 份；换昼夜、缩放都不重新生成
 - `TIMES` 表随响应返回，前端逐像素做乘加调色 + 天光压顶 + 夜里点灯，和 `applyTime()` 同一套公式（连续插值）
+- `owner` 区域归属另编成一张 `regions` PNG（R=低字节、G=高字节、0=海），点击地名时前端解码并画边框
 
 可调参数集中在 `gen.mjs` 顶部的 `DEFAULTS`；地形函数都读 `OPTIONS`，默认值和原来一致，CLI 输出不受影响。
 
@@ -187,9 +189,9 @@ node tools/mapgen/studio.mjs
 
 ```js
 window.MAPS = {
-  world: { w: 356, h: 543, deck: 'world', labels: [
-    { text: '操作系统', x, y, w, h, tx, ty, tier: 9, kind: 'deck' },
-    { text: '内存管理', x, y, w, h, tx, ty, tier: 4 },
+  world: { w: 356, h, deck: 'world', labels: [
+    { text: '操作系统', x, y, w, h, tx, ty, tier: 9, kind: 'deck', regions: [1,2,3] },
+    { text: '内存管理', x, y, w, h, tx, ty, tier: 4, region: 3 },
   ]},
   auto: { ... },
 };
@@ -199,6 +201,12 @@ window.MAPS = {
 - `tx/ty` 是建筑位置（画标记点用）
 - 每字按 **6px** 估算宽度（2x 显示时是 12px 字）
 - 只有 `tier ≥ 3` 的章节才标名
+- 工作台会额外显示未掌握章节（`allLabels`），字色变暗；`labels.js` / App 仍然是 tier≥3 才标
+- 区域之外的淡蓝海面、湖水和礁石不属于任何章节
+- `region` 是章节区域 id（世界图里按岛累加）；`regions` 是技能系牌匾覆盖的所有章节区域 id
+- 领地按「像素离哪个章节种子最近」分配，**不管连通性**：离岸小岛会归给最近的章节，所以一个 region 可能由几块陆地组成；工作台点单章节只描最大连通块，点技能系牌匾时把离岸小岛一起框，并按 owner 画出岛内章节分界
+- 区域划分和迷雾同一个函数：`fogRegions()` 里「最近的章节种子 + 噪声扰动」。迷雾用大噪声（边界更碎），领地用小噪声（每块更紧凑、能包住自己的地名）
+- 地名优先摆在自己的领地里：在领地内部铺候选位置，优先离对应建筑近、不压建筑、不和其他地名重叠；领地比地名还窄时（比如海岸细条），以领地中心为主，允许文字略微越界
 
 输入：
 
