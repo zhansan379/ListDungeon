@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
@@ -25,15 +26,18 @@ const {
 } = useCardSelection<NewCardCandidate>({
   items: () => candidates.value,
   limit: () => remainingSlots.value,
-  allowOverLimit: false,
-  onOverLimit: () =>
-    uni.showToast({ title: '已达到今日新增上限', icon: 'none' }),
+  allowOverLimit: true,
   onEmpty: () => uni.showToast({ title: '没有更多未学卡片', icon: 'none' }),
 });
 
 const fillMode = ref<'order' | 'random'>('order');
 const loading = ref(true);
 const submitting = ref(false);
+const showOverModal = ref(false);
+
+const overCount = computed(() =>
+  Math.max(0, selectedIds.value.length - remainingSlots.value),
+);
 
 interface PickGroup {
   key: string;
@@ -95,6 +99,7 @@ async function loadCandidates(): Promise<void> {
 
 async function joinSelected(): Promise<void> {
   if (submitting.value) return;
+  showOverModal.value = false;
   submitting.value = true;
   try {
     const added = await review.appendNewCards(selectedIds.value);
@@ -112,7 +117,17 @@ async function joinSelected(): Promise<void> {
 
 function confirmPick(): void {
   if (submitting.value || selectedIds.value.length === 0) return;
+  if (overCount.value > 0) {
+    showOverModal.value = true;
+    return;
+  }
   void joinSelected();
+}
+
+function adjustQuota(): void {
+  showOverModal.value = false;
+  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
+  uni.switchTab({ url: '/pages/profile/index' });
 }
 
 function goBack(): void {
@@ -209,9 +224,11 @@ onLoad(() => {
           @click="fillSlots('random')"
           >随机</view
         >
-        <text class="pick-tally"
+        <text class="pick-tally" :class="{ 'is-over': overCount > 0 }"
           >已选 <text class="pick-tally-num">{{ selectedIds.length }}</text> /
-          计划 {{ remainingSlots }}</text
+          {{
+            overCount > 0 ? `超出 ${overCount}` : `计划 ${remainingSlots}`
+          }}</text
         >
       </view>
       <PixelButton
@@ -221,6 +238,15 @@ onLoad(() => {
         >加入本轮 · {{ selectedIds.length }} 张</PixelButton
       >
     </view>
+
+    <QuotaDialog
+      :visible="showOverModal"
+      :remaining="remainingSlots"
+      :over="overCount"
+      @close="showOverModal = false"
+      @confirm="joinSelected"
+      @adjust="adjustQuota"
+    />
   </view>
 </template>
 
@@ -420,6 +446,11 @@ onLoad(() => {
   margin-left: auto;
   font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
+}
+
+.pick-tally.is-over,
+.pick-tally.is-over .pick-tally-num {
+  color: var(--ld-danger-text);
 }
 
 .pick-tally-num {

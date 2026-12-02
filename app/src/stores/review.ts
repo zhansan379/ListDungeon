@@ -326,18 +326,8 @@ export const useReviewStore = defineStore('review', () => {
     if (ids.length === 0) return 0;
     try {
       const database = await ensureDb();
-      // 今日新增额度用完就不再往池子里加卡，多余的明天再加
-      const room = remainingSlots.value;
-      const picked = ids.slice(0, Math.max(0, room));
-      if (picked.length === 0) {
-        showToast('今日新增额度已用完');
-        return 0;
-      }
-      const items = await getNewCardsByIds(database, picked);
+      const items = await getNewCardsByIds(database, ids);
       if (items.length === 0) return 0;
-      if (picked.length < ids.length) {
-        showToast(`已按今日额度加入 ${picked.length} 张`);
-      }
       // 选卡加入本轮的同时加入学习卡池，返回技能系后仍显示已加入。
       await setCardsStudyPool(
         database,
