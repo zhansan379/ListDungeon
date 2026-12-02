@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -208,7 +208,7 @@ export async function migrate(raw: RawSql): Promise<void> {
   }
 
   if (current < 9) {
-    // v9：记录卡片加入学习卡池的本地日期，用于每日学习量。
+    // v9：记录卡片加入学习卡池的本地日期，用于每日新卡。
     await addColumnIfMissing(
       raw,
       'memory_state',
@@ -269,6 +269,15 @@ export async function migrate(raw: RawSql): Promise<void> {
     );
     await writeVersion(raw, 11);
   }
+
+  if (current < 12) {
+    // v12：单轮上限默认值从 20 调整为 30，仅迁移仍是旧默认值的库。
+    await raw.exec(
+      `UPDATE meta SET value = '30'
+       WHERE key = 'review_round_limit' AND value = '20'`,
+    );
+    await writeVersion(raw, 12);
+  }
 }
 
 export async function seed(
@@ -280,7 +289,7 @@ export async function seed(
        ('device_id', ?),
        ('app_version', ?),
        ('new_card_daily_limit', '10'),
-       ('review_round_limit', '20'),
+       ('review_round_limit', '30'),
        ('target_retention', '0.90')`,
     [options.deviceId, options.appVersion],
   );

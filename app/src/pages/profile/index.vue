@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onShow } from '@dcloudio/uni-app';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
+import InfoSheet from '@/components/pixel/InfoSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -9,6 +10,10 @@ import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
+import { getRoundLoad } from '@/data/services/reviewQueue';
+import { getStudyQuota } from '@/data/services/skillService';
+import { localDate } from '@/domain/time';
+import { getTimeZone } from '@/platform/device';
 import {
   exportBundle,
   importBundle,
@@ -56,6 +61,45 @@ const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
   { id: 'buttons', name: '按钮评分' },
   { id: 'gesture', name: '手势滑卡' },
 ];
+
+const showPlanHelp = ref(false);
+const planReady = ref(false);
+const plan = reactive({ newUsed: 0, pending: 0 });
+
+const roundPreview = computed(() =>
+  Math.min(plan.pending, settings.value.reviewRoundLimit),
+);
+
+const planUsage = computed(
+  () =>
+    `今日新卡 ${plan.newUsed}/${settings.value.dailyNewLimit} · 单轮 ${roundPreview.value}/${settings.value.reviewRoundLimit}`,
+);
+
+const dailyHelp = computed(
+  () =>
+    `每天最多加入 ${settings.value.dailyNewLimit} 张新卡，所有技能系合并计算。到量后仍可加入，只是会提示复习压力。`,
+);
+
+const roundHelp = computed(
+  () =>
+    `每轮训练最多取 ${settings.value.reviewRoundLimit} 张：先排到期的卡，名额没用完再补已入池未学的新卡。练完可以再开一轮。`,
+);
+
+async function refreshPlan(): Promise<void> {
+  try {
+    const db = await getDatabase();
+    const [quota, round] = await Promise.all([
+      getStudyQuota(db, localDate(Date.now(), getTimeZone())),
+      getRoundLoad(db, Date.now()),
+    ]);
+    plan.newUsed = quota.used;
+    plan.pending = round.pending;
+    planReady.value = true;
+  } catch {
+    // 提示行取数失败时不显示，不影响设置本身
+    planReady.value = false;
+  }
+}
 
 function adjustDailyLimit(delta: number): void {
   void settingsStore.setDailyNewLimit(settings.value.dailyNewLimit + delta);
@@ -198,12 +242,14 @@ async function importBackup(): Promise<void> {
 onMounted(() => {
   refreshBackupTime();
   void refreshData();
+  void refreshPlan();
   void settingsStore.load();
 });
 
 onShow(() => {
   tabNav.show('profile');
   void refreshData();
+  void refreshPlan();
   if (uni.getStorageSync('listdungeon.focusStudyPlan')) {
     uni.removeStorageSync('listdungeon.focusStudyPlan');
     setTimeout(() => {
@@ -223,17 +269,23 @@ onShow(() => {
 
     <view class="ld-panel study-plan-panel">
       <view class="panel-head">
-        <text class="ld-panel-title">学习计划</text>
+        <view class="panel-head-main" @click="showPlanHelp = true">
+          <text class="ld-panel-title">学习计划</text>
+          <text class="plan-help-dot">?</text>
+        </view>
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
       </view>
 
       <view class="setting-row">
-        <text class="setting-label">每日学习量</text>
+        <text class="setting-label">每日新卡</text>
         <view class="stepper">
           <text class="step-btn" @click="adjustDailyLimit(-1)"
             ><text class="icon-minus">−</text></text
           >
-          <text class="step-value">{{ settings.dailyNewLimit }}</text>
+          <text class="step-value"
+            >{{ settings.dailyNewLimit
+            }}<text class="step-unit"> 张</text></text
+          >
           <text class="step-btn" @click="adjustDailyLimit(1)"
             ><text class="icon-plus-wide">＋</text></text
           >
@@ -241,17 +293,22 @@ onShow(() => {
       </view>
 
       <view class="setting-row">
-        <text class="setting-label">每轮复习数量</text>
+        <text class="setting-label">单轮上限</text>
         <view class="stepper">
           <text class="step-btn" @click="adjustRound(-1)"
             ><text class="icon-minus">−</text></text
           >
-          <text class="step-value">{{ settings.reviewRoundLimit }}</text>
+          <text class="step-value"
+            >{{ settings.reviewRoundLimit
+            }}<text class="step-unit"> 张</text></text
+          >
           <text class="step-btn" @click="adjustRound(1)"
             ><text class="icon-plus-wide">＋</text></text
           >
         </view>
       </view>
+
+      <text v-if="planReady" class="plan-usage">{{ planUsage }}</text>
 
       <view class="setting-block">
         <text class="setting-label">目标保留率</text>
@@ -352,6 +409,21 @@ onShow(() => {
       <text v-if="dataMessage" class="data-message">{{ dataMessage }}</text>
     </view>
 
+    <InfoSheet
+      :visible="showPlanHelp"
+      title="学习计划"
+      @close="showPlanHelp = false"
+    >
+      <view class="plan-help-block">
+        <text class="plan-help-term">每日新卡</text>
+        <text class="plan-help-text">{{ dailyHelp }}</text>
+      </view>
+      <view class="plan-help-block">
+        <text class="plan-help-term">单轮上限</text>
+        <text class="plan-help-text">{{ roundHelp }}</text>
+      </view>
+    </InfoSheet>
+
     <TabBar />
   </view>
 </template>
@@ -361,6 +433,51 @@ onShow(() => {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+}
+
+.panel-head-main {
+  display: flex;
+  align-items: center;
+}
+
+.plan-help-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 6px;
+  font-size: var(--ld-fs-micro);
+  line-height: 1;
+  color: var(--ld-muted);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: 999px;
+}
+
+.plan-usage {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-muted);
+}
+
+.plan-help-block + .plan-help-block {
+  margin-top: 14px;
+}
+
+.plan-help-term {
+  display: block;
+  font-size: var(--ld-fs-body);
+  font-weight: 700;
+  color: var(--ld-ink);
+}
+
+.plan-help-text {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--ld-fs-body-sm);
+  line-height: 1.7;
+  color: var(--ld-text);
 }
 
 .saved-hint {
@@ -422,6 +539,12 @@ onShow(() => {
   font-size: var(--ld-fs-body);
   font-weight: 700;
   color: var(--ld-ink);
+}
+
+.step-unit {
+  font-size: var(--ld-fs-note);
+  font-weight: 400;
+  color: var(--ld-muted);
 }
 
 .retention-row {

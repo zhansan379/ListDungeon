@@ -28,7 +28,7 @@ async function readNumber(
 export async function readSettings(db: AppDatabase): Promise<AppSettings> {
   return db.read(async (tx) => ({
     dailyNewLimit: await readNumber(tx, 'new_card_daily_limit', 10),
-    reviewRoundLimit: await readNumber(tx, 'review_round_limit', 20),
+    reviewRoundLimit: await readNumber(tx, 'review_round_limit', 30),
     targetRetention: await readNumber(tx, 'target_retention', 0.9),
   }));
 }

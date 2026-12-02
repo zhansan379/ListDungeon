@@ -9,6 +9,7 @@ import { insertEvent } from '../src/data/commands/common';
 import {
   getNewCardsByIds,
   getReviewQueue,
+  getRoundLoad,
   listNewCardCandidates,
 } from '../src/data/services/reviewQueue';
 import { MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
@@ -148,6 +149,35 @@ describe('getReviewQueue', () => {
     });
     expect(queue[0]?.card.id).toBe(card?.id);
     expect(queue[0]?.rewarded).toBe(false);
+  });
+});
+
+describe('getRoundLoad', () => {
+  it('counts due and unlearned pool cards without clamping to the limit', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 5);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+    await makeDue(db, cards[0]?.id ?? '');
+    await makeDue(db, cards[1]?.id ?? '');
+
+    const load = await getRoundLoad(db, T0 + 11 * MINUTE);
+    expect(load.pending).toBe(5);
+    expect(load.limit).toBe(30);
+  });
+
+  it('leaves out cards outside the study pool and other decks', async () => {
+    const { db, deck } = await setupDeck();
+    const other = await createDeck(db, ctxAt(), { name: '产品设计' });
+    const [mine] = await addCards(db, deck.id, 1);
+    const [outside] = await addCards(db, other.id, 1);
+    await addCards(db, deck.id, 1);
+    await setCardStudyPool(db, ctxAt(), mine?.id ?? '', true);
+    await setCardStudyPool(db, ctxAt(), outside?.id ?? '', true);
+
+    const load = await getRoundLoad(db, T0, deck.id);
+    expect(load.pending).toBe(1);
   });
 });
 

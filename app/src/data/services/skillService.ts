@@ -34,14 +34,14 @@ export interface CardDetail extends CardWithState {
 }
 
 export interface StudyQuota {
-  /** 每日学习量上限 */
+  /** 每日新卡上限 */
   limit: number;
   /** 今天已加入学习或首次学习的卡片数 */
   used: number;
 }
 
 /**
- * 每日学习量：今天加入学习卡池的卡片 + 今天首次学习的卡片，按卡片去重。
+ * 每日新卡：今天加入学习卡池的卡片 + 今天首次学习的卡片，按卡片去重。
  * 统计范围是所有技能系，而不是当前技能系。
  */
 export async function getStudyQuota(

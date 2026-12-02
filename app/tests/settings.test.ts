@@ -12,7 +12,7 @@ describe('settings', () => {
 
     expect(settings).toEqual({
       dailyNewLimit: 10,
-      reviewRoundLimit: 20,
+      reviewRoundLimit: 30,
       targetRetention: 0.9,
     });
   });

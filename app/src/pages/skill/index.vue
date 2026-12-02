@@ -188,7 +188,7 @@ onShow(() => {
       <view class="train-top">
         <view class="train-copy">
           <text class="train-label">今日训练</text>
-          <text class="train-meta">本轮上限 {{ roundLimit }}</text>
+          <text class="train-meta">单轮上限 {{ roundLimit }}</text>
         </view>
         <view class="train-big"> {{ dueTotal }}<text>张待训练</text> </view>
       </view>

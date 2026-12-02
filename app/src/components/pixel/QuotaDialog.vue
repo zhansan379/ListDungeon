@@ -30,11 +30,11 @@ const message = computed(
 </script>
 
 <template>
-  <PixelModal :visible="visible" title="超出每日学习量" @close="emit('close')">
+  <PixelModal :visible="visible" title="超出每日新卡" @close="emit('close')">
     <text class="quota-modal-text">{{ message }}</text>
     <view class="modal-actions quota-actions">
       <PixelButton variant="ghost" @click="emit('adjust')"
-        >调整学习量</PixelButton
+        >调整每日新卡</PixelButton
       >
       <PixelButton @click="emit('confirm')">继续加入</PixelButton>
     </view>

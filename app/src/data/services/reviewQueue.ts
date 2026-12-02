@@ -23,7 +23,41 @@ export interface ReviewQueueOptions {
 }
 
 export async function getReviewRoundLimit(db: AppDatabase): Promise<number> {
-  return db.read((tx) => getMetaNumber(tx, 'review_round_limit', 20));
+  return db.read((tx) => getMetaNumber(tx, 'review_round_limit', 30));
+}
+
+export interface RoundLoad {
+  /** 已到期 + 已入池未学，未按单轮上限截断 */
+  pending: number;
+  /** 单轮上限 */
+  limit: number;
+}
+
+/** 设置页展示用：下一轮会排多少张（未截断），与 getReviewQueue 的取卡条件一致。 */
+export async function getRoundLoad(
+  db: AppDatabase,
+  now: number,
+  deckId?: string,
+): Promise<RoundLoad> {
+  return db.read(async (tx) => {
+    const limit = await getMetaNumber(tx, 'review_round_limit', 30);
+    const deckClause = deckId ? 'AND c.deck_id = ?' : '';
+    const params = deckId ? [now, deckId] : [now];
+    const row = await tx.get<{ n: number }>(
+      `SELECT COUNT(*) AS n
+       FROM memory_state m
+       JOIN card c ON c.id = m.card_id
+       WHERE c.deleted_at IS NULL
+         AND m.in_study_pool = 1
+         AND (
+           (m.due_at IS NOT NULL AND m.due_at <= ?)
+           OR (m.review_count = 0 AND m.due_at IS NULL)
+         )
+         ${deckClause}`,
+      params,
+    );
+    return { pending: Number(row?.n ?? 0), limit };
+  });
 }
 
 /**
@@ -36,7 +70,7 @@ export async function getReviewQueue(
 ): Promise<ReviewQueueItem[]> {
   return db.read(async (tx) => {
     const roundLimit =
-      options.limit ?? (await getMetaNumber(tx, 'review_round_limit', 20));
+      options.limit ?? (await getMetaNumber(tx, 'review_round_limit', 30));
     const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
     const deckParams = options.deckId ? [options.deckId] : [];
 

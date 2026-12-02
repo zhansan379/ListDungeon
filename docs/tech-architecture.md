@@ -831,7 +831,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 | 操作面板 | 完成：`components/pixel/ActionSheet.vue`，图标/纯文字两种样式，底部滑入滑出动画 |
 | 本地提醒调度 | 完成：UTS 原生插件（Android AlarmManager/BroadcastReceiver/BOOT、iOS UNUserNotificationCenter）、精确取消、权限诊断；未完成真机全量验证 |
 | 主题与字体 | 完成：羊皮卷 / 晴空两套主题；羊皮卷用 Fusion Pixel 子集，晴空用 Inter + Noto Sans SC 子集 |
-| 学习计划设置 | 完成：每日学习量、每轮复习数量、目标保留率 |
+| 学习计划设置 | 完成：每日新卡、单轮上限、目标保留率 |
 | 收藏夹 | 完成：跨技能系聚合、长按拖拽排序、取消收藏、卡片预览跳转 |
 | 成长页 | 完成：真实等级、经验来源、30 天热力图、7 天 XP、技能掌握、到期统计 |
 | 数据备份 | 完成：导出为文件（Android 系统「另存为」/ H5 下载）、从文件导入、合并幂等 |

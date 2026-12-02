@@ -89,7 +89,7 @@ const overCount = computed(() =>
 const quotaLabel = computed(() =>
   overCount.value > 0
     ? `已选 ${pendingCount.value} · 超出 ${overCount.value}`
-    : `已选 ${pendingCount.value} | 今日 ${quota.value.used}/${quota.value.limit}`,
+    : `已选 ${pendingCount.value} | 今日新卡 ${quota.value.used}/${quota.value.limit}`,
 );
 
 const filtering = computed(() => search.value.trim() !== '');

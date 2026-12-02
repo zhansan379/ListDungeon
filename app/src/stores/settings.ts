@@ -18,7 +18,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const settings = ref<AppSettings>({
     dailyNewLimit: 10,
-    reviewRoundLimit: 20,
+    reviewRoundLimit: 30,
     targetRetention: 0.9,
   });
   const loading = ref(false);
