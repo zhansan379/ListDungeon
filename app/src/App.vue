@@ -10,6 +10,7 @@ import {
 } from '@/platform/reminder';
 import { useThemeStore } from '@/stores/theme';
 import { resetSceneryForLaunch } from '@/platform/scenery';
+import { closeSplash, holdSplash, preloadTabPages } from '@/platform/warmPages';
 
 /**
  * App 端 app-service 没有 requestAnimationFrame，
@@ -50,6 +51,19 @@ function startReminderSync(): void {
  * 读出后立刻清理，避免每次前后台切换重复跳转。
  * 注意：项目已不再使用 plus.push，避免基座没打包 Push 模块时弹警告。
  */
+function readReminderTaskId(): string | null {
+  const plus = currentPlus();
+  if (!plus?.android) return null;
+  try {
+    const activity = plus.android.runtimeMainActivity();
+    const intent = activity?.getIntent?.();
+    const taskId = intent?.getStringExtra?.('taskId');
+    return typeof taskId === 'string' && taskId ? taskId : null;
+  } catch {
+    return null;
+  }
+}
+
 function consumeNativeReminderIntent(): void {
   const plus = currentPlus();
   if (!plus?.android) return;
@@ -66,10 +80,23 @@ function consumeNativeReminderIntent(): void {
 }
 
 function appReady(): void {
+  holdSplash();
   probeNativeReminder();
   initReminderChannel();
   startReminderSync();
-  setTimeout(consumeNativeReminderIntent, 600);
+
+  // 通知点进来时先跳任务，不做 tab 预热，避免把子页关掉。
+  // 600ms 晚于 onShow 里的消费，避免同一次 intent 被处理两次。
+  if (readReminderTaskId()) {
+    setTimeout(() => {
+      consumeNativeReminderIntent();
+      // 等 navigateTo 把编辑页推上来再收启动图，避免闪一下首页。
+      setTimeout(closeSplash, 200);
+    }, 600);
+    return;
+  }
+
+  preloadTabPages();
 }
 
 /** 隐藏原生 tabBar，底部改用 components/TabBar.vue 的悬浮胶囊。 */
