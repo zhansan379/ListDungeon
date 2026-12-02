@@ -11,8 +11,7 @@
 
 - 世界图：一门技能系 = 一座岛，多座岛撒在一片海上，缩放 1x/2x/3x 查看
 - 单图：一门技能系的完整大陆，176×320~400，2x 显示
-- 城市视图：点进一个章节后的 188×406 城镇场景
-- 昼夜：黎明/白天/黄昏/夜晚四档调色
+- 昼夜：黎明/白天/黄昏/夜晚四档调色，工作台里是连续滑块
 
 进度不是色块，而是长在地形上：
 
@@ -34,14 +33,14 @@ tier 来自 `memory_state.last_interval_days` 的 6 档分桶，和 `growthServi
 ```
 tools/mapgen/
   gen.mjs        主生成器（地形/水系/山/建筑/标注/世界图/昼夜）
-  town.mjs       城市视图生成器
+  studio.mjs     地图工作台服务（按参数出图 + 静态页）
   png.mjs        PNG 编码 + 最近邻放大
   pngdecode.mjs  PNG 解码（RGB/RGBA/索引色 1-8bit，非隔行）
-  dotown.mjs     下载 DOTOWN 素材并还原成 1x
+  dotown.mjs     下载 DOTOWN 素材并还原成 1x（暂未用于任何视图）
   preview.html   三条路线的单图对照
   world.html     世界图，可缩放拖动
   times.html     昼夜四宫格
-  town.html      城市视图，角色走动 + 昼夜切换
+  studio.html    地图工作台，按钮调参 + 昼夜滑块
   sample-data.json   单图示例数据
   sample-world.json  世界图示例数据（6 门课）
   out/           生成产物（gitignore）
@@ -153,17 +152,29 @@ m   = 噪声(扭曲坐标) + max(0, 0.24 - coastDist*0.018)   // 离海越近越
 
 ---
 
-## 4. 城市视图（town.mjs）
+## 4. 地图工作台（studio.mjs / studio.html）
 
-188×406，2x 显示 376×812。
+城市视图（town.mjs / town.html）已删除；现在要调地图就用工作台。
 
-- 天空渐变 + 云 + 两层远山
-- 两排建筑：后排 `tint 0.7` 表示远景，前排主街
-- 石板路、路灯、树、池塘、前景小路
-- 夜里：按建筑宽高取两处窗位补暖光 + 路灯晕
-- 角色不烘焙进 PNG，由 HTML 用 CSS 平移来回走
+```bash
+node tools/mapgen/studio.mjs
+# http://localhost:4173
+```
 
-素材来自 DOTOWN，`dotown.mjs` 下载原始图并**按检测到的放大倍数还原成 1x**（它给的是 30–60 倍图）。
+- 桌面布局，不做移动端适配；左边画布，右边按钮
+- 视图：世界图 / 单图；主题：SNES / 纸面 / 霓虹
+- 山脉、河流、湖泊各分 无 / 少 / 标准 / 多
+- 种子：换一张；同一 seed 结果固定
+- 时间滑块 0–3：黎明 → 白天 → 黄昏 → 夜晚，连续插值
+- 缩放 1×–4× / 适应，滚轮缩放、拖动平移，导出 PNG
+
+服务端 `GET /api/map?mode=&theme=&seed=&ridges=&rivers=&lakes=&chapters=`：
+
+- `gen.mjs` 新增 `generateWorld()` / `generateContinent()`，返回 1x 底色 RGBA + `labels` + `lamps`
+- 结果按参数缓存 10 份；换昼夜、缩放都不重新生成
+- `TIMES` 表随响应返回，前端逐像素做乘加调色 + 天光压顶 + 夜里点灯，和 `applyTime()` 同一套公式（连续插值）
+
+可调参数集中在 `gen.mjs` 顶部的 `DEFAULTS`；地形函数都读 `OPTIONS`，默认值和原来一致，CLI 输出不受影响。
 
 ---
 
@@ -202,16 +213,17 @@ window.MAPS = {
 | 想改什么 | 改哪里 |
 | --- | --- |
 | 大陆形状/海岸线 | `buildTerrain` 的 `base` 频率、`warp` 幅度、`env` 指数 |
-| 陆地占比 | `h` 的 `-0.07` 偏移；或 `runIsland` 的 26%–56% 闸门 |
-| 山多山少 | `buildMountains` 的 `mains`、`radius`、`inland` 阈值 |
+| 陆地占比 | `DEFAULTS.seaOffset`（默认 -0.07）；或 `runIsland` 的 26%–56% 闸门 |
+| 山多山少 | `DEFAULTS.ridgeScale`、`buildMountains` 的 `mains`、`radius`、`inland` 阈值 |
 | 山的样子 | `paintTerrain` 的 `mt > 0.34 / 0.16`、`drawMountain` 的 `rows` |
 | 沙漠范围 | `paintTerrain` 里 `m < 0.29` |
-| 湖的大小 | `computeWater` 的 `> 0.035` 与 `< 22` |
-| 河的数量 | `carveRivers(seed, count, maxV)` 的 count |
+| 湖的大小 | `DEFAULTS.lakeDepth` / `lakeMin`（`computeWater`） |
+| 河的数量 | `DEFAULTS.riverCount`，或 `carveRivers(seed, count, maxV)` 的 count |
 | 岛的位置 | `buildWorld` 的候选数 420、交叠系数 0.9 |
 | 海面密度 | `paintSea` 的 `> 0.9955` / `< 0.0006` / `0.9988` |
 | 昼夜色调 | `TIMES` 表 |
-| 城市布局 | `town.mjs` 的 `backRow` / `buildings` / `ROAD_Y` |
+| 工作台按钮档位 | `studio.mjs` 的 `RIDGES` / `RIVERS` / `LAKES` |
+| 工作台生成缓存 | `studio.mjs` 的 `CACHE_MAX` |
 
 调参口诀：**先打印覆盖率再调阈值**。比如山的占比，加一行统计 `mount > t` 的百分比，比肉眼猜快十倍。
 
@@ -248,7 +260,7 @@ window.MAPS = {
 
 - 站点给的是 **30–60 倍放大图**，必须还原到 1x 再用
 - 1x 只有 20–26px，但用的是 3–4px 的「粗点」，**放在 176px 的世界图上就是一块色块**，认不出是人
-- 它适合 60–100px 展示，也就是城市视图，不是世界图
+- 它适合 60–100px 展示，不适合世界图；原来用它做的城镇视图已删除，`dotown.mjs` / `pngdecode.mjs` 作为素材工具保留，目前没有视图引用
 - 条款：免费商用、不用署名，但**禁止再分发素材本身**，也禁止当作生成器素材。所以素材只放本地，`.gitignore` 挡住
 
 ### 7.5 浏览器预览
@@ -265,15 +277,16 @@ window.MAPS = {
 2. **改完必跑**：
    ```bash
    node --check tools/mapgen/gen.mjs
+   node --check tools/mapgen/studio.mjs
    node tools/mapgen/gen.mjs
    node tools/mapgen/gen.mjs --world=tools/mapgen/sample-world.json
-   node tools/mapgen/town.mjs
    ```
-3. **看效果**：打开 `world.html` / `times.html` / `town.html`，用浏览器截图确认，不要只看代码
-4. **看生成图**：`out/*@3x.png`（单图）、`out/world-*@2x.png`（世界图）、`out/town-*@2x.png`（城市）
+3. **看效果**：打开 `world.html` / `times.html` / `studio.html`；工作台的交互（滑块、按钮、缩放）用 `node tools/mapgen/studio.mjs` 起服务后截图确认，不要只看代码
+4. **看生成图**：`out/*@3x.png`（单图）、`out/world-*@2x.png`（世界图）
 5. **改地形前**先打印覆盖率（陆地占比、山占比），再调阈值
 6. **提交**：`out/` 和 `assets/dotown*` 不入库；`prototype/` 已被 gitignore
 7. **动效**（波纹、粒子、雾）要先出 GIF 给用户确认，再进代码
+8. **工作台改参数**：改 `DEFAULTS` / `studio.mjs` 的档位表；不要在页面里写死数值，UI 只传档位
 
 ---
 
@@ -282,13 +295,10 @@ window.MAPS = {
 - 世界图随机撒点后底部/右侧仍可能留大片空海（蓝噪声不保证填满）
 - 湖泊出口用最陡下降，偶尔会横切一小段陆地，不是真排水路径
 - 山脉只有一条主脉带几条支脉，没有主峰/山口/山麓的分级语义
-- 城市视图是平视一条街，没有纵深：建筑和角色同高（都 22px），看着像巨人
-- 城市里的建筑是「一排印章」，缺摊位、栅栏、招牌、井这些街景细节
-- 夜里只有窗和灯的亮点，没有地面反光
+- 工作台每次换参数都会重排章节落点（同一 seed 下地形固定，建筑/道路会随章节数、湖泊/河流变化）
 
 ## 10. 下一步建议（按性价比）
 
-1. **城市纵深**：路做成近大远小梯形，建筑沿两侧摆，角色按远近缩放 —— 收益最大
-2. **世界图填满**：换成真正的泊松盘采样，按面积反推画布高度
-3. **山脉语义分级**：主峰（大雪顶）/ 山脊（中）/ 山麓（小 + 丘陵过渡）
-4. **接进 App**：`labels.js` 已经是前端可直接消费的结构，地图页只需 `image-rendering: pixelated` + 绝对定位文字
+1. **世界图填满**：换成真正的泊松盘采样，按面积反推画布高度
+2. **山脉语义分级**：主峰（大雪顶）/ 山脊（中）/ 山麓（小 + 丘陵过渡）
+3. **接进 App**：`labels.js` 已经是前端可直接消费的结构，地图页只需 `image-rendering: pixelated` + 绝对定位文字
