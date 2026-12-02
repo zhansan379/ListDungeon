@@ -10,6 +10,7 @@ import {
   getNewCardsByIds,
   getReviewBudget,
   getReviewQueue,
+  getTodayPlan,
   listNewCardCandidates,
 } from '../src/data/services/reviewQueue';
 import { writeSettings } from '../src/data/services/settingsService';
@@ -277,6 +278,42 @@ describe('getReviewBudget', () => {
     });
     expect(budget.dueCount).toBe(1);
     expect(budget.newPoolCount).toBe(0);
+  });
+});
+
+describe('getTodayPlan', () => {
+  it('returns the number of new cards the queue will actually serve', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 20);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+    await writeSettings(db, { new_card_daily_limit: 10 });
+
+    const plan = await getTodayPlan(db, { now: T0, today: TODAY });
+
+    expect(plan).toEqual({ due: 0, newCards: 10, total: 10 });
+  });
+
+  it('lets due cards take the review budget first', async () => {
+    const { db, deck } = await setupDeck();
+    const dueCards = await addCards(db, deck.id, 10);
+    const newCards = await addCards(db, deck.id, 2);
+    for (const card of newCards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+    const yesterday = T0 - DAY;
+    for (const card of dueCards) {
+      await recordReview(db, ctxAt(yesterday), {
+        cardId: card.id,
+        rating: 'again',
+      });
+    }
+    await writeSettings(db, { new_card_daily_limit: 1 });
+
+    const plan = await getTodayPlan(db, { now: T0, today: TODAY });
+
+    expect(plan).toEqual({ due: 10, newCards: 0, total: 10 });
   });
 });
 

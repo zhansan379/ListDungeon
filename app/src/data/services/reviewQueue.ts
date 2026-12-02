@@ -123,6 +123,29 @@ export async function getReviewBudget(
   return db.read((tx) => computeBudget(tx, options));
 }
 
+export interface TodayPlan {
+  /** 今天会出的到期卡 */
+  due: number;
+  /** 今天会出的新卡 */
+  newCards: number;
+  total: number;
+}
+
+/** 「开始训练」今天实际会拿到多少张：与 getReviewQueue 的取卡规则一致。 */
+export async function getTodayPlan(
+  db: AppDatabase,
+  options: ReviewQueueOptions,
+): Promise<TodayPlan> {
+  return db.read(async (tx) => {
+    const budget = await computeBudget(tx, options);
+    const due = Math.min(budget.dueCount, budget.remainingReviews);
+    const newRoom = Math.max(0, budget.newLimit - budget.newLearned);
+    const reviewLeft = Math.max(0, budget.remainingReviews - due);
+    const newCards = Math.min(budget.newPoolCount, newRoom, reviewLeft);
+    return { due, newCards, total: due + newCards };
+  });
+}
+
 /**
  * 复习优先：到期卡先取，剩余额度补入池内未学卡。
  * 每天最多学「每天新学」张新卡，前一天没学完的顺延、不叠加；

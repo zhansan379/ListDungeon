@@ -12,10 +12,7 @@ import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { DeckSummary } from '@/data/services/skillService';
-import {
-  getReviewBudget,
-  type ReviewBudget,
-} from '@/data/services/reviewQueue';
+import { getTodayPlan, type TodayPlan } from '@/data/services/reviewQueue';
 import { localDate } from '@/domain/time';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
@@ -47,11 +44,14 @@ const filteredDecks = computed(() => {
 const dueTotal = computed(() =>
   decks.value.reduce((sum, item) => sum + item.dueCount + item.newCount, 0),
 );
-const reviewBudget = ref<ReviewBudget | null>(null);
+const todayPlan = ref<TodayPlan | null>(null);
 let budgetLoadedAt = 0;
-const reviewUsageText = computed(() =>
-  reviewBudget.value
-    ? `今日复习 ${reviewBudget.value.reviewed}/${reviewBudget.value.reviewLimit}`
+const pendingTotal = computed(() =>
+  todayPlan.value ? todayPlan.value.total : dueTotal.value,
+);
+const planText = computed(() =>
+  todayPlan.value
+    ? `复习 ${todayPlan.value.due} · 新卡 ${todayPlan.value.newCards}`
     : '',
 );
 
@@ -59,13 +59,13 @@ async function loadBudget(): Promise<void> {
   try {
     const db = await getDatabase();
     const now = Date.now();
-    reviewBudget.value = await getReviewBudget(db, {
+    todayPlan.value = await getTodayPlan(db, {
       now,
       today: localDate(now, getTimeZone()),
     });
     budgetLoadedAt = Date.now();
   } catch {
-    reviewBudget.value = null;
+    todayPlan.value = null;
   }
 }
 
@@ -214,11 +214,9 @@ onShow(() => {
       <view class="train-top">
         <view class="train-copy">
           <text class="train-label">今日训练</text>
-          <text v-if="reviewUsageText" class="train-meta">{{
-            reviewUsageText
-          }}</text>
+          <text v-if="planText" class="train-meta">{{ planText }}</text>
         </view>
-        <view class="train-big"> {{ dueTotal }}<text>张待训练</text> </view>
+        <view class="train-big"> {{ pendingTotal }}<text>张待训练</text> </view>
       </view>
       <PixelButton block @click="startToday">开始训练</PixelButton>
     </view>
