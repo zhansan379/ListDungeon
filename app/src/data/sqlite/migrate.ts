@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -333,6 +333,28 @@ export async function migrate(raw: RawSql): Promise<void> {
          ON task(status, quadrant, sort_order)`,
     );
     await writeVersion(raw, 17);
+  }
+
+  if (current < 18) {
+    // v18：技能系分组。deck.group_id 为空表示未分组。
+    await raw.exec(
+      `CREATE TABLE IF NOT EXISTS deck_group (
+         id         TEXT PRIMARY KEY,
+         name       TEXT NOT NULL,
+         sort_order INTEGER NOT NULL DEFAULT 0,
+         created_at INTEGER NOT NULL,
+         updated_at INTEGER NOT NULL,
+         updated_by TEXT NOT NULL,
+         deleted_at INTEGER,
+         rev        INTEGER NOT NULL DEFAULT 1
+       )`,
+    );
+    await addColumnIfMissing(raw, 'deck', 'group_id', 'TEXT');
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_deck_group_order
+         ON deck(group_id, sort_order)`,
+    );
+    await writeVersion(raw, 18);
   }
 }
 

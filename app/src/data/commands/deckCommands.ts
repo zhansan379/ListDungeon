@@ -7,6 +7,7 @@ import { enqueue, type CommandContext } from './common';
 export interface CreateDeckInput {
   name: string;
   parentId?: string | null;
+  groupId?: string | null;
   builtinId?: string | null;
   builtinVersion?: number;
 }
@@ -23,6 +24,7 @@ export async function createDeck(
     id: ctx.newId(ctx.now),
     name,
     parent_id: input.parentId ?? null,
+    group_id: input.groupId ?? null,
     builtin_id: input.builtinId ?? null,
     builtin_version: input.builtinVersion ?? 0,
     sort_order: 0,
@@ -54,13 +56,14 @@ export async function createDeck(
 
     await tx.exec(
       `INSERT INTO deck (
-         id, name, parent_id, builtin_id, builtin_version,
+         id, name, parent_id, group_id, builtin_id, builtin_version,
          sort_order, created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         row.id,
         row.name,
         row.parent_id,
+        row.group_id,
         row.builtin_id,
         row.builtin_version,
         row.sort_order,

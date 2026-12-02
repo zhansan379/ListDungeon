@@ -4,22 +4,28 @@ import {
   createCard,
   createDeck,
   createDeckFromBuiltin,
+  createDeckGroup,
   deleteChapter,
   deleteDeck,
+  deleteDeckGroup,
+  moveDeckToGroup,
+  renameDeckGroup,
   reorderCards,
   reorderChapters,
+  reorderDeckGroups,
   reorderDecks,
   setCardsStudyPool as setCardsStudyPoolCommand,
   setDeckBuiltinSource,
   toggleCardFavorite,
   updateDeck,
 } from '@/data/commands/skillCommands';
-import type { DeckRow } from '@/data/rows';
+import type { DeckGroupRow, DeckRow } from '@/data/rows';
 import type { LevelInfo } from '@/domain/types';
 import type { BuiltinDeck } from '@/data/builtinDecks';
 import { BUILTIN_DECK_META } from '@/data/builtinDeckMeta';
 import {
   getDeckDetail,
+  listDeckGroups,
   listDeckSummaries,
   type CardWithState,
   type DeckSummary,
@@ -38,6 +44,7 @@ const SHOW_REFRESH_MS = 20_000;
 export const useSkillStore = defineStore('skill', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const decks = ref<DeckSummary[]>([]);
+  const groups = ref<DeckGroupRow[]>([]);
   const deck = ref<DeckRow | null>(null);
   const deckXP = ref(0);
   const deckLevel = ref<LevelInfo | null>(null);
@@ -112,6 +119,7 @@ export const useSkillStore = defineStore('skill', () => {
       const database = await ensureDb();
       await backfillBuiltinSources(database);
       decks.value = await listDeckSummaries(database, Date.now());
+      groups.value = await listDeckGroups(database);
       loaded = true;
       refreshedAt = Date.now();
     } catch (errorValue) {
@@ -294,6 +302,101 @@ export const useSkillStore = defineStore('skill', () => {
     try {
       const database = await ensureDb();
       await reorderDecks(database, makeCommandContext(), orderedIds);
+      await loadDecks();
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function addGroup(name: string): Promise<string | null> {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      const group = await createDeckGroup(database, makeCommandContext(), {
+        name: trimmed,
+      });
+      await loadDecks();
+      return group.id;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return null;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function renameGroup(groupId: string, name: string): Promise<boolean> {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await renameDeckGroup(database, makeCommandContext(), {
+        groupId,
+        name: trimmed,
+      });
+      await loadDecks();
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function removeGroup(groupId: string): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await deleteDeckGroup(database, makeCommandContext(), groupId);
+      await loadDecks();
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function moveDeckIntoGroup(
+    deckId: string,
+    groupId: string | null,
+  ): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await moveDeckToGroup(database, makeCommandContext(), {
+        deckId,
+        groupId,
+      });
+      await loadDecks();
+      return true;
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+      return false;
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  async function reorderGroupItems(orderedIds: string[]): Promise<boolean> {
+    busy.value = true;
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await reorderDeckGroups(database, makeCommandContext(), orderedIds);
       await loadDecks();
       return true;
     } catch (errorValue) {
@@ -618,6 +721,7 @@ export const useSkillStore = defineStore('skill', () => {
 
   return {
     decks,
+    groups,
     deck,
     deckXP,
     deckLevel,
@@ -638,6 +742,11 @@ export const useSkillStore = defineStore('skill', () => {
     reorderDeckItems,
     reorderCardsInSection,
     reorderChapterItems,
+    addGroup,
+    renameGroup,
+    removeGroup,
+    moveDeckIntoGroup,
+    reorderGroupItems,
     setCardsStudyPool,
     createEmptyDeck,
     addBuiltinDeck,

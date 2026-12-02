@@ -76,6 +76,12 @@
       }
     },
     {
+      "path": "pages/skill/groups",
+      "style": {
+        "navigationBarTitleText": "分组管理"
+      }
+    },
+    {
       "path": "pages/skill/favorites",
       "style": {
         "navigationBarTitleText": "收藏夹"

@@ -196,10 +196,22 @@ CREATE TABLE task_step (
 CREATE INDEX ix_task_step ON task_step(task_id, sort_order);
 
 -- 技能系（牌组；章节也是 deck，parent_id 指向技能系）
+CREATE TABLE deck_group (                     -- v18：技能系分组
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL,
+  deleted_at INTEGER,
+  rev        INTEGER NOT NULL DEFAULT 1
+);
+
 CREATE TABLE deck (
   id                   TEXT PRIMARY KEY,
   name                 TEXT NOT NULL,
   parent_id            TEXT,                    -- 章节时指向所属技能系
+  group_id             TEXT,                    -- v18：所属分组；NULL = 未分组
   builtin_id           TEXT,                    -- 内置技能系来源 ID
   builtin_version      INTEGER NOT NULL DEFAULT 0,
   sort_order           INTEGER NOT NULL DEFAULT 0,
@@ -209,6 +221,7 @@ CREATE TABLE deck (
   deleted_at           INTEGER,
   rev                  INTEGER NOT NULL DEFAULT 1
 );
+CREATE INDEX ix_deck_group_order ON deck(group_id, sort_order); -- v18
 
 -- 卡片
 CREATE TABLE card (

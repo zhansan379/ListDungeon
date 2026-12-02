@@ -1,7 +1,13 @@
 import { levelFromTotalXP } from '../../domain/level';
 import type { LevelInfo } from '../../domain/types';
 import { getMetaNumber } from '../commands/common';
-import type { CardRow, DeckRow, MemoryStateRow, ReviewRow } from '../rows';
+import type {
+  CardRow,
+  DeckGroupRow,
+  DeckRow,
+  MemoryStateRow,
+  ReviewRow,
+} from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
 
 export interface DeckSummary {
@@ -60,6 +66,16 @@ export async function getStudyQuota(
     );
     return { limit, used: Number(row?.n ?? 0) };
   });
+}
+
+export async function listDeckGroups(db: AppDatabase): Promise<DeckGroupRow[]> {
+  return db.read((tx) =>
+    tx.all<DeckGroupRow>(
+      `SELECT * FROM deck_group
+       WHERE deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, rowid ASC`,
+    ),
+  );
 }
 
 export async function listDeckSummaries(

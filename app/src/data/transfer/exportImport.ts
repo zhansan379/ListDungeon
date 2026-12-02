@@ -4,6 +4,7 @@ import type { RawSql } from '../driver';
 import type {
   ActionEventRow,
   CardRow,
+  DeckGroupRow,
   DeckRow,
   MemoryStateRow,
   ReviewRow,
@@ -24,6 +25,7 @@ export interface ExportBundle {
     task: TaskRow[];
     taskCompletion: TaskCompletionRow[];
     taskStep: TaskStepRow[];
+    deckGroup: DeckGroupRow[];
     deck: DeckRow[];
     card: CardRow[];
     memoryState: MemoryStateRow[];
@@ -57,6 +59,9 @@ export async function exportBundle(
       ),
       taskStep: await tx.all<TaskStepRow>(
         'SELECT * FROM task_step ORDER BY task_id ASC, sort_order ASC',
+      ),
+      deckGroup: await tx.all<DeckGroupRow>(
+        'SELECT * FROM deck_group ORDER BY created_at ASC',
       ),
       deck: await tx.all<DeckRow>('SELECT * FROM deck ORDER BY created_at ASC'),
       card: await tx.all<CardRow>('SELECT * FROM card ORDER BY created_at ASC'),
@@ -98,6 +103,7 @@ export function parseBundle(json: string): ExportBundle {
     'task',
     'taskCompletion',
     'taskStep',
+    'deckGroup',
     'deck',
     'card',
     'memoryState',
@@ -122,7 +128,7 @@ interface VersionedRow {
 
 async function localWins(
   tx: RawSql,
-  table: 'task' | 'task_step' | 'deck' | 'card',
+  table: 'task' | 'task_step' | 'deck_group' | 'deck' | 'card',
   row: VersionedRow,
 ): Promise<boolean> {
   const local = await tx.get<{ updated_at: number; updated_by: string }>(
@@ -352,17 +358,38 @@ async function importEntities(
     updated += 1;
   }
 
+  for (const group of data.deckGroup ?? []) {
+    if (await localWins(tx, 'deck_group', group)) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO deck_group (
+         id, name, sort_order, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?)`,
+      [
+        group.id,
+        group.name,
+        group.sort_order,
+        group.created_at,
+        group.updated_at,
+        group.updated_by,
+        group.deleted_at,
+        group.rev,
+      ],
+    );
+    updated += 1;
+  }
+
   for (const deck of data.deck ?? []) {
     if (await localWins(tx, 'deck', deck)) continue;
     await tx.exec(
       `INSERT OR REPLACE INTO deck (
-         id, name, parent_id, builtin_id, builtin_version,
+         id, name, parent_id, group_id, builtin_id, builtin_version,
          sort_order, created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         deck.id,
         deck.name,
         deck.parent_id,
+        deck.group_id ?? null,
         deck.builtin_id ?? null,
         deck.builtin_version ?? 0,
         deck.sort_order,
@@ -475,6 +502,7 @@ export async function importBundle(
       await tx.exec('DELETE FROM task_step');
       await tx.exec('DELETE FROM card');
       await tx.exec('DELETE FROM deck');
+      await tx.exec('DELETE FROM deck_group');
       await tx.exec('DELETE FROM task');
       await tx.exec('DELETE FROM outbox');
       await tx.exec('DELETE FROM daily_stat');

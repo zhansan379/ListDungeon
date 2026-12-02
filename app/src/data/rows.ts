@@ -42,10 +42,23 @@ export interface TaskStepRow {
   rev: number;
 }
 
+export interface DeckGroupRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
 export interface DeckRow {
   id: string;
   name: string;
   parent_id: string | null;
+  /** 分组 id；NULL = 未分组 */
+  group_id: string | null;
   /** 内置技能系来源 ID；用户自建为 null */
   builtin_id: string | null;
   /** 导入时的内置内容版本 */

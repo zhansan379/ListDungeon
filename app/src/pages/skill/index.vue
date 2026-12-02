@@ -23,23 +23,51 @@ import { confirmModal } from '@/utils/confirm';
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const skill = useSkillStore();
-const { decks, loading, error, busy } = storeToRefs(skill);
+const { decks, groups, loading, error, busy } = storeToRefs(skill);
 
 const query = ref('');
 const showCreate = ref(false);
 const showRename = ref(false);
 const showDeckActions = ref(false);
+const showMoveSheet = ref(false);
+const showGroupCreate = ref(false);
 const actionDeck = ref<DeckSummary | null>(null);
+const moveDeck = ref<DeckSummary | null>(null);
+const pendingGroupDeckId = ref('');
+const groupNameInput = ref('');
+const activeGroup = ref('all');
 const renameId = ref('');
 const renameName = ref('');
 
-const filteredDecks = computed(() => {
-  const keyword = query.value.trim().toLowerCase();
-  if (!keyword) return decks.value;
-  return decks.value.filter((item) =>
-    item.deck.name.toLowerCase().includes(keyword),
-  );
+const searching = computed(() => query.value.trim() !== '');
+
+/** 分组标签：全部 + 各分组；有未分组技能系时追加「未分组」 */
+const groupTabs = computed(() => {
+  const tabs = [
+    { key: 'all', label: '全部', count: decks.value.length },
+    ...groups.value.map((group) => ({
+      key: group.id,
+      label: group.name,
+      count: decks.value.filter((item) => item.deck.group_id === group.id)
+        .length,
+    })),
+  ];
+  const ungrouped = decks.value.filter(
+    (item) =>
+      !item.deck.group_id ||
+      !groups.value.some((group) => group.id === item.deck.group_id),
+  ).length;
+  if (groups.value.length > 0 && ungrouped > 0) {
+    tabs.push({ key: '__ungrouped', label: '未分组', count: ungrouped });
+  }
+  return tabs;
 });
+
+const activeTab = computed(() =>
+  groupTabs.value.some((tab) => tab.key === activeGroup.value)
+    ? activeGroup.value
+    : 'all',
+);
 
 const dueTotal = computed(() =>
   decks.value.reduce((sum, item) => sum + item.dueCount + item.newCount, 0),
@@ -85,20 +113,71 @@ const {
   onMouseDown,
 } = useDragReorder({
   rowSelector: '.deck-card',
-  ids: () =>
-    query.value.trim() ? [] : decks.value.map((item) => item.deck.id),
+  ids: () => (searching.value ? [] : visibleDeckIds()),
   commit: (ids) => skill.reorderDeckItems(ids),
   gap: 8,
 });
 
-const displayDecks = computed(() => {
-  if (query.value.trim()) return filteredDecks.value;
+function visibleDeckIds(): string[] {
+  return visibleItems.value.map((item) => item.deck.id);
+}
+
+/** 分组顺序 + 组内顺序的扁平列表；拖拽后按临时顺序渲染 */
+const orderedDecks = computed<DeckSummary[]>(() => {
+  const keyword = query.value.trim().toLowerCase();
   const order = dragOrder.value;
-  if (!order) return filteredDecks.value;
-  const byId = new Map(filteredDecks.value.map((item) => [item.deck.id, item]));
-  return order
-    .map((id) => byId.get(id))
-    .filter((item): item is DeckSummary => Boolean(item));
+  const base: DeckSummary[] = [];
+  const seen = new Set<string>();
+
+  if (!keyword && order) {
+    for (const id of order) {
+      const item = decks.value.find((entry) => entry.deck.id === id);
+      if (item && !seen.has(id)) {
+        base.push(item);
+        seen.add(id);
+      }
+    }
+  }
+  for (const item of decks.value) {
+    if (!seen.has(item.deck.id)) base.push(item);
+  }
+
+  const groupIds = new Set(groups.value.map((group) => group.id));
+  const byGroup = new Map<string, DeckSummary[]>();
+  const ungrouped: DeckSummary[] = [];
+
+  for (const item of base) {
+    if (keyword && !item.deck.name.toLowerCase().includes(keyword)) continue;
+    const groupId = item.deck.group_id;
+    if (groupId && groupIds.has(groupId)) {
+      const list = byGroup.get(groupId);
+      if (list) list.push(item);
+      else byGroup.set(groupId, [item]);
+    } else {
+      ungrouped.push(item);
+    }
+  }
+
+  const result: DeckSummary[] = [];
+  for (const group of groups.value) {
+    result.push(...(byGroup.get(group.id) ?? []));
+  }
+  result.push(...ungrouped);
+  return result;
+});
+
+const visibleItems = computed<DeckSummary[]>(() => {
+  if (searching.value) return orderedDecks.value;
+  const key = activeTab.value;
+  if (key === 'all') return orderedDecks.value;
+  if (key === '__ungrouped') {
+    return orderedDecks.value.filter(
+      (item) =>
+        !item.deck.group_id ||
+        !groups.value.some((group) => group.id === item.deck.group_id),
+    );
+  }
+  return orderedDecks.value.filter((item) => item.deck.group_id === key);
 });
 
 function noop(): void {}
@@ -144,8 +223,21 @@ function openDeckActions(item: DeckSummary): void {
 
 const deckActionItems: ActionSheetItem[] = [
   { key: 'rename', label: '重命名' },
+  { key: 'move', label: '移动到分组' },
   { key: 'delete', label: '删除技能系', danger: true },
 ];
+
+const moveItems = computed<ActionSheetItem[]>(() => {
+  const items: ActionSheetItem[] = groups.value.map((group) => ({
+    key: `group:${group.id}`,
+    label: group.name,
+  }));
+  items.push({ key: 'new', label: '新建分组…' });
+  if (moveDeck.value?.deck.group_id) {
+    items.push({ key: 'none', label: '移出分组' });
+  }
+  return items;
+});
 
 const createItems: ActionSheetItem[] = [
   { key: 'empty', label: '新建技能系' },
@@ -154,7 +246,53 @@ const createItems: ActionSheetItem[] = [
 
 function onDeckAction(key: string): void {
   if (key === 'rename') renameAction();
+  else if (key === 'move') openMoveSheet();
   else if (key === 'delete') deleteAction();
+}
+
+function openGroups(): void {
+  uni.navigateTo({ url: '/pages/skill/groups' });
+}
+
+function openMoveSheet(): void {
+  const item = actionDeck.value;
+  if (!item) return;
+  moveDeck.value = item;
+  showDeckActions.value = false;
+  showMoveSheet.value = true;
+}
+
+async function onMoveSelect(key: string): Promise<void> {
+  const item = moveDeck.value;
+  showMoveSheet.value = false;
+  if (!item) return;
+
+  if (key === 'none') {
+    await skill.moveDeckIntoGroup(item.deck.id, null);
+    return;
+  }
+  if (key === 'new') {
+    pendingGroupDeckId.value = item.deck.id;
+    groupNameInput.value = '';
+    showGroupCreate.value = true;
+    return;
+  }
+  if (key.startsWith('group:')) {
+    await skill.moveDeckIntoGroup(item.deck.id, key.slice('group:'.length));
+  }
+}
+
+async function submitGroupCreate(): Promise<void> {
+  const name = groupNameInput.value.trim();
+  if (!name) return;
+  const groupId = await skill.addGroup(name);
+  if (!groupId) return;
+
+  const deckId = pendingGroupDeckId.value;
+  showGroupCreate.value = false;
+  groupNameInput.value = '';
+  pendingGroupDeckId.value = '';
+  if (deckId) await skill.moveDeckIntoGroup(deckId, groupId);
 }
 
 function onCreateSelect(key: string): void {
@@ -236,9 +374,28 @@ onShow(() => {
     <view class="list-head">
       <text class="list-label">我的技能系</text>
       <view class="head-actions">
+        <view class="head-btn" @click="openGroups">≡ 分组</view>
         <view class="head-btn" @click="openFavorites">★ 收藏夹</view>
       </view>
     </view>
+
+    <scroll-view
+      v-if="groups.length > 0 && !searching"
+      scroll-x
+      class="group-tabs"
+      :show-scrollbar="false"
+    >
+      <view
+        v-for="tab in groupTabs"
+        :key="tab.key"
+        class="group-tab"
+        :class="{ 'is-active': activeTab === tab.key }"
+        @click="activeGroup = tab.key"
+      >
+        <text class="group-tab-label">{{ tab.label }}</text>
+        <text class="group-tab-count">{{ tab.count }}</text>
+      </view>
+    </scroll-view>
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
@@ -251,7 +408,7 @@ onShow(() => {
 
     <view v-else class="deck-list">
       <view
-        v-for="item in displayDecks"
+        v-for="item in visibleItems"
         :key="item.deck.id"
         class="deck-card"
         :class="{ 'is-dragging': draggingId === item.deck.id }"
@@ -291,9 +448,13 @@ onShow(() => {
         </view>
       </view>
 
-      <view v-if="filteredDecks.length === 0" class="empty-small">
+      <view v-if="visibleItems.length === 0" class="empty-small">
         {{
-          decks.length === 0 ? '还没有技能系，先建一个。' : '没有匹配的技能系。'
+          decks.length === 0
+            ? '还没有技能系，先建一个。'
+            : searching
+              ? '没有匹配的技能系。'
+              : '这个分组还没有技能系。'
         }}
       </view>
     </view>
@@ -327,6 +488,36 @@ onShow(() => {
       @select="onDeckAction"
       @close="showDeckActions = false"
     />
+
+    <ActionSheet
+      :visible="showMoveSheet"
+      :items="moveItems"
+      @select="onMoveSelect"
+      @close="showMoveSheet = false"
+    />
+
+    <PixelModal
+      :visible="showGroupCreate"
+      title="新建分组"
+      @close="showGroupCreate = false"
+    >
+      <PixelInput
+        v-model="groupNameInput"
+        placeholder="分组名称，例如：Java"
+        :maxlength="20"
+        @confirm="submitGroupCreate"
+      />
+      <view class="modal-actions">
+        <PixelButton variant="ghost" @click="showGroupCreate = false"
+          >取消</PixelButton
+        >
+        <PixelButton
+          :disabled="!groupNameInput.trim() || busy"
+          @click="submitGroupCreate"
+          >保存</PixelButton
+        >
+      </view>
+    </PixelModal>
 
     <ActionSheet
       :visible="showCreate"
@@ -453,6 +644,43 @@ onShow(() => {
   font-weight: 600;
   letter-spacing: 1px;
   color: var(--ld-text-soft);
+}
+
+.group-tabs {
+  width: 100%;
+  height: 34px;
+  margin-top: 10px;
+  white-space: nowrap;
+}
+
+.group-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 4px 10px;
+  margin-right: 6px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-text);
+  background-color: var(--ld-panel);
+  border: 1px solid var(--ld-line);
+  border-radius: var(--ld-radius);
+}
+
+.group-tab.is-active {
+  font-weight: 700;
+  color: var(--ld-on-accent);
+  background-color: var(--ld-accent);
+  border-color: var(--ld-stroke);
+}
+
+.group-tab-count {
+  font-size: var(--ld-fs-micro);
+  color: var(--ld-muted);
+}
+
+.group-tab.is-active .group-tab-count {
+  color: inherit;
+  opacity: 0.7;
 }
 
 .head-actions {

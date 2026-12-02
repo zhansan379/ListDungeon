@@ -4,5 +4,6 @@
  * 这里保留 barrel 以避免调用方大范围改 import。
  */
 export * from './deckCommands';
+export * from './groupCommands';
 export * from './cardCommands';
 export * from './reviewCommands';
