@@ -13,6 +13,7 @@ import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ImageViewer from '@/components/flash/ImageViewer.vue';
 import type { ReviewQueueItem } from '@/data/services/reviewQueue';
 import type { Rating } from '@/domain/types';
+import { vibrateShort } from '@/platform/feedback';
 import {
   SWIPE_AXIS_SLOP,
   actionForSwipe,
@@ -22,7 +23,6 @@ import {
   swipePassed,
   swipeProgress,
   swipeRotation,
-  verticalSwipeAllowed,
   type SwipeAction,
   type SwipeDirection,
 } from '@/composables/cardSwipe';
@@ -51,9 +51,6 @@ const exitX = ref(0);
 const exitY = ref(0);
 const exitRotate = ref(0);
 const locked = ref(false);
-const scrollTop = ref(0);
-/** -1 表示内容高度还没测出来，纵向手势先不接管 */
-const maxScroll = ref(-1);
 const stackWidth = ref(320);
 const stackHeight = ref(440);
 
@@ -68,24 +65,25 @@ interface GestureState {
   lastY: number;
   startAt: number;
   samples: Array<{ x: number; y: number; t: number }>;
-  dragging: boolean;
+  /** 长按成功、可以拖动 */
+  armed: boolean;
+  /** 长按前就滑动了，这一下交给 scroll-view */
   canceled: boolean;
-  isTouch: boolean;
-  scrollTop: number;
-  maxScroll: number;
 }
+
+const TOUCH_PRESS_MS = 350;
+const MOUSE_PRESS_MS = 280;
 
 let gesture: GestureState | null = null;
 let lastTap = 0;
 let lastTouchAt = 0;
+let pressTimer: ReturnType<typeof setTimeout> | undefined;
 let springTimer: ReturnType<typeof setTimeout> | undefined;
 let measureTimer: ReturnType<typeof setTimeout> | undefined;
-let measureTimerLate: ReturnType<typeof setTimeout> | undefined;
 let exitTimer: ReturnType<typeof setTimeout> | undefined;
 let safetyTimer: ReturnType<typeof setTimeout> | undefined;
 let busyTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingId = '';
-let measured = false;
 
 const swipeColors: Record<SwipeDirection, string> = {
   right: 'var(--ld-success)',
@@ -196,58 +194,55 @@ function speedOf(state: GestureState): number {
   );
 }
 
-function measure(): void {
+function measureStack(): void {
   const query = uni.createSelectorQuery().in(instance?.proxy as any);
-  query.select('.review-card-scroll').boundingClientRect();
-  query.select('.review-card-content').boundingClientRect();
   query.select('.review-card-stack').boundingClientRect();
   query.exec((result) => {
-    const scroller = result?.[0] as { height?: number } | null;
-    const content = result?.[1] as { height?: number } | null;
-    const stack = result?.[2] as { width?: number; height?: number } | null;
-    if (stack) {
-      if (Number(stack.width) > 0) stackWidth.value = Number(stack.width);
-      if (Number(stack.height) > 0) stackHeight.value = Number(stack.height);
-    }
-    if (scroller && content) {
-      maxScroll.value = Math.max(
-        0,
-        Number(content.height ?? 0) - Number(scroller.height ?? 0),
-      );
-      measured = true;
-    }
+    const stack = result?.[0] as { width?: number; height?: number } | null;
+    if (!stack) return;
+    if (Number(stack.width) > 0) stackWidth.value = Number(stack.width);
+    if (Number(stack.height) > 0) stackHeight.value = Number(stack.height);
   });
 }
 
-function scheduleMeasure(): void {
+function scheduleMeasureStack(): void {
   if (measureTimer) clearTimeout(measureTimer);
-  if (measureTimerLate) clearTimeout(measureTimerLate);
-  measured = false;
   measureTimer = setTimeout(() => {
-    void nextTick(() => measure());
+    void nextTick(() => measureStack());
   }, 60);
-  measureTimerLate = setTimeout(() => {
-    measure();
-    // 尺寸查询失败时兜底放开纵向手势，避免下滑跳过完全失效
-    measureTimerLate = setTimeout(() => {
-      if (!measured && maxScroll.value < 0) maxScroll.value = 0;
-    }, 160);
-  }, 460);
 }
 
-function onScroll(event: any): void {
-  const detail = event?.detail;
-  if (!detail) return;
-  if (typeof detail.scrollTop === 'number') scrollTop.value = detail.scrollTop;
-  const scrollHeight = Number(detail.scrollHeight);
-  const clientHeight = Number(detail.clientHeight);
-  if (scrollHeight > 0 && clientHeight > 0) {
-    maxScroll.value = Math.max(0, scrollHeight - clientHeight);
+function clearPressTimer(): void {
+  if (pressTimer) {
+    clearTimeout(pressTimer);
+    pressTimer = undefined;
   }
+}
+
+function armGesture(): void {
+  pressTimer = undefined;
+  const state = gesture;
+  if (!state || state.armed || state.canceled) return;
+  if (
+    swipeDistance(state.lastX - state.startX, state.lastY - state.startY) >
+    SWIPE_AXIS_SLOP
+  ) {
+    return;
+  }
+  state.armed = true;
+  // 从长按确认的位置开始算位移，避免确认前的小抖动让卡片跳一下
+  state.startX = state.lastX;
+  state.startY = state.lastY;
+  state.samples = [{ x: state.lastX, y: state.lastY, t: Date.now() }];
+  lastTap = 0;
+  phase.value = 'drag';
+  locked.value = true;
+  vibrateShort();
 }
 
 function startGesture(x: number, y: number, isTouch: boolean): void {
   if (phase.value !== 'idle' || props.busy) return;
+  clearPressTimer();
   const now = Date.now();
   if (isTouch) lastTouchAt = now;
   gesture = {
@@ -256,59 +251,48 @@ function startGesture(x: number, y: number, isTouch: boolean): void {
     lastX: x,
     lastY: y,
     startAt: now,
-    samples: [{ x, y, t: now }],
-    dragging: false,
+    samples: [],
+    armed: false,
     canceled: false,
-    isTouch,
-    scrollTop: scrollTop.value,
-    maxScroll: maxScroll.value,
   };
+  pressTimer = setTimeout(
+    armGesture,
+    isTouch ? TOUCH_PRESS_MS : MOUSE_PRESS_MS,
+  );
 }
 
 function moveGesture(x: number, y: number): void {
   const state = gesture;
   if (!state || state.canceled) return;
 
-  const now = Date.now();
   state.lastX = x;
   state.lastY = y;
+
+  if (!state.armed) {
+    if (swipeDistance(x - state.startX, y - state.startY) > SWIPE_AXIS_SLOP) {
+      // 长按还没成立就滑动了：交给 scroll-view 滚动，不抢手势
+      state.canceled = true;
+      clearPressTimer();
+    }
+    return;
+  }
+
+  const now = Date.now();
   state.samples.push({ x, y, t: now });
   if (state.samples.length > 8) state.samples.shift();
 
-  const dx = x - state.startX;
-  const dy = y - state.startY;
-
-  if (!state.dragging) {
-    if (Math.abs(dx) < SWIPE_AXIS_SLOP && Math.abs(dy) < SWIPE_AXIS_SLOP) {
-      return;
-    }
-    const dir = decideSwipeDirection(dx, dy);
-    if (!dir) return;
-    if (
-      state.isTouch &&
-      !verticalSwipeAllowed(dir, state.scrollTop, state.maxScroll)
-    ) {
-      // 纵向还能滚，这一下交给 scroll-view，不要抢
-      state.canceled = true;
-      return;
-    }
-    state.dragging = true;
-    lastTap = 0;
-    phase.value = 'drag';
-    locked.value = true;
-  }
-
-  dragX.value = dx;
-  dragY.value = dy;
+  dragX.value = x - state.startX;
+  dragY.value = y - state.startY;
 }
 
 function finishGesture(): void {
+  clearPressTimer();
   const state = gesture;
   if (!state) return;
   gesture = null;
   if (state.canceled) return;
 
-  if (!state.dragging) {
+  if (!state.armed) {
     const moved = swipeDistance(
       state.lastX - state.startX,
       state.lastY - state.startY,
@@ -382,12 +366,9 @@ function resetAfterAdvance(): void {
   exitY.value = 0;
   exitRotate.value = 0;
   locked.value = false;
-  scrollTop.value = 0;
-  maxScroll.value = -1;
   viewerVisible.value = false;
   pendingId = '';
-  void nextTick(() => measure());
-  scheduleMeasure();
+  scheduleMeasureStack();
 }
 
 function flyOut(
@@ -441,7 +422,7 @@ function onTouchMove(event: any): void {
     Number(touch.clientX ?? touch.pageX ?? 0),
     Number(touch.clientY ?? touch.pageY ?? 0),
   );
-  if (gesture?.dragging && event?.cancelable !== false) {
+  if (gesture?.armed && event?.cancelable !== false) {
     event?.preventDefault?.();
   }
 }
@@ -451,7 +432,8 @@ function onTouchEnd(): void {
 }
 
 function onTouchCancel(): void {
-  if (gesture?.dragging) springBack();
+  clearPressTimer();
+  if (gesture?.armed) springBack();
   gesture = null;
 }
 
@@ -468,7 +450,7 @@ function onMouseDown(event: MouseEvent): void {
 function onWindowMouseMove(event: MouseEvent): void {
   if (!gesture) return;
   moveGesture(event.clientX, event.clientY);
-  if (gesture.dragging) event.preventDefault();
+  if (gesture.armed) event.preventDefault();
 }
 
 function onWindowMouseUp(): void {
@@ -490,26 +472,9 @@ watch(
   },
 );
 
-watch(
-  () => props.revealed,
-  () => {
-    // 答案展开/收起都会改变内容高度，先同步测一次再允许纵向评分
-    maxScroll.value = -1;
-    void nextTick(() => measure());
-    scheduleMeasure();
-  },
-);
-
 watch(phase, (value) => {
   emit('lock', value !== 'idle');
 });
-
-watch(
-  () => [props.current.card.front, props.current.card.back],
-  () => {
-    scheduleMeasure();
-  },
-);
 
 watch(
   () => props.busy,
@@ -527,10 +492,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  clearPressTimer();
   clearSpringTimer();
   clearExitTimers();
   if (measureTimer) clearTimeout(measureTimer);
-  if (measureTimerLate) clearTimeout(measureTimerLate);
   if (busyTimer) clearTimeout(busyTimer);
   gesture = null;
   // #ifdef H5
@@ -541,7 +506,7 @@ onBeforeUnmount(() => {
 
 onMounted(() => {
   emit('lock', false);
-  scheduleMeasure();
+  scheduleMeasureStack();
 });
 </script>
 
@@ -587,7 +552,6 @@ onMounted(() => {
         class="review-card-scroll"
         scroll-y
         :show-scrollbar="false"
-        @scroll="onScroll"
         @touchstart="onTouchStart"
         @touchmove="onTouchMove"
         @touchend="onTouchEnd"
@@ -654,7 +618,6 @@ onMounted(() => {
 
 .review-card-main {
   z-index: 3;
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -669,7 +632,6 @@ onMounted(() => {
 
 .review-card-scroll {
   height: 100%;
-  touch-action: pan-y;
 }
 
 .review-card-content {

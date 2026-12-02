@@ -8,7 +8,6 @@ import {
   swipePassed,
   swipeProgress,
   swipeRotation,
-  verticalSwipeAllowed,
 } from '../src/composables/cardSwipe';
 
 describe('card swipe direction', () => {
@@ -77,38 +76,6 @@ describe('card swipe action mapping', () => {
     expect(actionForSwipe('left', true)).toBe('again');
     expect(actionForSwipe('up', true)).toBe('hard');
     expect(actionForSwipe('down', true)).toBe('skip');
-  });
-});
-
-describe('vertical swipe gate', () => {
-  it('滚到底才允许上滑评分', () => {
-    expect(verticalSwipeAllowed('up', 0, 120)).toBe(false);
-    expect(verticalSwipeAllowed('up', 60, 120)).toBe(false);
-    expect(verticalSwipeAllowed('up', 120, 120)).toBe(true);
-  });
-
-  it('滚到顶才允许下滑跳过', () => {
-    expect(verticalSwipeAllowed('down', 0, 120)).toBe(true);
-    expect(verticalSwipeAllowed('down', 60, 120)).toBe(false);
-    expect(verticalSwipeAllowed('down', 120, 120)).toBe(false);
-  });
-
-  it('内容不需要滚动时上下都可以触发', () => {
-    expect(verticalSwipeAllowed('up', 0, 0)).toBe(true);
-    expect(verticalSwipeAllowed('down', 0, 0)).toBe(true);
-    expect(verticalSwipeAllowed('up', 0, 2)).toBe(true);
-  });
-
-  it('内容高度未知时先不接管纵向手势', () => {
-    expect(verticalSwipeAllowed('up', 0, -1)).toBe(false);
-    expect(verticalSwipeAllowed('down', 0, -1)).toBe(false);
-    expect(verticalSwipeAllowed('left', 0, -1)).toBe(true);
-  });
-
-  it('横向手势不受滚动位置限制', () => {
-    expect(verticalSwipeAllowed('left', 50, 120)).toBe(true);
-    expect(verticalSwipeAllowed('right', 50, 120)).toBe(true);
-    expect(verticalSwipeAllowed('', 50, 120)).toBe(true);
   });
 });
 

@@ -69,24 +69,6 @@ export function actionForSwipe(
   return '';
 }
 
-/**
- * 纵向手势优先让内容滚动：
- * 手指上滑（内容往下滚）滚到底才触发「模糊」，
- * 手指下滑（内容往上滚）滚到顶才触发「跳过」。
- */
-export function verticalSwipeAllowed(
-  direction: SwipeDirection | '',
-  scrollTop: number,
-  maxScroll: number,
-): boolean {
-  if (direction !== 'up' && direction !== 'down') return true;
-  // maxScroll < 0 表示内容高度还没测出来：先不接管，避免把滚动误判成评分
-  if (maxScroll < 0) return false;
-  if (maxScroll <= 2) return true;
-  if (direction === 'up') return scrollTop >= maxScroll - 2;
-  return scrollTop <= 2;
-}
-
 export interface SwipeExitTransform {
   x: number;
   y: number;
