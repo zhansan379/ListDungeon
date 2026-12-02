@@ -4,12 +4,15 @@ export interface ActionSheetItem {
   label: string;
   /** 行首小字，例如等级 */
   meta?: string;
+  /** 行首像素图标名 */
+  icon?: string;
   danger?: boolean;
 }
 </script>
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -107,9 +110,25 @@ function select(item: ActionSheetItem): void {
         :class="{ 'is-danger': item.danger }"
         @click="select(item)"
       >
+        <PixelIcon
+          v-if="item.icon"
+          :name="item.icon"
+          :size="16"
+          :tone="item.danger ? 'danger' : 'soft'"
+          class="as-icon as-pixel"
+        />
         <text v-if="item.meta" class="as-meta">{{ item.meta }}</text>
         <text class="as-title">{{ item.label }}</text>
-        <text v-if="selectedKey === item.key" class="as-check">✓</text>
+        <text v-if="selectedKey === item.key" class="as-check as-legacy"
+          >✓</text
+        >
+        <PixelIcon
+          v-if="selectedKey === item.key"
+          name="check"
+          :size="14"
+          tone="accent"
+          class="as-check as-pixel"
+        />
       </view>
     </scroll-view>
 
@@ -121,9 +140,25 @@ function select(item: ActionSheetItem): void {
         :class="{ 'is-danger': item.danger }"
         @click="select(item)"
       >
+        <PixelIcon
+          v-if="item.icon"
+          :name="item.icon"
+          :size="16"
+          :tone="item.danger ? 'danger' : 'soft'"
+          class="as-icon as-pixel"
+        />
         <text v-if="item.meta" class="as-meta">{{ item.meta }}</text>
         <text class="as-title">{{ item.label }}</text>
-        <text v-if="selectedKey === item.key" class="as-check">✓</text>
+        <text v-if="selectedKey === item.key" class="as-check as-legacy"
+          >✓</text
+        >
+        <PixelIcon
+          v-if="selectedKey === item.key"
+          name="check"
+          :size="14"
+          tone="accent"
+          class="as-check as-pixel"
+        />
       </view>
     </view>
 
@@ -211,6 +246,22 @@ function select(item: ActionSheetItem): void {
   font-size: var(--ld-fs-note);
   font-weight: 600;
   color: var(--ld-accent-deep);
+}
+
+.as-icon {
+  margin-right: 8px;
+}
+
+.as-pixel {
+  display: none;
+}
+
+.theme-paper .as-pixel {
+  display: block;
+}
+
+.theme-paper .as-legacy {
+  display: none;
 }
 
 .as-title {

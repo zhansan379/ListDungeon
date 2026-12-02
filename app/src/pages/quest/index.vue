@@ -27,7 +27,7 @@ const theme = usePageTheme();
 const quest = useQuestStore();
 const tabNav = useTabNavStore();
 
-const heroImage = sceneryForSession();
+const heroImage = computed(() => sceneryForSession(theme.theme));
 const showFuture = ref(false);
 
 const COLLAPSE_PX = 104;
@@ -256,6 +256,7 @@ const {
   // 筛选时列表是子集，按子集排序会打乱整体顺序，直接禁用拖拽
   ids: () => (filtering.value ? [] : openTasks.value.map((task) => task.id)),
   commit: (orderedIds) => quest.reorder(orderedIds),
+  useRectTops: true,
 });
 
 // 长按确认拖拽后关闭下拉回弹，避免拖动时头图被 pull 放大
@@ -413,8 +414,8 @@ const taskSheetItems = computed<ActionSheetItem[]>(() => {
     task !== null && openTasks.value.some((item) => item.id === task.id);
   const items: ActionSheetItem[] = [];
   if (isOpen) items.push({ key: 'pin', label: '置顶任务' });
-  items.push({ key: 'edit', label: '编辑任务' });
-  items.push({ key: 'delete', label: '删除任务', danger: true });
+  items.push({ key: 'edit', label: '编辑任务', icon: 'edit' });
+  items.push({ key: 'delete', label: '删除任务', icon: 'trash', danger: true });
   return items;
 });
 

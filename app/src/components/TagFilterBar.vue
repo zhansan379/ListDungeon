@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 
 interface TagFilterOption {
   tag: string;
@@ -67,6 +68,12 @@ function onToggle(tag: string): void {
       >
         <view class="tag-filter-check">
           <text class="tag-filter-mark">✓</text>
+          <PixelIcon
+            class="tag-filter-pixel"
+            name="check"
+            :size="10"
+            tone="on-accent"
+          />
         </view>
         <text class="tag-filter-label">{{ option.tag }}</text>
         <text
@@ -141,6 +148,18 @@ function onToggle(tag: string): void {
 .tag-filter-mark {
   font-size: var(--ld-fs-micro);
   line-height: 1;
+}
+
+.tag-filter-pixel {
+  display: none;
+}
+
+.theme-paper .tag-filter-pixel {
+  display: block;
+}
+
+.theme-paper .tag-filter-mark {
+  display: none;
 }
 
 .tag-filter-count {

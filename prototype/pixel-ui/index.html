@@ -1,0 +1,3214 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ListDungeon · 像素 UI 原型</title>
+    <style>
+      @font-face {
+        font-family: 'Fusion Pixel';
+        src: url('./assets/FusionPixel.woff2') format('woff2');
+        font-display: block;
+      }
+
+      :root {
+        --bg: #F5F0E6;
+        --bg2: #F6F1E5;
+        --panel: #FBF7ED;
+        --panel2: #F1EADA;
+        --panel3: #FFFDF7;
+        --slot: #F6F1E5;
+        --line: #3B3A36;
+        --line-dim: #C9BFAE;
+        --line-soft: #D8CFC0;
+        --ink: #3B3A36;
+        --text: #4A463F;
+        --muted: #8A8175;
+        --accent: #6B7F63;
+        --accent-hi: #9AAE8F;
+        --accent-deep: #4F6149;
+        --info: #6B8A8A;
+        --info-hi: #A7C1C0;
+        --green: #5D7355;
+        --green-deep: #43563E;
+        --danger: #B96A5B;
+        --danger-deep: #7A3F34;
+        --paper: #FFFDF7;
+
+        --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' shape-rendering='crispEdges'%3E%3Cpath fill='%233B3A36' d='M2 0h14v2H2zM0 2h2v14H0zM16 2h2v14h-2zM2 16h14v2H2z'/%3E%3Cpath fill='%23FFFDF7' d='M2 2h14v1H2zM2 2h1v14H2zM15 2h1v14h-1zM2 15h14v1H2z'/%3E%3Cpath fill='%23D8CFC0' d='M3 3h12v1H3zM3 3h1v12H3zM14 3h1v12h-1zM3 14h12v1H3z'/%3E%3C/svg%3E");
+
+        --px-chamfer: polygon(
+          4px 0,
+          calc(100% - 4px) 0,
+          calc(100% - 4px) 2px,
+          calc(100% - 2px) 2px,
+          calc(100% - 2px) 4px,
+          100% 4px,
+          100% calc(100% - 4px),
+          calc(100% - 2px) calc(100% - 4px),
+          calc(100% - 2px) calc(100% - 2px),
+          calc(100% - 4px) calc(100% - 2px),
+          calc(100% - 4px) 100%,
+          4px 100%,
+          4px calc(100% - 2px),
+          2px calc(100% - 2px),
+          2px calc(100% - 4px),
+          0 calc(100% - 4px),
+          0 4px,
+          2px 4px,
+          2px 2px,
+          4px 2px
+        );
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        background: #F5F0E6;
+      }
+
+      body {
+        width: 2040px;
+        color: var(--text);
+        font-family: 'Fusion Pixel', 'Microsoft YaHei', sans-serif;
+        font-size: 13px;
+        line-height: 1.5;
+        -webkit-font-smoothing: none;
+      }
+
+      .board {
+        width: 2040px;
+        padding: 56px 88px 62px;
+        background-color: #F5F0E6;
+        background-image:
+          linear-gradient(rgba(245, 240, 230, 0.8), rgba(245, 240, 230, 0.8)),
+          url('./assets/parchment-bg.jpg');
+        background-size: cover;
+        background-position: center;
+      }
+
+      /* ---------- board header ---------- */
+      .board-header {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding-bottom: 20px;
+        border-bottom: 2px solid var(--line-soft);
+      }
+
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        letter-spacing: 2px;
+        color: var(--accent);
+      }
+
+      .kicker::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        background: var(--accent);
+      }
+
+      .board-title {
+        margin-top: 10px;
+        font-size: 54px;
+        line-height: 1.05;
+        letter-spacing: 2px;
+        color: var(--ink);
+      }
+
+      .board-title em {
+        font-style: normal;
+        color: var(--accent);
+      }
+
+      .board-sub {
+        max-width: 1080px;
+        margin-top: 12px;
+        font-size: 13px;
+        line-height: 1.75;
+        color: var(--muted);
+      }
+
+      .board-sub b {
+        color: var(--text);
+        font-weight: 400;
+      }
+
+      .board-meta {
+        flex: none;
+        padding: 10px 12px;
+        text-align: right;
+        font-size: 10px;
+        line-height: 1.9;
+        color: var(--muted);
+        border: 2px solid var(--line-soft);
+        background: #FBF7ED;
+      }
+
+      .board-meta b {
+        display: block;
+        font-size: 12px;
+        color: var(--ink);
+        font-weight: 400;
+      }
+
+      /* ---------- spec strip ---------- */
+      .spec {
+        display: flex;
+        gap: 16px;
+        margin: 26px 0 30px;
+      }
+
+      .spec-card {
+        flex: 1;
+        min-height: 108px;
+        padding: 10px 12px 12px;
+        border: 6px solid transparent;
+        border-image: var(--frame) 6 / 6px stretch;
+        background: #FBF7ED;
+      }
+
+      .spec-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 9px;
+        font-size: 11px;
+        letter-spacing: 1px;
+        color: var(--accent);
+      }
+
+      .spec-title span {
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+
+      .swatches {
+        display: flex;
+        gap: 3px;
+        margin-bottom: 7px;
+      }
+
+      .swatches i {
+        width: 30px;
+        height: 30px;
+        display: block;
+        border: 1px solid rgba(0, 0, 0, 0.45);
+      }
+
+      .spec-note {
+        font-size: 10px;
+        line-height: 1.7;
+        color: var(--muted);
+      }
+
+      .icon-spec {
+        margin: -6px 0 30px;
+        padding: 10px 12px 12px;
+        border: 6px solid transparent;
+        border-image: var(--frame) 6 / 6px stretch;
+        background: #FBF7ED;
+      }
+
+      .icon-row {
+        display: flex;
+        gap: 6px;
+      }
+
+      .icon-cell {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        padding: 8px 0 6px;
+        background: #F6F1E5;
+        border: 1px solid #D8CFC0;
+      }
+
+      .icon-cell .ico {
+        width: 20px;
+        height: 20px;
+        color: var(--ink);
+      }
+
+      .icon-cell b {
+        font-size: 9px;
+        font-weight: 400;
+        color: #6F6A60;
+      }
+
+      .spec-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .spec-row:last-child {
+        margin-bottom: 0;
+      }
+
+      .spec-label {
+        width: 42px;
+        flex: none;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .spec-frame {
+        flex: 1;
+        height: 34px;
+        border: 6px solid transparent;
+        border-image: var(--frame) 6 / 6px stretch;
+        background: var(--panel);
+      }
+
+      /* ---------- grid ---------- */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 403px);
+        justify-content: center;
+        gap: 34px 40px;
+      }
+
+      .cell {
+        width: 403px;
+      }
+
+      .caption {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        height: 30px;
+      }
+
+      .caption b {
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 1px;
+        color: var(--ink);
+      }
+
+      .caption b i {
+        margin-right: 8px;
+        font-style: normal;
+        color: var(--accent);
+      }
+
+      .caption span {
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .device {
+        width: 403px;
+        height: 862px;
+        padding: 3px;
+        margin: 0 auto;
+        background: #2E2A25;
+        border: 2px solid #8A8175;
+      }
+
+      .phone {
+        position: relative;
+        width: 393px;
+        height: 852px;
+        overflow: hidden;
+        background-color: var(--bg);
+        background-image:
+          linear-gradient(rgba(245, 240, 230, 0.78), rgba(245, 240, 230, 0.78)),
+          url('./assets/parchment-bg.jpg');
+        background-size: cover;
+        background-position: center;
+      }
+
+      /* ---------- shared screen chrome ---------- */
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 30px;
+        padding: 0 16px;
+        font-size: 10px;
+        color: #4A463F;
+        background: transparent;
+      }
+
+      .status-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .sig {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 8px;
+      }
+
+      .sig i {
+        display: block;
+        width: 2px;
+        background: #4A463F;
+      }
+
+      .sig i:nth-child(1) {
+        height: 3px;
+      }
+
+      .sig i:nth-child(2) {
+        height: 5px;
+      }
+
+      .sig i:nth-child(3) {
+        height: 7px;
+      }
+
+      .sig i:nth-child(4) {
+        height: 8px;
+        opacity: 0.4;
+      }
+
+      .wifi {
+        width: 10px;
+        height: 8px;
+        border-top: 2px solid #4A463F;
+        border-radius: 0;
+        position: relative;
+      }
+
+      .wifi::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 2px;
+        width: 6px;
+        height: 4px;
+        border-top: 2px solid #4A463F;
+      }
+
+      .batt {
+        width: 18px;
+        height: 9px;
+        padding: 1px;
+        border: 1px solid #4A463F;
+      }
+
+      .batt i {
+        display: block;
+        width: 5px;
+        height: 100%;
+        background: var(--green);
+      }
+
+      .screen {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        height: 822px;
+        background: transparent;
+      }
+
+      .appnav {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        height: 46px;
+        padding: 0 14px;
+        background: var(--bg2);
+        border-bottom: 2px solid var(--line-soft);
+      }
+
+      .appnav .back {
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      .appnav .nav-title {
+        font-size: 14px;
+        color: var(--ink);
+      }
+
+      .appnav .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .lvbadge {
+        display: inline-flex;
+        align-items: center;
+        height: 18px;
+        padding: 0 5px;
+        font-size: 10px;
+        color: var(--accent-deep);
+        border: 1px solid var(--accent);
+        background: #E6EADF;
+      }
+
+      /* ---------- pixel primitives ---------- */
+      .frame {
+        border: 6px solid transparent;
+        border-image: var(--frame) 6 / 6px stretch;
+        background: var(--panel);
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line-dim);
+        box-shadow:
+          inset 1px 1px 0 rgba(255, 255, 255, 0.08),
+          inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+      }
+
+      .slot {
+        background: var(--slot);
+        border: 1px solid var(--line-dim);
+        box-shadow:
+          inset 1px 1px 0 rgba(255, 255, 255, 0.07),
+          inset -1px -1px 0 rgba(0, 0, 0, 0.4);
+      }
+
+      .pxbtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        font-size: 12px;
+        line-height: 1;
+        letter-spacing: 1px;
+        color: #FFFDF7;
+        background: var(--accent);
+        border: 2px solid #3B3A36;
+        clip-path: var(--px-chamfer);
+        box-shadow:
+          inset 0 3px 0 var(--accent-hi),
+          inset 0 -3px 0 #5F7355,
+          inset 0 0 0 2px #7C8F72;
+      }
+
+      .pxbtn.is-steel {
+        color: var(--ink);
+        background: #EFE7D6;
+        box-shadow:
+          inset 0 3px 0 #FFFDF7,
+          inset 0 -3px 0 #C9BFAE,
+          inset 0 0 0 2px #D8CFC0;
+      }
+
+      .pxbtn.is-green {
+        color: #FFFDF7;
+        background: var(--green);
+        box-shadow:
+          inset 0 3px 0 #A8BBA0,
+          inset 0 -3px 0 var(--green-deep),
+          inset 0 0 0 2px #6F8566;
+      }
+
+      .pxbtn.is-red {
+        color: #FFFDF7;
+        background: var(--danger);
+        box-shadow:
+          inset 0 3px 0 #D9A196,
+          inset 0 -3px 0 var(--danger-deep),
+          inset 0 0 0 2px #A65446;
+      }
+
+      .pxbtn.is-blue {
+        color: #FFFDF7;
+        background: var(--info);
+        box-shadow:
+          inset 0 3px 0 var(--info-hi),
+          inset 0 -3px 0 #405C5C,
+          inset 0 0 0 2px #5E7B7B;
+      }
+
+      .pxbtn.is-sm {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 11px;
+        letter-spacing: 0.5px;
+      }
+
+      .pxbtn.is-block {
+        display: flex;
+        width: 100%;
+      }
+
+      .pxbtn.is-lg {
+        height: 46px;
+        font-size: 15px;
+        letter-spacing: 2px;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        font-size: 10px;
+        letter-spacing: 0.5px;
+        color: #6F6A60;
+        background: #F6F1E5;
+        border: 1px solid #C9BFAE;
+      }
+
+      .chip.is-on {
+        color: #FFFDF7;
+        background: var(--accent);
+        border-color: #3B3A36;
+        box-shadow: inset 0 -2px 0 #5F7355;
+      }
+
+      .chip.is-red {
+        color: #7A3F34;
+        background: #F3E3DC;
+        border-color: #B96A5B;
+      }
+
+      .tag {
+        display: inline-block;
+        padding: 0 5px;
+        font-size: 10px;
+        line-height: 16px;
+        color: #4F6A6A;
+        background: #EFE9DA;
+        border: 1px solid #C9BFAE;
+      }
+
+      .seg {
+        position: relative;
+        display: block;
+        height: 12px;
+        background: #E3DCCD;
+        border: 2px solid var(--line);
+        box-shadow: inset 0 0 0 1px #FFFDF7;
+      }
+
+      .seg > i {
+        display: block;
+        height: 100%;
+        background-color: #6B7F63;
+        background-image: linear-gradient(
+          180deg,
+          #9AAE8F 0,
+          #9AAE8F 2px,
+          #6B7F63 2px,
+          #5F7355 100%
+        );
+        border-right: 2px solid #4F6149;
+        box-shadow: inset 0 0 0 1px rgba(255, 253, 247, 0.35);
+      }
+
+      .seg.is-blue > i {
+        background-color: #6B8A8A;
+        background-image: linear-gradient(
+          180deg,
+          #A7C1C0 0,
+          #A7C1C0 2px,
+          #6B8A8A 2px,
+          #4E6B6B 100%
+        );
+        border-right-color: #405C5C;
+      }
+
+      .seg.is-green > i {
+        background-color: var(--green);
+        background-image: linear-gradient(
+          180deg,
+          #A8BBA0 0,
+          #A8BBA0 2px,
+          #5D7355 2px,
+          #4A5E44 100%
+        );
+        border-right-color: var(--green-deep);
+      }
+
+      .seg.is-thin {
+        height: 8px;
+        border-width: 1px;
+        box-shadow: none;
+      }
+
+      .ticks {
+        position: absolute;
+        inset: 0;
+        background-image: repeating-linear-gradient(
+          90deg,
+          transparent 0 12px,
+          rgba(59, 58, 54, 0.22) 12px 14px
+        );
+        pointer-events: none;
+      }
+
+      .check {
+        position: relative;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        background: #FFFDF7;
+        border: 2px solid var(--line);
+        box-shadow:
+          inset 1px 1px 0 rgba(59, 58, 54, 0.18),
+          2px 2px 0 rgba(59, 58, 54, 0.18);
+      }
+
+      .check.is-on {
+        background: var(--green);
+        border-color: #43563E;
+        box-shadow:
+          inset 0 -3px 0 var(--green-deep),
+          inset 0 2px 0 #A8BBA0;
+      }
+
+      .check svg {
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 12px;
+        height: 12px;
+        color: #FFFDF7;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 14px 0 8px;
+      }
+
+      .section-head::before {
+        content: '';
+        width: 6px;
+        height: 12px;
+        background: var(--accent);
+        box-shadow: 2px 2px 0 rgba(59, 58, 54, 0.22);
+      }
+
+      .section-head b {
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 1px;
+        color: var(--ink);
+      }
+
+      .section-head span {
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .section-head .count {
+        margin-left: auto;
+        padding: 0 5px;
+        font-size: 10px;
+        color: var(--accent-deep);
+        border: 1px solid var(--accent);
+        background: #E6EADF;
+      }
+
+      .dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        height: 12px;
+        margin-top: 4px;
+        color: var(--muted);
+      }
+
+      .dots .ico {
+        width: 12px;
+        height: 12px;
+      }
+
+      .btn-ico {
+        display: inline-flex;
+        width: 12px;
+        height: 12px;
+        margin-right: 4px;
+        color: inherit;
+      }
+
+      .btn-ico .ico {
+        width: 12px;
+        height: 12px;
+      }
+
+      .chip-ico {
+        display: inline-flex;
+        width: 10px;
+        height: 10px;
+        margin-right: 3px;
+        color: inherit;
+      }
+
+      .chip-ico .ico {
+        width: 10px;
+        height: 10px;
+      }
+
+      .back-ico {
+        display: inline-flex;
+        width: 10px;
+        height: 10px;
+        margin-right: 3px;
+        vertical-align: -1px;
+        color: inherit;
+      }
+
+      .back-ico .ico {
+        width: 10px;
+        height: 10px;
+      }
+
+      .fav-star .ico {
+        width: 11px;
+        height: 11px;
+      }
+
+      .del .ico {
+        width: 10px;
+        height: 10px;
+      }
+
+      .task {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        padding: 9px 10px;
+        margin-bottom: 7px;
+        background: var(--panel3);
+        border: 1px solid var(--line-soft);
+        box-shadow: inset 1px 1px 0 #FFFFFF;
+      }
+
+      .task.is-done {
+        background: #F1EADA;
+        border-color: #D8CFC0;
+      }
+
+      .task-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .task-title {
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--ink);
+      }
+
+      .task.is-done .task-title {
+        color: #8A8175;
+        text-decoration: line-through;
+      }
+
+      .task-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 5px;
+      }
+
+      .task-note {
+        margin-top: 5px;
+        font-size: 10px;
+        line-height: 1.6;
+        color: #8A8175;
+      }
+
+      .task-xp {
+        flex: none;
+        font-size: 12px;
+        color: var(--accent);
+      }
+
+      .task-tail {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+
+      /* ---------- quest hero ---------- */
+      .quest-hero {
+        position: relative;
+        flex: none;
+        height: 306px;
+        overflow: hidden;
+      }
+
+      .quest-hero img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 393px;
+        height: 294px;
+        object-fit: cover;
+        image-rendering: pixelated;
+      }
+
+      .hero-shade {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(180deg, rgba(34, 30, 24, 0.42) 0%, rgba(34, 30, 24, 0) 32%),
+          linear-gradient(180deg, rgba(34, 30, 24, 0) 38%, rgba(34, 30, 24, 0.84) 100%);
+      }
+
+      .hero-top {
+        position: absolute;
+        top: 12px;
+        right: 14px;
+        left: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .hero-count {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        padding: 0 8px;
+        font-size: 10px;
+        color: var(--ink);
+        background: rgba(251, 247, 237, 0.92);
+        border: 1px solid rgba(59, 58, 54, 0.5);
+        box-shadow: 2px 2px 0 rgba(34, 30, 24, 0.25);
+      }
+
+      .hero-count b {
+        margin: 0 3px;
+        font-weight: 400;
+        color: var(--accent-deep);
+      }
+
+      .hero-copy {
+        position: absolute;
+        right: 16px;
+        bottom: 30px;
+        left: 16px;
+      }
+
+      .hero-title {
+        font-size: 30px;
+        line-height: 1.15;
+        letter-spacing: 1px;
+        color: #FFFDF7;
+      }
+
+      .hero-sub {
+        margin-top: 5px;
+        font-size: 11px;
+        color: #F1EADA;
+      }
+
+      .hero-chips {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .hero-chips .chip {
+        color: #FFFDF7;
+        background: rgba(34, 30, 24, 0.58);
+        border-color: rgba(255, 253, 247, 0.42);
+      }
+
+      .quest-sheet {
+        position: relative;
+        flex: 1;
+        padding: 8px 14px 84px;
+        background-color: var(--bg2);
+        border-top: 2px solid var(--line);
+        box-shadow: inset 0 2px 0 #D8CFC0;
+      }
+
+      .sheet-grip {
+        width: 46px;
+        height: 4px;
+        margin: 0 auto 8px;
+        background: #C9BFAE;
+        box-shadow: 0 2px 0 #D8CFC0;
+      }
+
+      .level-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 26px;
+        margin-bottom: 2px;
+      }
+
+      .level-lv {
+        font-size: 14px;
+        color: var(--ink);
+      }
+
+      .level-xp {
+        flex: none;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .filter-row {
+        display: flex;
+        gap: 5px;
+        margin: 8px 0 2px;
+      }
+
+      .filter-row .chip {
+        height: 19px;
+      }
+
+      .done-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 42px;
+        padding: 0 10px;
+        color: var(--muted);
+        background: #FBF7ED;
+        border: 1px dashed #D8CFC0;
+      }
+
+      .done-row b {
+        font-weight: 400;
+        color: var(--text);
+      }
+
+      .chev {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 12px;
+        height: 12px;
+        color: var(--muted);
+      }
+
+      .chev .ico {
+        width: 9px;
+        height: 9px;
+      }
+
+      /* ---------- tabbar ---------- */
+      .tabbar {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        gap: 8px;
+        height: 64px;
+        padding: 7px 10px;
+        background: #F1EADA;
+        border-top: 2px solid var(--line);
+        box-shadow: inset 0 2px 0 #FFFDF7;
+      }
+
+      .tab {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        color: #8A8175;
+        background: #F6F1E5;
+        border: 1px solid #C9BFAE;
+        box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.05);
+      }
+
+      .tab.is-on {
+        color: #FFFDF7;
+        background: var(--accent);
+        border-color: #3B3A36;
+        box-shadow:
+          inset 0 2px 0 var(--accent-hi),
+          inset 0 -3px 0 #5F7355;
+      }
+
+      .ico {
+        display: block;
+        width: 22px;
+        height: 22px;
+      }
+
+      .tab .ico {
+        width: 24px;
+        height: 24px;
+      }
+
+      /* ---------- skill ---------- */
+      .page-body {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px 14px 84px;
+      }
+
+      .skill-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+
+      .skill-title {
+        font-size: 24px;
+        line-height: 1.1;
+        letter-spacing: 1px;
+        color: var(--ink);
+      }
+
+      .skill-sub {
+        margin-top: 5px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .due-badge {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 52px;
+        height: 48px;
+        color: #7A3F34;
+        background: #F3E3DC;
+        border: 1px solid #B96A5B;
+        box-shadow:
+          inset 0 -2px 0 #D9A196,
+          inset 1px 1px 0 rgba(255, 255, 255, 0.1);
+      }
+
+      .due-badge b {
+        font-size: 20px;
+        font-weight: 400;
+        line-height: 1;
+        color: #7A3F34;
+      }
+
+      .due-badge.is-gold {
+        color: #7A5A2E;
+        background: #F3E8CF;
+        border-color: #C98F4E;
+        box-shadow:
+          inset 0 -2px 0 #D9BE8C,
+          inset 1px 1px 0 rgba(255, 255, 255, 0.1);
+      }
+
+      .due-badge.is-gold b {
+        color: #7A5A2E;
+      }
+
+      .due-badge span {
+        margin-top: 3px;
+        font-size: 9px;
+      }
+
+      .stats {
+        display: flex;
+        margin: 10px 0 12px;
+        background: #FBF7ED;
+        border: 1px solid var(--line-dim);
+      }
+
+      .stat {
+        flex: 1;
+        padding: 7px 0 6px;
+        text-align: center;
+        border-right: 1px solid #D8CFC0;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      }
+
+      .stat:last-child {
+        border-right: 0;
+      }
+
+      .stat b {
+        display: block;
+        font-size: 20px;
+        font-weight: 400;
+        line-height: 1.1;
+        color: var(--ink);
+      }
+
+      .stat span {
+        display: block;
+        margin-top: 2px;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .stat.is-due b {
+        color: #A65446;
+      }
+
+      .stat.is-done b {
+        color: var(--green);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 3px;
+        margin-bottom: 10px;
+      }
+
+      .tabs .tab-item {
+        flex: 1;
+        height: 27px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--text);
+        background: #FBF7ED;
+        border: 1px solid #C9BFAE;
+        box-shadow: inset 0 -2px 0 #FBF7ED;
+      }
+
+      .tabs .tab-item.is-on {
+        color: #FFFDF7;
+        background: var(--info);
+        border-color: #3B3A36;
+        box-shadow:
+          inset 0 2px 0 var(--info-hi),
+          inset 0 -3px 0 #405C5C;
+      }
+
+      .deck {
+        padding: 9px 10px 8px;
+        margin-bottom: 7px;
+        background: var(--panel3);
+        border: 1px solid var(--line-soft);
+        box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.05);
+      }
+
+      .deck-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .deck-name {
+        font-size: 14px;
+        color: var(--ink);
+      }
+
+      .deck-lv {
+        padding: 0 4px;
+        font-size: 9px;
+        line-height: 15px;
+        color: var(--accent-deep);
+        border: 1px solid var(--accent);
+        background: #E6EADF;
+      }
+
+      .deck-due {
+        margin-left: auto;
+        padding: 0 5px;
+        font-size: 10px;
+        line-height: 16px;
+        color: #A65446;
+        border: 1px solid #B96A5B;
+        background: #F3E3DC;
+      }
+
+      .deck-due.is-clear {
+        color: #43563E;
+        border-color: #5D7355;
+        background: #E6EADF;
+      }
+
+      .deck-bar {
+        margin: 7px 0 4px;
+      }
+
+      .deck-foot {
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .deck-foot i {
+        font-style: normal;
+        color: var(--text);
+      }
+
+      /* ---------- review ---------- */
+      .review-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        padding: 12px 16px 0;
+      }
+
+      .review-progress {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .review-progress .seg {
+        flex: 1;
+      }
+
+      .review-card {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        padding: 18px 14px 18px;
+        border: 6px solid transparent;
+        border-image: var(--frame) 6 / 6px stretch;
+        background: #FBF7ED;
+      }
+
+      .review-answer-block {
+        padding-top: 14px;
+      }
+
+      .review-flag {
+        display: inline-flex;
+        align-self: flex-start;
+        align-items: center;
+        height: 20px;
+        padding: 0 6px;
+        font-size: 10px;
+        color: var(--accent);
+        border: 1px solid var(--accent-deep);
+        background: #F3E8CF;
+      }
+
+      .review-q {
+        margin-top: 12px;
+        font-size: 24px;
+        line-height: 1.4;
+        letter-spacing: 0.5px;
+        color: var(--ink);
+      }
+
+      .review-hint {
+        margin-top: 8px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .review-divider {
+        height: 2px;
+        margin: 14px 0;
+        background: #D8CFC0;
+        box-shadow: 0 2px 0 #D8CFC0;
+      }
+
+      .review-a-label {
+        font-size: 10px;
+        letter-spacing: 1px;
+        color: var(--info);
+      }
+
+      .review-a {
+        margin-top: 7px;
+        font-size: 13px;
+        line-height: 1.8;
+        color: var(--text);
+      }
+
+      .review-foot {
+        margin-top: auto;
+        padding: 12px 16px 16px;
+      }
+
+      .rate-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .rate {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 58px;
+        border: 2px solid #3B3A36;
+        clip-path: var(--px-chamfer);
+      }
+
+      .rate b {
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 1px;
+      }
+
+      .rate span {
+        margin-top: 3px;
+        font-size: 9px;
+        opacity: 0.8;
+      }
+
+      .rate.is-forget {
+        color: #FFFDF7;
+        background: #B96A5B;
+        box-shadow:
+          inset 0 3px 0 #D9A196,
+          inset 0 -3px 0 #7A3F34;
+      }
+
+      .rate.is-fuzzy {
+        color: #FFFDF7;
+        background: #6B8A8A;
+        box-shadow:
+          inset 0 3px 0 #A7C1C0,
+          inset 0 -3px 0 #4E6B6B;
+      }
+
+      .rate.is-know {
+        color: #FFFDF7;
+        background: #5D7355;
+        box-shadow:
+          inset 0 3px 0 #A8BBA0,
+          inset 0 -3px 0 #43563E;
+      }
+
+      .review-note {
+        margin-top: 9px;
+        text-align: center;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      /* ---------- settings ---------- */
+      .profile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        margin-bottom: 4px;
+        background: var(--panel);
+        border: 1px solid var(--line-dim);
+        box-shadow:
+          inset 0 2px 0 #FFFFFF,
+          inset 0 -2px 0 #E3DCCD;
+      }
+
+      .avatar {
+        width: 44px;
+        height: 44px;
+        padding: 2px;
+        background: #F5F0E6;
+        border: 2px solid var(--line);
+        image-rendering: pixelated;
+      }
+
+      .avatar img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        image-rendering: pixelated;
+      }
+
+      .profile-name {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 16px;
+        color: var(--ink);
+      }
+
+      .profile-sub {
+        margin-top: 3px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .profile-edit {
+        margin-left: auto;
+        padding: 0 7px;
+        font-size: 10px;
+        line-height: 22px;
+        color: var(--text);
+        background: #FBF7ED;
+        border: 1px solid #C9BFAE;
+        box-shadow: inset 0 -2px 0 #FBF7ED;
+      }
+
+      .set-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 46px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .set-row:last-child {
+        border-bottom: 0;
+      }
+
+      .set-label {
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      .set-label em {
+        display: block;
+        margin-top: 2px;
+        font-style: normal;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: 0;
+      }
+
+      .stepper .step-btn {
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        color: var(--text);
+        background: #E6E0D0;
+        border: 1px solid #3B3A36;
+        box-shadow: inset 0 2px 0 #FFFDF7, inset 0 -2px 0 #C9BFAE;
+      }
+
+      .stepper .step-val {
+        width: 38px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        color: var(--accent);
+        background: #FFFDF7;
+        border-top: 1px solid #3B3A36;
+        border-bottom: 1px solid #3B3A36;
+      }
+
+      .segpick {
+        display: flex;
+        gap: 3px;
+      }
+
+      .segpick span {
+        padding: 1px 6px;
+        font-size: 10px;
+        color: var(--muted);
+        background: #F6F1E5;
+        border: 1px solid #C9BFAE;
+      }
+
+      .segpick span.is-on {
+        color: #FFFDF7;
+        background: var(--accent);
+        border-color: #3B3A36;
+        box-shadow: inset 0 -2px 0 #5F7355;
+      }
+
+      .theme-pick {
+        display: flex;
+        gap: 8px;
+      }
+
+      .theme-swatch {
+        width: 84px;
+        padding: 3px;
+        border: 2px solid #C9BFAE;
+        background: #FFFDF7;
+      }
+
+      .theme-swatch.is-on {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 2px #3B3A36, 0 0 0 4px var(--accent-deep);
+      }
+
+      .theme-swatch .swatch-body {
+        height: 26px;
+        display: flex;
+        align-items: flex-end;
+        padding: 3px;
+        background: #FBF7ED;
+      }
+
+      .theme-swatch.is-adaptly .swatch-body {
+        background: #f5f8f7;
+      }
+
+      .theme-swatch .swatch-body i {
+        display: block;
+        width: 100%;
+        height: 8px;
+        background: var(--accent);
+      }
+
+      .theme-swatch.is-adaptly .swatch-body i {
+        background: #4357f8;
+      }
+
+      .theme-swatch b {
+        display: block;
+        margin-top: 3px;
+        text-align: center;
+        font-size: 9px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      .theme-swatch.is-on b {
+        color: var(--accent);
+      }
+
+      /* ---------- editor ---------- */
+      .appbar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        height: 46px;
+        padding: 0 14px;
+        background: var(--bg2);
+        border-bottom: 2px solid var(--line-soft);
+      }
+
+      .appbar .b1 {
+        width: 60px;
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      .appbar .b2 {
+        font-size: 14px;
+        color: var(--ink);
+      }
+
+      .appbar .b3 {
+        width: 60px;
+        text-align: right;
+        font-size: 12px;
+        color: var(--accent);
+      }
+
+      .form {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px 14px 70px;
+      }
+
+      .field {
+        margin-bottom: 10px;
+      }
+
+      .field-label {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-bottom: 5px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .field-label b {
+        font-weight: 400;
+        color: var(--text);
+      }
+
+      .input {
+        display: flex;
+        align-items: center;
+        height: 38px;
+        padding: 0 9px;
+        font-size: 12px;
+        color: var(--ink);
+        background: #FFFDF7;
+        border: 1px solid var(--line-dim);
+        box-shadow:
+          inset 1px 1px 0 #D8CFC0,
+          inset -1px -1px 0 #FFFFFF;
+      }
+
+      .input.is-area {
+        height: 66px;
+        align-items: flex-start;
+        padding-top: 8px;
+        line-height: 1.6;
+        color: var(--text);
+      }
+
+      .caret {
+        width: 2px;
+        height: 14px;
+        margin-left: 3px;
+        background: var(--accent);
+      }
+
+      .substep {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 30px;
+        border-bottom: 1px solid #E3DCCD;
+      }
+
+      .substep .sq {
+        display: block;
+        flex: none;
+        width: 14px;
+        height: 14px;
+        border: 1px solid var(--line-dim);
+        background: #FFFDF7;
+      }
+
+      .substep span {
+        flex: 1;
+        font-size: 11px;
+        color: var(--text);
+      }
+
+      .substep .del {
+        font-size: 11px;
+        color: #A65446;
+      }
+
+      .add-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        color: var(--accent);
+        font-size: 11px;
+      }
+
+      .add-line i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        font-style: normal;
+        font-size: 12px;
+        line-height: 1;
+        color: #FFFDF7;
+        background: var(--accent);
+        border: 1px solid #3B3A36;
+      }
+
+      .seg-difficulty {
+        position: relative;
+        display: flex;
+        padding: 3px;
+        background: #FFFDF7;
+        border: 1px solid var(--line-dim);
+      }
+
+      .seg-difficulty span {
+        flex: 1;
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .seg-difficulty span.is-on {
+        color: #FFFDF7;
+        background: var(--accent);
+        box-shadow:
+          inset 0 2px 0 var(--accent-hi),
+          inset 0 -2px 0 #5F7355;
+      }
+
+      .editor-foot {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        padding: 10px 14px 12px;
+        background: var(--bg2);
+        border-top: 2px solid var(--line-soft);
+        box-shadow: 0 -2px 0 #D8CFC0;
+      }
+
+      .hint-line {
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      /* ---------- growth ---------- */
+      .chart {
+        display: flex;
+        align-items: flex-end;
+        gap: 7px;
+        height: 118px;
+        padding: 10px 10px 8px;
+      }
+
+      .bar {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        height: 100%;
+      }
+
+      .bar em {
+        font-style: normal;
+        font-size: 8px;
+        color: var(--muted);
+      }
+
+      .bar i {
+        display: block;
+        width: 100%;
+        background-color: #6B8A8A;
+        background-image: linear-gradient(
+          180deg,
+          #A7C1C0 0,
+          #A7C1C0 2px,
+          #6B8A8A 2px,
+          #4E6B6B 100%
+        );
+        border: 1px solid #D8CFC0;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      }
+
+      .bar.is-hot i {
+        background-color: var(--accent);
+        background-image: linear-gradient(
+          180deg,
+          #9AAE8F 0,
+          #9AAE8F 2px,
+          #6B7F63 2px,
+          #5F7355 100%
+        );
+      }
+
+      .bar b {
+        font-size: 8px;
+        font-weight: 400;
+        color: var(--text);
+      }
+
+      .heat {
+        padding: 10px;
+      }
+
+      .heat-grid {
+        display: grid;
+        grid-template-columns: repeat(14, 1fr);
+        gap: 3px;
+      }
+
+      .heat-grid i {
+        display: block;
+        aspect-ratio: 1 / 1;
+        background: #F6F1E5;
+        border: 1px solid #E3DCCD;
+      }
+
+      .heat-grid i.l1 {
+        background: #DCE6DA;
+        border-color: #B9C9B5;
+      }
+
+      .heat-grid i.l2 {
+        background: #C3D0BD;
+        border-color: #9DB39A;
+      }
+
+      .heat-grid i.l3 {
+        background: #8FAE86;
+        border-color: #B7C9B0;
+      }
+
+      .heat-grid i.l4 {
+        background: var(--accent);
+        border-color: var(--accent-hi);
+      }
+
+      .heat-legend {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        margin-top: 7px;
+        font-size: 8px;
+        color: var(--muted);
+      }
+
+      .heat-legend i {
+        display: block;
+        width: 9px;
+        height: 9px;
+        background: #F6F1E5;
+        border: 1px solid #E3DCCD;
+      }
+
+      .heat-legend i.l2 {
+        background: #C3D0BD;
+        border-color: #9DB39A;
+      }
+
+      .heat-legend i.l4 {
+        background: var(--accent);
+        border-color: var(--accent-hi);
+      }
+
+      .dist {
+        padding: 8px 10px 10px;
+      }
+
+      .dist-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      .dist-row:last-child {
+        margin-bottom: 0;
+      }
+
+      .dist-row span {
+        flex: none;
+        width: 30px;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .dist-row b {
+        flex: none;
+        width: 34px;
+        text-align: right;
+        font-size: 9px;
+        font-weight: 400;
+        color: var(--text);
+      }
+
+      /* ---------- pick ---------- */
+      .notice {
+        margin: 10px 0 2px;
+        padding: 6px 8px;
+        font-size: 10px;
+        line-height: 1.7;
+        color: #7A5A2E;
+        background: #F3E8CF;
+        border: 1px solid #C98F4E;
+      }
+
+      .pick-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 32px;
+        margin-top: 8px;
+        padding: 0 9px;
+        background: #F6F1E5;
+        border: 1px solid #D8CFC0;
+      }
+
+      .pick-head b {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--text);
+      }
+
+      .pick-head span {
+        font-size: 9px;
+        color: var(--accent);
+      }
+
+      .pick-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 5px 9px;
+        background: #F6F1E5;
+        border: 1px solid #E3DCCD;
+        border-top: 0;
+      }
+
+      .pick-row .check {
+        width: 16px;
+        height: 16px;
+        border-width: 1px;
+      }
+
+      .pick-row .check svg {
+        top: 1px;
+        left: 1px;
+        width: 10px;
+        height: 10px;
+      }
+
+      .pick-row > span:not(.check) {
+        flex: 1;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--text);
+      }
+
+      .pick-row .check {
+        flex: none;
+      }
+
+      .pick-row em {
+        flex: none;
+        font-style: normal;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .pick-row.is-on span {
+        color: var(--ink);
+      }
+
+      .pick-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 9px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+
+      .fav-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 34px;
+        border-bottom: 1px solid #E3DCCD;
+      }
+
+      .fav-row:last-child {
+        border-bottom: 0;
+      }
+
+      .fav-star {
+        flex: none;
+        font-size: 12px;
+        line-height: 1;
+        color: #C98F4E;
+      }
+
+      .fav-text {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 11px;
+        color: var(--text);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .fav-when {
+        flex: none;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      .ach-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        border-bottom: 1px solid #E3DCCD;
+      }
+
+      .ach-row:last-child {
+        border-bottom: 0;
+      }
+
+      .ach-medal {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        font-size: 11px;
+        line-height: 1;
+        color: #FFFDF7;
+        background: #C98F4E;
+        border: 1px solid #3B3A36;
+        box-shadow: inset 0 2px 0 #E8C98F, inset 0 -2px 0 #7A5A2E;
+      }
+
+      .ach-row > span:not(.ach-medal) {
+        flex: 1;
+        font-size: 11px;
+        color: var(--text);
+      }
+
+      .ach-row em {
+        font-style: normal;
+        font-size: 9px;
+        color: var(--muted);
+      }
+
+      /* ---------- footer ---------- */
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 34px;
+        padding-top: 16px;
+        border-top: 2px solid var(--line-soft);
+        font-size: 10px;
+        letter-spacing: 1px;
+        color: #8A8175;
+      }
+
+      /* ---------- solo screenshot mode ---------- */
+      body.solo {
+        width: 393px;
+        height: 852px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+
+      body.solo .board {
+        width: 393px;
+        height: 852px;
+        padding: 0;
+        background: none;
+      }
+
+      body.solo .board-header,
+      body.solo .spec,
+      body.solo .footer,
+      body.solo .caption {
+        display: none;
+      }
+
+      body.solo .grid {
+        display: block;
+      }
+
+      body.solo .cell {
+        display: none;
+        width: 393px;
+      }
+
+      body.solo .cell.on {
+        display: block;
+      }
+
+      body.solo .device {
+        width: 393px;
+        height: 852px;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        background: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <header class="board-header">
+        <div>
+          <div class="kicker">LISTDUNGEON / PIXEL UI / ROUND 1</div>
+          <h1 class="board-title">像素羊皮卷 <em>PIXEL PARCHMENT</em></h1>
+          <p class="board-sub">
+            保留原本的羊皮纸与米色，把界面做成 8-bit 冒险菜单：<b>墨色铁框 + 苔绿主行动 + 分段经验条 + 12 色限定</b>。<br />
+            全部用 CSS 边框、16 枚像素图标和现有的 Fusion Pixel 字体实现；3 张头图为手绘像素场景。
+          </p>
+        </div>
+        <div class="board-meta">
+          <b>393 × 852 · 静态原型</b>
+          01–08 / 8 屏<br />
+          2026-12-01
+        </div>
+      </header>
+
+      <section class="spec">
+        <div class="spec-card">
+          <div class="spec-title">12 色限定 <span>PALETTE</span></div>
+          <div class="swatches">
+            <i style="background:#3B3A36"></i>
+            <i style="background:#7A6244"></i>
+            <i style="background:#C0A574"></i>
+            <i style="background:#E6D3AA"></i>
+            <i style="background:#FBF7ED"></i>
+            <i style="background:#4F6149"></i>
+            <i style="background:#6B7F63"></i>
+            <i style="background:#9AAE8F"></i>
+            <i style="background:#6B8A8A"></i>
+            <i style="background:#C98F4E"></i>
+            <i style="background:#B96A5B"></i>
+            <i style="background:#D8CFC0"></i>
+          </div>
+          <div class="spec-note">内容用墨色 / 米色；苔绿只给主行动、经验与选中。</div>
+        </div>
+
+        <div class="spec-card">
+          <div class="spec-title">边框与切角 <span>FRAME · 6px</span></div>
+          <div class="spec-frame"></div>
+          <div class="spec-note" style="margin-top: 7px">
+            外圈墨色 2px、内圈米白 1px、四角两级台阶；内容内缩 6px。
+          </div>
+        </div>
+
+        <div class="spec-card">
+          <div class="spec-title">按钮状态 <span>BUTTON</span></div>
+          <div class="spec-row">
+            <span class="spec-label">主</span>
+            <span class="pxbtn is-sm">接受委托</span>
+            <span class="pxbtn is-sm is-steel">取消</span>
+            <span class="pxbtn is-sm is-red">删除</span>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">评价</span>
+            <span class="pxbtn is-sm is-red">忘记</span>
+            <span class="pxbtn is-sm is-blue">模糊</span>
+            <span class="pxbtn is-sm is-green">认识</span>
+          </div>
+        </div>
+
+        <div class="spec-card">
+          <div class="spec-title">状态与数据 <span>PROGRESS</span></div>
+          <div class="spec-row">
+            <span class="spec-label">经验</span>
+            <span class="seg" style="flex: 1"><i style="width: 72%"></i><span class="ticks"></span></span>
+          </div>
+          <div class="spec-row">
+            <span class="check is-on" data-check></span>
+            <span class="check"></span>
+            <span class="chip is-on">选中</span>
+            <span class="chip">标签</span>
+            <span class="tag">工作</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="icon-spec">
+        <div class="spec-title">图标集 <span>16 × 12px GRID</span></div>
+        <div class="icon-row">
+          <div class="icon-cell"><span data-ico="quest"></span><b>讨伐</b></div>
+          <div class="icon-cell"><span data-ico="skill"></span><b>技能</b></div>
+          <div class="icon-cell"><span data-ico="growth"></span><b>成长</b></div>
+          <div class="icon-cell"><span data-ico="settings"></span><b>设置</b></div>
+          <div class="icon-cell"><span data-ico="check"></span><b>完成</b></div>
+          <div class="icon-cell"><span data-ico="play"></span><b>开始</b></div>
+          <div class="icon-cell"><span data-ico="plus"></span><b>新增</b></div>
+          <div class="icon-cell"><span data-ico="edit"></span><b>编辑</b></div>
+          <div class="icon-cell"><span data-ico="trash"></span><b>删除</b></div>
+          <div class="icon-cell"><span data-ico="star"></span><b>收藏</b></div>
+          <div class="icon-cell"><span data-ico="alarm"></span><b>提醒</b></div>
+          <div class="icon-cell"><span data-ico="search"></span><b>搜索</b></div>
+          <div class="icon-cell"><span data-ico="close"></span><b>关闭</b></div>
+          <div class="icon-cell"><span data-ico="arrowLeft"></span><b>返回</b></div>
+          <div class="icon-cell"><span data-ico="more"></span><b>更多</b></div>
+          <div class="icon-cell"><span data-ico="chevD"></span><b>展开</b></div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <!-- 01 quest top -->
+        <div class="cell" data-n="1">
+          <div class="caption"><b><i>01</i>冒险任务 · 头图</b><span>QUEST / DEFAULT</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="quest-hero">
+                  <img src="./assets/scene-dungeon.png" alt="" />
+                  <div class="hero-shade"></div>
+                  <div class="hero-top">
+                    <span class="hero-count">待完成 <b>7</b> · 未来 <b>4</b> · 已完成 <b>9</b></span>
+                    <span class="pxbtn is-sm"><span class="btn-ico" data-ico="plus"></span>接受委托</span>
+                  </div>
+                  <div class="hero-copy">
+                    <div class="hero-title">冒险任务 Todo</div>
+                    <div class="hero-sub">能完成的小事，胜过计划中的大事。</div>
+                    <div class="hero-chips">
+                      <span class="chip">连续 11 天</span>
+                      <span class="chip">今日 3 项 · 74 XP</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="quest-sheet">
+                  <div class="sheet-grip"></div>
+                  <div class="level-row">
+                    <span class="level-lv">Lv.12</span>
+                    <span class="seg" style="flex: 1"><i style="width: 97%"></i><span class="ticks"></span></span>
+                    <span class="level-xp">370 / 380 XP</span>
+                  </div>
+                  <div class="filter-row">
+                    <span class="chip is-on">全部</span>
+                    <span class="chip">复盘</span>
+                    <span class="chip">学习</span>
+                    <span class="chip">工作</span>
+                    <span class="chip">生活</span>
+                    <span class="chip">长期</span>
+                  </div>
+                  <div class="section-head"><b>待完成</b><span>长按拖动排序</span><span class="count">7</span></div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">给团队写一封关于下周迭代范围的同步邮件</div>
+                      <div class="task-meta"><span class="tag">工作</span></div>
+                      <div class="task-note">重点说明这次砍掉了哪些需求，以及为什么。</div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋20</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">回复 Sarah 的 Q4 路线图同步，带上上周五的问题</div>
+                      <div class="task-meta"><span class="tag">工作</span><span class="tag">跟进</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋10</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">检查本周开支并记进表格</div>
+                      <div class="task-meta"><span class="tag">生活</span><span class="tag">每周</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋5</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="done-row"><span>未来 <b>4</b> · 明天 2 项</span><span class="chev" data-ico="chevD"></span></div>
+                  <div class="done-row" style="margin-top: 7px"><span>已完成 <b>9</b> · 展开</span><span class="chev" data-ico="chevD"></span></div>
+                </div>
+                <div class="tabbar">
+                  <span class="tab is-on" data-ico="quest"></span>
+                  <span class="tab" data-ico="skill"></span>
+                  <span class="tab" data-ico="growth"></span>
+                  <span class="tab" data-ico="settings"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 02 quest scrolled -->
+        <div class="cell" data-n="2">
+          <div class="caption"><b><i>02</i>冒险任务 · 列表</b><span>QUEST / SCROLLED</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="appnav">
+                  <span class="nav-title">冒险任务 Todo</span>
+                  <div class="nav-right">
+                    <span class="lvbadge">Lv.12</span>
+                    <span class="pxbtn is-sm">＋</span>
+                  </div>
+                </div>
+                <div class="page-body" style="padding-bottom: 84px">
+                  <div class="level-row">
+                    <span class="level-lv">Lv.12</span>
+                    <span class="seg" style="flex: 1"><i style="width: 97%"></i><span class="ticks"></span></span>
+                    <span class="level-xp">370 / 380 XP</span>
+                  </div>
+                  <div class="filter-row">
+                    <span class="chip is-on">全部</span>
+                    <span class="chip">复盘</span>
+                    <span class="chip">学习</span>
+                    <span class="chip">工作</span>
+                    <span class="chip">生活</span>
+                    <span class="chip">长期</span>
+                  </div>
+                  <div class="section-head"><b>待完成</b><span>长按拖动排序</span><span class="count">7</span></div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">给团队写一封关于下周迭代范围的同步邮件</div>
+                      <div class="task-meta"><span class="tag">工作</span></div>
+                      <div class="task-note">重点说明这次砍掉了哪些需求，以及为什么。</div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋20</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">回复 Sarah 的 Q4 路线图同步，带上上周五的问题</div>
+                      <div class="task-meta"><span class="tag">工作</span><span class="tag">跟进</span></div>
+                      <div class="task-note">Reference: example.com/workspace/roadmap/q4</div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋10</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">检查本周开支并记进表格</div>
+                      <div class="task-meta"><span class="tag">生活</span><span class="tag">每周</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋5</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">预约周三的牙医复诊</div>
+                      <div class="task-meta"><span class="tag">生活</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋5</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">整理本周复盘笔记，留下三条结论</div>
+                      <div class="task-meta"><span class="tag">复盘</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋20</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="task">
+                    <span class="check"></span>
+                    <div class="task-main">
+                      <div class="task-title">把下周的三个目标写下来</div>
+                      <div class="task-meta"><span class="tag">生活</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp">＋5</span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="section-head"><b>已完成</b><span class="count">9</span></div>
+                  <div class="task is-done">
+                    <span class="check is-on" data-check></span>
+                    <div class="task-main">
+                      <div class="task-title">提交产品周报</div>
+                      <div class="task-meta"><span class="tag">工作</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp" style="color:#8A8175">＋10</span></div>
+                  </div>
+                  <div class="task is-done">
+                    <span class="check is-on" data-check></span>
+                    <div class="task-main">
+                      <div class="task-title">回复三封邮件</div>
+                      <div class="task-meta"><span class="tag">工作</span></div>
+                    </div>
+                    <div class="task-tail"><span class="task-xp" style="color:#8A8175">＋10</span></div>
+                  </div>
+                </div>
+                <div class="tabbar">
+                  <span class="tab is-on" data-ico="quest"></span>
+                  <span class="tab" data-ico="skill"></span>
+                  <span class="tab" data-ico="growth"></span>
+                  <span class="tab" data-ico="settings"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03 skill -->
+        <div class="cell" data-n="3">
+          <div class="caption"><b><i>03</i>技能库</b><span>SKILL / HOME</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="page-body">
+                  <div class="skill-head">
+                    <div>
+                      <div class="skill-title">技能库</div>
+                      <div class="skill-sub">今天先巩固，不只刷新知。</div>
+                    </div>
+                    <div class="due-badge"><b>44</b><span>张到期</span></div>
+                  </div>
+                  <div class="pxbtn is-lg is-block" data-ico-btn="play">开始训练</div>
+                  <div class="stats">
+                    <div class="stat is-due"><b>12</b><span>到期</span></div>
+                    <div class="stat"><b>62</b><span>未学</span></div>
+                    <div class="stat is-done"><b>3</b><span>已选</span></div>
+                    <div class="stat"><b>8</b><span>最多</span></div>
+                  </div>
+                  <div class="tabs">
+                    <span class="tab-item is-on">全部</span>
+                    <span class="tab-item">到期</span>
+                    <span class="tab-item">新卡</span>
+                    <span class="tab-item">薄弱</span>
+                    <span class="tab-item">收藏</span>
+                  </div>
+                  <div class="deck">
+                    <div class="deck-row">
+                      <span class="deck-name">英语词汇</span>
+                      <span class="deck-lv">Lv.2</span>
+                      <span class="deck-due">到期 12</span>
+                    </div>
+                    <div class="deck-bar"><span class="seg is-thin is-blue"><i style="width: 14%"></i></span></div>
+                    <div class="deck-foot"><span>掌握 <i>12 / 86</i></span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="deck">
+                    <div class="deck-row">
+                      <span class="deck-name">产品设计</span>
+                      <span class="deck-lv">Lv.3</span>
+                      <span class="deck-due">到期 6</span>
+                    </div>
+                    <div class="deck-bar"><span class="seg is-thin is-blue"><i style="width: 44%"></i></span></div>
+                    <div class="deck-foot"><span>掌握 <i>28 / 64</i></span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="deck">
+                    <div class="deck-row">
+                      <span class="deck-name">马克思主义原理</span>
+                      <span class="deck-lv">Lv.5</span>
+                      <span class="deck-due is-clear">今日已清</span>
+                    </div>
+                    <div class="deck-bar"><span class="seg is-thin is-blue"><i style="width: 75%"></i></span></div>
+                    <div class="deck-foot"><span>掌握 <i>96 / 128</i></span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="deck">
+                    <div class="deck-row">
+                      <span class="deck-name">世界史</span>
+                      <span class="deck-lv">Lv.1</span>
+                      <span class="deck-due">到期 3</span>
+                    </div>
+                    <div class="deck-bar"><span class="seg is-thin is-blue"><i style="width: 21%"></i></span></div>
+                    <div class="deck-foot"><span>掌握 <i>9 / 42</i></span><span class="dots" data-ico="more"></span></div>
+                  </div>
+                  <div class="section-head"><b>收藏夹</b><span>12 张</span><span class="count">全部</span></div>
+                  <div class="frame" style="padding: 0 10px">
+                    <div class="fav-row">
+                      <span class="fav-star" data-ico="star"></span>
+                      <span class="fav-text">什么是间隔效应？</span>
+                      <span class="fav-when">3 天后</span>
+                    </div>
+                    <div class="fav-row">
+                      <span class="fav-star" data-ico="star"></span>
+                      <span class="fav-text">主动回忆和重读，哪个更有效？</span>
+                      <span class="fav-when">今天到期</span>
+                    </div>
+                    <div class="fav-row">
+                      <span class="fav-star" data-ico="star"></span>
+                      <span class="fav-text">什么是必要难度？</span>
+                      <span class="fav-when">12 天后</span>
+                    </div>
+                    <div class="fav-row">
+                      <span class="fav-star" data-ico="star"></span>
+                      <span class="fav-text">为什么熟悉感不等于掌握？</span>
+                      <span class="fav-when">未学</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="tabbar">
+                  <span class="tab" data-ico="quest"></span>
+                  <span class="tab is-on" data-ico="skill"></span>
+                  <span class="tab" data-ico="growth"></span>
+                  <span class="tab" data-ico="settings"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 04 review -->
+        <div class="cell" data-n="4">
+          <div class="caption"><b><i>04</i>复习 · 自评</b><span>REVIEW / ANSWER</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="appnav">
+                  <span class="back"><span class="back-ico" data-ico="arrowLeft"></span>技能库</span>
+                  <span class="nav-title">英语词汇</span>
+                  <span class="nav-right">7 / 44</span>
+                </div>
+                <div class="review-body">
+                  <div class="review-progress">
+                    <span>本轮</span>
+                    <span class="seg is-thin is-green"><i style="width: 16%"></i></span>
+                    <span>7 / 44</span>
+                  </div>
+                  <div class="review-card">
+                    <span class="review-flag">问题</span>
+                    <div class="review-q">什么是间隔效应？</div>
+                    <div class="review-hint">先回忆，再看答案。诚实评分比全对更重要。</div>
+                    <div class="review-answer-block">
+                      <div class="review-divider"></div>
+                      <div class="review-a-label">答案</div>
+                      <div class="review-a">
+                        分散复习比集中突击更容易长期记住。每次提取都会让这条记忆更牢，间隔越长，提取越费力，也越有效。
+                      </div>
+                      <div class="review-divider"></div>
+                      <div class="review-a-label" style="color: var(--muted)">笔记</div>
+                      <div class="review-hint" style="margin-top: 4px">对应第一章 · 记忆的三种类型</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="review-foot">
+                  <div class="rate-row">
+                    <span class="rate is-forget"><b>忘记</b><span>10 分钟</span></span>
+                    <span class="rate is-fuzzy"><b>模糊</b><span>1 天</span></span>
+                    <span class="rate is-know"><b>认识</b><span>3 天</span></span>
+                  </div>
+                  <div class="review-note">3 张后本轮结束 · 今日 21 / 44</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 05 growth -->
+        <div class="cell" data-n="5">
+          <div class="caption"><b><i>05</i>成长记录</b><span>GROWTH</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="page-body">
+                  <div class="skill-head">
+                    <div>
+                      <div class="skill-title">成长记录</div>
+                      <div class="skill-sub">每一次完成，都留下痕迹。</div>
+                    </div>
+                    <div class="due-badge is-gold"><b>Lv.7</b><span>巡夜人</span></div>
+                  </div>
+                  <div class="stats">
+                    <div class="stat is-done"><b>＋420</b><span>本周经验</span></div>
+                    <div class="stat"><b>18</b><span>完成任务</span></div>
+                    <div class="stat"><b>126</b><span>有效复习</span></div>
+                    <div class="stat"><b>23</b><span>连续天数</span></div>
+                  </div>
+
+                  <div class="section-head"><b>近七日经验</b><span>今天 +95 XP</span></div>
+                  <div class="chart frame">
+                    <div class="bar"><b>40</b><i style="height: 22px"></i><em>一</em></div>
+                    <div class="bar"><b>85</b><i style="height: 46px"></i><em>二</em></div>
+                    <div class="bar"><b>50</b><i style="height: 28px"></i><em>三</em></div>
+                    <div class="bar is-hot"><b>110</b><i style="height: 60px"></i><em>四</em></div>
+                    <div class="bar"><b>70</b><i style="height: 38px"></i><em>五</em></div>
+                    <div class="bar"><b>150</b><i style="height: 80px"></i><em>六</em></div>
+                    <div class="bar is-hot"><b>95</b><i style="height: 52px"></i><em>日</em></div>
+                  </div>
+
+                  <div class="section-head"><b>连续行动</b><span>23 天</span><span class="count">最佳 31</span></div>
+                  <div class="heat frame">
+                    <div class="heat-grid">
+                      <i class="l2"></i><i class="l3"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l2"></i>
+                      <i class="l3"></i><i class="l3"></i><i class="l1"></i><i class="l4"></i><i class="l2"></i><i class="l3"></i><i class="l3"></i>
+                      <i class="l2"></i><i class="l4"></i><i class="l2"></i><i class="l3"></i><i class="l3"></i><i class="l2"></i><i class="l4"></i>
+                      <i class="l3"></i><i class="l2"></i><i></i><i></i><i></i><i></i><i></i>
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                    </div>
+                    <div class="heat-legend"><span>少</span><i></i><i class="l2"></i><i class="l4"></i><span>多</span></div>
+                  </div>
+
+                  <div class="section-head"><b>等级进度</b><span>距 Lv.8 还差 160 XP</span></div>
+                  <div class="frame" style="padding: 12px 10px">
+                    <div class="level-row">
+                      <span class="level-lv">Lv.7</span>
+                      <span class="seg" style="flex: 1"><i style="width: 68%"></i><span class="ticks"></span></span>
+                      <span class="level-xp">340 / 500 XP</span>
+                    </div>
+                  </div>
+
+                  <div class="section-head"><b>最近成就</b><span>3 / 12</span></div>
+                  <div class="frame" style="padding: 0 10px">
+                    <div class="ach-row"><span class="ach-medal">★</span><span>连续行动 7 天</span><em>已达成</em></div>
+                    <div class="ach-row"><span class="ach-medal">★</span><span>完成 100 项冒险任务</span><em>已达成</em></div>
+                    <div class="ach-row"><span class="ach-medal">★</span><span>有效复习 500 张卡片</span><em>426 / 500</em></div>
+                  </div>
+                </div>
+                <div class="tabbar">
+                  <span class="tab" data-ico="quest"></span>
+                  <span class="tab" data-ico="skill"></span>
+                  <span class="tab is-on" data-ico="growth"></span>
+                  <span class="tab" data-ico="settings"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 06 settings -->
+        <div class="cell" data-n="6">
+          <div class="caption"><b><i>06</i>设置</b><span>SETTINGS</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="page-body">
+                  <div class="profile">
+                    <span class="avatar"><img src="./assets/avatar.png" alt="" /></span>
+                    <div>
+                      <div class="profile-name">林野 <span class="lvbadge">Lv.7</span></div>
+                      <div class="profile-sub">巡夜人 · 加入第 23 天</div>
+                    </div>
+                    <span class="profile-edit">编辑</span>
+                  </div>
+
+                  <div class="section-head"><b>学习设置</b><span class="count" style="margin-left: auto">可调整</span></div>
+                  <div class="frame" style="padding: 0 6px">
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">每日新卡上限<em>控制每天进入学习的新卡数量</em></span>
+                      <span class="stepper">
+                        <span class="step-btn">－</span>
+                        <span class="step-val">10</span>
+                        <span class="step-btn">＋</span>
+                      </span>
+                    </div>
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">复习提醒<em>到点提醒今天到期的卡片</em></span>
+                      <span class="chip is-on"><span class="chip-ico" data-ico="alarm"></span>20:30</span>
+                    </div>
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">目标保留率<em>越高复习越频繁，负担也越大</em></span>
+                      <span class="segpick"><span>0.85</span><span class="is-on">0.90</span><span>0.95</span></span>
+                    </div>
+                  </div>
+
+                  <div class="section-head"><b>外观</b></div>
+                  <div class="frame" style="padding: 10px">
+                    <div class="theme-pick">
+                      <div class="theme-swatch is-on">
+                        <div class="swatch-body"><i></i></div>
+                        <b>像素羊皮卷</b>
+                      </div>
+                      <div class="theme-swatch is-adaptly">
+                        <div class="swatch-body"><i></i></div>
+                        <b>晴空</b>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="section-head"><b>数据与备份</b><span class="count" style="margin-left: auto">本地</span></div>
+                  <div class="frame" style="padding: 0 6px">
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">导出学习数据</span>
+                      <span class="pxbtn is-sm is-steel">导出</span>
+                    </div>
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">导入数据</span>
+                      <span class="pxbtn is-sm is-steel">导入</span>
+                    </div>
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">数据统计</span>
+                      <span class="nav-right">查看 ></span>
+                    </div>
+                  </div>
+
+                  <div class="section-head"><b>更多</b></div>
+                  <div class="frame" style="padding: 0 6px">
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">帮助与反馈</span>
+                      <span class="nav-right">></span>
+                    </div>
+                    <div class="set-row" style="padding: 0 6px">
+                      <span class="set-label">关于 ListDungeon<em>版本 0.3.1 · 本地优先</em></span>
+                      <span class="nav-right">></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="tabbar">
+                  <span class="tab" data-ico="quest"></span>
+                  <span class="tab" data-ico="skill"></span>
+                  <span class="tab" data-ico="growth"></span>
+                  <span class="tab is-on" data-ico="settings"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 07 pick new cards -->
+        <div class="cell" data-n="7">
+          <div class="caption"><b><i>07</i>选择新卡</b><span>SKILL / PICK</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="appnav">
+                  <span class="back"><span class="back-ico" data-ico="arrowLeft"></span>英语词汇</span>
+                  <span class="nav-right">跳过，只复习</span>
+                </div>
+                <div class="page-body">
+                  <div class="skill-title" style="font-size: 22px">选择新卡</div>
+                  <div class="skill-sub">英语词汇 · 到期 12 张已优先加入本轮</div>
+                  <div class="notice">本轮上限 20 张，到期 12 张已占满，最多还能选 8 张新卡。</div>
+                  <div class="pick-head"><b>第一章 · 基础</b><span>32 全选</span></div>
+                  <div class="pick-row is-on">
+                    <span class="check is-on" data-check></span>
+                    <span>什么是间隔效应？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row is-on">
+                    <span class="check is-on" data-check></span>
+                    <span>主动回忆和重读，哪个更有效？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>为什么「熟悉感」不等于「掌握」？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row is-on">
+                    <span class="check is-on" data-check></span>
+                    <span>什么是必要难度？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row is-on">
+                    <span class="check is-on" data-check></span>
+                    <span>为什么测试效应有效？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>如何设计一次有效复习？</span><em>未学</em>
+                  </div>
+                  <div class="pick-head"><b>第二章 · 阅读与摘录</b><span>18 全选</span></div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>如何做主题阅读？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>如何写读书笔记？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>如何筛选信息源？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>摘录时应该保留多少上下文？</span><em>未学</em>
+                  </div>
+                  <div class="pick-row">
+                    <span class="check"></span>
+                    <span>如何把笔记变成可复习的问题？</span><em>未学</em>
+                  </div>
+                  <div class="pick-head"><b>第三章 · 长难句</b><span>12 全选</span></div>
+                  <div class="pick-head" style="margin-top: 0"><b>第四章 · 学术写作</b><span>24 全选</span></div>
+                </div>
+                <div class="review-foot" style="background: var(--bg2); border-top: 2px solid var(--line-soft)">
+                  <div class="pick-foot">
+                    <span>已选 3 / 最多 8</span>
+                    <span class="pxbtn is-sm is-steel">随机</span>
+                  </div>
+                  <div class="pxbtn is-lg is-block">开始学习 · 15 张</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 08 editor -->
+        <div class="cell" data-n="8">
+          <div class="caption"><b><i>08</i>新增冒险任务</b><span>EDITOR</span></div>
+          <div class="device">
+            <div class="phone">
+              <div class="status">
+                <span>9:41</span>
+                <div class="status-right">
+                  <span class="sig"><i></i><i></i><i></i><i></i></span>
+                  <span class="wifi"></span>
+                  <span class="batt"><i></i></span>
+                  <span>25%</span>
+                </div>
+              </div>
+              <div class="screen">
+                <div class="appbar">
+                  <span class="b1">取消</span>
+                  <span class="b2">新增冒险任务</span>
+                  <span class="b3">完成</span>
+                </div>
+                <div class="form">
+                  <div class="field">
+                    <div class="field-label"><b>任务</b></div>
+                    <div class="input">给团队写一封关于下周迭代范围的同步邮件<span class="caret"></span></div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>备注</b><span>可选</span></div>
+                    <div class="input is-area">重点说明这次砍掉了哪些需求，以及为什么。</div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>子任务</b><span>2 / 8</span></div>
+                    <div class="frame" style="padding: 4px 9px 6px">
+                      <div class="substep"><span class="sq"></span><span>列出本周已确认的需求</span><span class="del" data-ico="close"></span></div>
+                      <div class="substep"><span class="sq"></span><span>标出被砍掉的三项</span><span class="del" data-ico="close"></span></div>
+                      <div class="add-line"><i>＋</i>添加子任务</div>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>难度</b><span>完成后获得 XP</span></div>
+                    <div class="seg-difficulty">
+                      <span>简单 ＋10</span>
+                      <span class="is-on">普通 ＋20</span>
+                      <span>困难 ＋40</span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>标签</b></div>
+                    <div class="frame" style="padding: 8px 9px">
+                      <div class="filter-row" style="margin: 0 0 6px">
+                        <span class="chip is-on">工作</span>
+                        <span class="chip">学习</span>
+                        <span class="chip">生活</span>
+                        <span class="chip">复盘</span>
+                      </div>
+                      <div class="add-line"><i>＋</i>新建标签</div>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>重复</b></div>
+                    <div class="input" style="justify-content: space-between; color: var(--text)">
+                      <span>不重复</span><span style="color: var(--muted)">选择 ></span>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <div class="field-label"><b>提醒</b></div>
+                    <div class="input" style="justify-content: space-between; color: var(--text)">
+                      <span>不提醒</span><span style="color: var(--muted)">设置 ></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="editor-foot">
+                  <div class="pxbtn is-lg is-block">保存任务</div>
+                  <div class="hint-line" style="margin-top: 7px; text-align: center">普通难度 · 完成 +20 XP</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span>LISTDUNGEON / PIXEL UI ROUND 1 · 393×852</span>
+        <span>静态原型 · 不含动效 · 颜色来自 12 色限定板</span>
+      </footer>
+    </div>
+
+    <script>
+      const ICONS = {
+        quest: [
+          '............',
+          '....####....',
+          '..########..',
+          '..#......#..',
+          '..#.####.#..',
+          '..#......#..',
+          '..#.####.#..',
+          '..#......#..',
+          '..#.###..#..',
+          '..#......#..',
+          '..########..',
+          '............',
+        ],
+        skill: [
+          '............',
+          '..########..',
+          '..#......#..',
+          '..#......#..',
+          '..########..',
+          '.##########.',
+          '.#........#.',
+          '.#........#.',
+          '.#........#.',
+          '.##########.',
+          '............',
+          '............',
+        ],
+        growth: [
+          '............',
+          '............',
+          '........##..',
+          '........##..',
+          '....##..##..',
+          '....##..##..',
+          '##..##..##..',
+          '##..##..##..',
+          '##..##..##..',
+          '............',
+          '............',
+          '............',
+        ],
+        settings: [
+          '....####....',
+          '.#..####..#.',
+          '.##########.',
+          '..###..###..',
+          '..##.##.##..',
+          '####.##.####',
+          '####.##.####',
+          '..##.##.##..',
+          '..###..###..',
+          '.##########.',
+          '.#..####..#.',
+          '....####....',
+        ],
+        check: [
+          '........',
+          '......#.',
+          '.....##.',
+          '....##..',
+          '#..##...',
+          '##.##...',
+          '.####...',
+          '..#.....',
+        ],
+        chevD: [
+          '........',
+          '##....##',
+          '.##..##.',
+          '..####..',
+          '...##...',
+          '........',
+          '........',
+          '........',
+        ],
+        plus: [
+          '............',
+          '.....##.....',
+          '.....##.....',
+          '.....##.....',
+          '.##########.',
+          '.##########.',
+          '.....##.....',
+          '.....##.....',
+          '.....##.....',
+          '............',
+          '............',
+          '............',
+        ],
+        edit: [
+          '............',
+          '.........##.',
+          '........####',
+          '.......####.',
+          '......####..',
+          '.....####...',
+          '....####....',
+          '...####.....',
+          '..####......',
+          '.####.......',
+          '.###........',
+          '............',
+        ],
+        trash: [
+          '............',
+          '...######...',
+          '..########..',
+          '............',
+          '..########..',
+          '..#.#.#.#.#.',
+          '..#.#.#.#.#.',
+          '..#.#.#.#.#.',
+          '..########..',
+          '...######...',
+          '............',
+          '............',
+        ],
+        star: [
+          '.....##.....',
+          '.....##.....',
+          '....####....',
+          '....####....',
+          '############',
+          '.##########.',
+          '..########..',
+          '...######...',
+          '..########..',
+          '..##....##..',
+          '.##......##.',
+          '............',
+        ],
+        alarm: [
+          '...##..##...',
+          '..####.####.',
+          '...######...',
+          '..########..',
+          '.###.##.###.',
+          '##...##...##',
+          '##...##...##',
+          '##...##...##',
+          '.###.##.###.',
+          '..########..',
+          '...######...',
+          '............',
+        ],
+        search: [
+          '....####....',
+          '..##....##..',
+          '.#........#.',
+          '.#........#.',
+          '.#........#.',
+          '..##....##..',
+          '....####....',
+          '......##....',
+          '.......##...',
+          '........##..',
+          '.........##.',
+          '............',
+        ],
+        close: [
+          '............',
+          '.##......##.',
+          '..##....##..',
+          '...##..##...',
+          '....####....',
+          '....####....',
+          '...##..##...',
+          '..##....##..',
+          '.##......##.',
+          '............',
+          '............',
+          '............',
+        ],
+        arrowLeft: [
+          '............',
+          '......##....',
+          '.....##.....',
+          '....##......',
+          '...##.......',
+          '..########..',
+          '..########..',
+          '...##.......',
+          '....##......',
+          '.....##.....',
+          '......##....',
+          '............',
+        ],
+        more: [
+          '............',
+          '............',
+          '............',
+          '............',
+          '..##..##..##',
+          '..##..##..##',
+          '............',
+          '............',
+          '............',
+          '............',
+          '............',
+          '............',
+        ],
+        play: [
+          '............',
+          '...##.......',
+          '...####.....',
+          '...######...',
+          '...########.',
+          '...########.',
+          '...######...',
+          '...####.....',
+          '...##.......',
+          '............',
+          '............',
+          '............',
+        ],
+      };
+
+      function iconSvg(name) {
+        const rows = ICONS[name];
+        const size = rows.length;
+        let rects = '';
+        rows.forEach((row, y) => {
+          for (let x = 0; x < row.length; x += 1) {
+            if (row[x] === '#') {
+              rects += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+            }
+          }
+        });
+        return (
+          '<svg class="ico" viewBox="0 0 ' +
+          size +
+          ' ' +
+          size +
+          '" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">' +
+          rects +
+          '</svg>'
+        );
+      }
+
+      document.querySelectorAll('[data-ico]').forEach((el) => {
+        el.insertAdjacentHTML('beforeend', iconSvg(el.dataset.ico));
+      });
+
+      document.querySelectorAll('[data-check]').forEach((el) => {
+        el.insertAdjacentHTML('beforeend', iconSvg('check'));
+      });
+
+      document.querySelectorAll('[data-ico-btn]').forEach((el) => {
+        el.insertAdjacentHTML('afterbegin', iconSvg(el.dataset.icoBtn));
+      });
+
+      const params = new URLSearchParams(location.search);
+      const screen = params.get('screen');
+      if (screen) {
+        document.body.classList.add('solo');
+        const cell = document.querySelector('.cell[data-n="' + screen + '"]');
+        if (cell) cell.classList.add('on');
+      }
+    </script>
+  </body>
+</html>

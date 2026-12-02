@@ -11,7 +11,7 @@ export interface ThemeOption {
 export const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'paper',
-    name: '羊皮卷',
+    name: '像素羊皮卷',
   },
   {
     id: 'adaptly',

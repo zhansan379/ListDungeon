@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import { TAB_ITEMS, type TabKey, useTabNavStore } from '@/stores/tabNav';
 
 const tabNav = useTabNavStore();
 const activeKey = computed(() => tabNav.activeKey);
 const indicatorIndex = computed(() => tabNav.indicatorIndex);
+
+/** 羊皮卷用像素图标；晴空仍用原来的线稿 mask 图标。 */
+const TAB_ICON: Record<TabKey, string> = {
+  quest: 'quest',
+  skill: 'skill',
+  growth: 'growth',
+  profile: 'settings',
+};
 
 function hideNativeTabBar(): void {
   try {
@@ -39,6 +48,13 @@ function go(key: TabKey): void {
           :class="{ 'is-active': activeKey === tab.key }"
           @click="go(tab.key)"
         >
+          <view class="tab-pixel-icon">
+            <PixelIcon
+              :name="TAB_ICON[tab.key]"
+              :size="24"
+              :tone="activeKey === tab.key ? 'on-accent' : 'muted'"
+            />
+          </view>
           <view class="tabbar-icon" :class="`icon-${tab.key}`" />
         </view>
       </view>
@@ -125,6 +141,16 @@ function go(key: TabKey): void {
   transition: transform 0.2s ease;
 }
 
+.tab-pixel-icon {
+  display: none;
+  position: relative;
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
 .tabbar-item.is-active .tabbar-icon {
   background-color: var(--ld-nav-active-icon);
   transform: scale(1.06);
@@ -152,5 +178,61 @@ function go(key: TabKey): void {
 .icon-profile {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+}
+
+/* 羊皮卷：物品槽底栏；晴空保持上面的悬浮胶囊。 */
+.theme-paper .tabbar-pill {
+  width: 92%;
+  height: 64px;
+  padding: 5px;
+  border: 2px solid var(--ld-ink);
+  border-radius: 0;
+  box-shadow: 0 4px 0 rgba(59, 58, 54, 0.18);
+}
+
+.theme-paper .tabbar-indicator {
+  width: 48px;
+  height: 48px;
+  background-color: var(--ld-accent);
+  border: 2px solid var(--ld-ink);
+  border-radius: 0;
+  box-shadow:
+    inset 0 2px 0 var(--ld-accent-strong),
+    inset 0 -2px 0 var(--ld-accent-dark);
+}
+
+.theme-paper .tabbar-item {
+  height: 100%;
+  border-right: 1px solid var(--ld-line);
+}
+
+.theme-paper .tabbar-item:last-child {
+  border-right: 0;
+}
+
+.theme-paper .tabbar-item.is-active {
+  border-right-color: transparent;
+}
+
+.theme-paper .tabbar-item::before {
+  display: none;
+}
+
+.theme-paper .tabbar-icon {
+  display: none;
+}
+
+.theme-paper .tab-pixel-icon {
+  display: flex;
+}
+
+.theme-paper .tabbar-item:active .tab-pixel-icon {
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-paper .tab-pixel-icon {
+    transition: none;
+  }
 }
 </style>

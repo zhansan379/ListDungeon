@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import TaskSteps from '@/components/TaskSteps.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { xpForDifficultyValue } from '@/domain/xp';
@@ -54,6 +55,13 @@ const chips = computed(() => {
       }"
     >
       <text v-if="variant === 'done'" class="check-mark">✓</text>
+      <PixelIcon
+        v-if="variant === 'done'"
+        class="check-pixel"
+        name="check"
+        :size="12"
+        tone="on-accent"
+      />
     </view>
     <view class="task-body">
       <view class="task-title-line">
@@ -75,6 +83,9 @@ const chips = computed(() => {
       </template>
     </view>
     <text class="task-menu" @click.stop="emit('menu')">⋯</text>
+    <view class="task-menu-pixel" @click.stop="emit('menu')">
+      <PixelIcon name="more" :size="14" tone="muted" />
+    </view>
   </view>
 </template>
 
@@ -126,6 +137,18 @@ const chips = computed(() => {
   color: var(--ld-on-accent);
 }
 
+.check-pixel {
+  display: none;
+}
+
+.theme-paper .check-pixel {
+  display: block;
+}
+
+.theme-paper .check-mark {
+  display: none;
+}
+
 .task-body {
   flex: 1;
   min-width: 0;
@@ -161,6 +184,24 @@ const chips = computed(() => {
   font-size: var(--ld-fs-body);
   line-height: 1;
   color: var(--ld-muted);
+}
+
+.task-menu-pixel {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  min-height: 22px;
+  margin-left: 4px;
+  color: var(--ld-muted);
+}
+
+.theme-paper .task-menu {
+  display: none;
+}
+
+.theme-paper .task-menu-pixel {
+  display: flex;
 }
 
 .task-note {

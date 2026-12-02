@@ -124,6 +124,7 @@ onShow(() => {
 <style>
 @import './styles/theme.css';
 @import './styles/shared.css';
+@import './styles/pixel-icons.css';
 
 /* #ifdef H5 */
 /* H5 的隐藏由 hideTabBar 负责，这里兜底避免首帧闪现 */

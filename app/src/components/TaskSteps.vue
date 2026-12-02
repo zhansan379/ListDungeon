@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import type { TaskStepRow } from '@/data/rows';
 
 defineProps<{ steps: TaskStepRow[] }>();
@@ -15,6 +16,13 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
     >
       <view class="step-check" :class="{ 'is-done': step.done === 1 }">
         <text v-if="step.done === 1" class="step-mark">✓</text>
+        <PixelIcon
+          v-if="step.done === 1"
+          class="step-pixel"
+          name="check"
+          :size="10"
+          tone="on-accent"
+        />
       </view>
       <text class="step-title" :class="{ 'is-done': step.done === 1 }">
         {{ step.title }}
@@ -55,5 +63,17 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
   margin-top: 2px;
   font-size: var(--ld-fs-note);
   color: var(--ld-muted);
+}
+
+.step-pixel {
+  display: none;
+}
+
+.theme-paper .step-pixel {
+  display: block;
+}
+
+.theme-paper .step-mark {
+  display: none;
 }
 </style>

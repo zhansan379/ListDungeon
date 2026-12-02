@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -108,13 +109,19 @@ onShow(() => {
           }}</text>
         </view>
         <view class="favorite-side">
-          <text
+          <view
             class="favorite-star"
             :class="{ 'is-busy': busy }"
             @click.stop="favorite.remove(item.card.id)"
           >
-            ★
-          </text>
+            <text class="favorite-star-text">★</text>
+            <PixelIcon
+              class="favorite-star-pixel"
+              name="star"
+              :size="16"
+              tone="warn"
+            />
+          </view>
           <text class="favorite-level">{{
             item.state.review_count === 0
               ? '未学习'
@@ -195,9 +202,33 @@ onShow(() => {
 
 .favorite-star {
   display: block;
-  font-size: var(--ld-fs-icon-sm);
   line-height: 1;
   color: var(--ld-warn);
+}
+
+.favorite-star-text {
+  font-size: var(--ld-fs-icon-sm);
+  line-height: 1;
+}
+
+.favorite-star-pixel {
+  display: none;
+}
+
+.theme-paper .favorite-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.theme-paper .favorite-star-text {
+  display: none;
+}
+
+.theme-paper .favorite-star-pixel {
+  display: block;
 }
 
 .favorite-star.is-busy {

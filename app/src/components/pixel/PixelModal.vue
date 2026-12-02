@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
+
 defineProps<{
   visible: boolean;
   title: string;
@@ -12,7 +14,10 @@ const emit = defineEmits<{ close: [] }>();
     <view class="modal" @click.stop>
       <view class="head">
         <text class="title">{{ title }}</text>
-        <text class="close" @click="emit('close')">×</text>
+        <view class="close" @click="emit('close')">
+          <text class="close-text">×</text>
+          <PixelIcon class="close-pixel" name="close" :size="16" tone="muted" />
+        </view>
       </view>
       <view class="body">
         <slot />
@@ -63,10 +68,31 @@ const emit = defineEmits<{ close: [] }>();
 }
 
 .close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0 4px;
   font-size: var(--ld-fs-icon);
   line-height: 1;
   color: var(--ld-muted);
+}
+
+.close-pixel {
+  display: none;
+}
+
+.theme-paper .close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.theme-paper .close-pixel {
+  display: block;
+}
+
+.theme-paper .close-text {
+  display: none;
 }
 
 .body {

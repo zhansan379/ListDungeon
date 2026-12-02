@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -530,15 +531,36 @@ onUnmounted(() => {
               :class="{ 'is-done': step.done }"
               @click="toggleStep(step)"
             >
-              <text v-if="step.done" class="step-mark">✓</text>
+              <text v-if="step.done" class="step-mark editor-legacy">✓</text>
+              <PixelIcon
+                v-if="step.done"
+                class="editor-pixel"
+                name="check"
+                :size="10"
+                tone="on-accent"
+              />
             </view>
             <input v-model="step.title" class="step-input" :maxlength="60" />
-            <text class="step-remove" @click="removeStep(index)">×</text>
+            <text class="step-remove editor-legacy" @click="removeStep(index)"
+              >×</text
+            >
+            <view
+              class="step-remove-pixel editor-pixel"
+              @click="removeStep(index)"
+            >
+              <PixelIcon name="close" :size="12" tone="danger" />
+            </view>
           </view>
           <view class="add-row">
-            <view class="add-icon" @click="addStep"
-              ><text class="icon-plus">+</text></view
-            >
+            <view class="add-icon" @click="addStep">
+              <text class="icon-plus editor-legacy">+</text>
+              <PixelIcon
+                class="editor-pixel"
+                name="plus"
+                :size="12"
+                tone="on-accent"
+              />
+            </view>
             <input
               v-model="stepDraft"
               class="add-input"
@@ -577,6 +599,12 @@ onUnmounted(() => {
               :class="{ 'is-empty': remindAt === null }"
               @click="chooseReminder"
             >
+              <PixelIcon
+                name="alarm"
+                :size="14"
+                tone="muted"
+                class="pill-icon editor-pixel"
+              />
               <text class="pill-text">{{ reminderText(remindAt) }}</text>
               <text class="pill-arrow">›</text>
             </view>
@@ -664,9 +692,15 @@ onUnmounted(() => {
             </text>
           </view>
           <view class="add-row">
-            <view class="add-icon" @click="addTag"
-              ><text class="icon-plus">+</text></view
-            >
+            <view class="add-icon" @click="addTag">
+              <text class="icon-plus editor-legacy">+</text>
+              <PixelIcon
+                class="editor-pixel"
+                name="plus"
+                :size="12"
+                tone="on-accent"
+              />
+            </view>
             <input
               v-model="tagDraft"
               class="add-input"
@@ -828,6 +862,10 @@ onUnmounted(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.pill-icon {
+  margin-right: 6px;
 }
 
 .pill-arrow {
@@ -1082,6 +1120,28 @@ onUnmounted(() => {
   padding: 0 4px;
   font-size: var(--ld-fs-section);
   color: var(--ld-danger-text);
+}
+
+.step-remove-pixel {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--ld-danger-text);
+}
+
+.editor-pixel {
+  display: none;
+}
+
+.theme-paper .editor-pixel {
+  display: flex;
+}
+
+.theme-paper .editor-legacy {
+  display: none;
 }
 
 .form-hint {
