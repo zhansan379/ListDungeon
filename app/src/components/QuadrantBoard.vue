@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -147,45 +147,6 @@ function onTaskSheetSelect(key: string): void {
 function openAssignSheet(quadrant: Quadrant): void {
   emit('assign', quadrant);
 }
-
-type TouchPoint = { clientX?: number; clientY?: number };
-type TouchEventLike = { touches?: TouchPoint[] };
-
-let suppressAssignTap = false;
-let assignTouchStart = { x: 0, y: 0 };
-let suppressTimer: ReturnType<typeof setTimeout> | undefined;
-
-function onListTouchStart(event: TouchEventLike): void {
-  const touch = event.touches?.[0];
-  if (!touch) return;
-  assignTouchStart = { x: touch.clientX ?? 0, y: touch.clientY ?? 0 };
-}
-
-function onListTouchMove(event: TouchEventLike): void {
-  const touch = event.touches?.[0];
-  if (!touch) return;
-  const dx = (touch.clientX ?? 0) - assignTouchStart.x;
-  const dy = (touch.clientY ?? 0) - assignTouchStart.y;
-  if (dx * dx + dy * dy <= 64) return;
-  suppressAssignTap = true;
-  if (suppressTimer) clearTimeout(suppressTimer);
-  suppressTimer = setTimeout(() => {
-    suppressAssignTap = false;
-    suppressTimer = undefined;
-  }, 350);
-}
-
-function onListClick(quadrant: Quadrant, event?: Event): void {
-  const target = event?.target as Element | null;
-  // 点在任务卡/原任务行上不算空白；其余列表区域都打开抽屉。
-  if (target?.closest?.('.quadrant-task, .task-row')) return;
-  if (suppressAssignTap) return;
-  openAssignSheet(quadrant);
-}
-
-onBeforeUnmount(() => {
-  if (suppressTimer) clearTimeout(suppressTimer);
-});
 </script>
 
 <template>
@@ -211,14 +172,12 @@ onBeforeUnmount(() => {
       >
         <view class="quadrant-cell-head" @click="focusQuadrant(group.key)">
           <text class="quadrant-cell-title">{{ group.meta.label }}</text>
+          <view class="quadrant-add" @click.stop="openAssignSheet(group.key)"
+            >+</view
+          >
         </view>
 
-        <view
-          class="quadrant-list"
-          @touchstart="onListTouchStart"
-          @touchmove="onListTouchMove"
-          @click="onListClick(group.key, $event)"
-        >
+        <view class="quadrant-list">
           <view
             v-for="task in group.tasks"
             :key="task.id"
@@ -246,14 +205,14 @@ onBeforeUnmount(() => {
         @click="focusedQuadrant = null"
       >
         <text class="quadrant-cell-title">{{ focusedGroup.meta.label }}</text>
+        <view
+          class="quadrant-add"
+          @click.stop="openAssignSheet(focusedGroup.key)"
+          >+</view
+        >
       </view>
 
-      <view
-        class="quadrant-focus-list"
-        @touchstart="onListTouchStart"
-        @touchmove="onListTouchMove"
-        @click="onListClick(focusedGroup.key, $event)"
-      >
+      <view class="quadrant-focus-list">
         <QuestTaskRow
           v-for="task in focusedGroup.tasks"
           :key="task.id"
@@ -434,6 +393,22 @@ onBeforeUnmount(() => {
   color: var(--q-color);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.quadrant-add {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  font-size: var(--ld-fs-section);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--q-color);
+  background-color: var(--ld-surface);
+  border-radius: 999px;
 }
 
 .quadrant-list {
