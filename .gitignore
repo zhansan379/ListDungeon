@@ -15,3 +15,13 @@ Thumbs.db
 
 # agent 本地记忆
 .opencode/memory/
+
+# 第三方像素素材：DOTOWN 条款禁止再分发素材本身，仅本地调试用，不入库
+tools/mapgen/assets/dotown/
+tools/mapgen/assets/dotown-1x/
+
+# 地图生成器的产物：全部可重跑生成
+tools/mapgen/out/
+
+# 原型与截图：仅本地参考，不入库（已跟踪的历史文件保持原样）
+prototype/
