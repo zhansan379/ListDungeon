@@ -32,9 +32,11 @@ export const useGrowthStore = defineStore('growth', () => {
     try {
       if (!db.value) db.value = await getDatabase();
       const now = Date.now();
+      const tz = getTimeZone();
       data.value = await readGrowth(db.value, {
-        today: localDate(now, getTimeZone()),
+        today: localDate(now, tz),
         now,
+        tz,
         // 成长页的活跃日历按月展示最近 3 个月，最多 93 天，留一点余量。
         days: 100,
       });

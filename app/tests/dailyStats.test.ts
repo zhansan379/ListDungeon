@@ -39,6 +39,7 @@ async function compareWithFullRebuild(db: AppDatabase) {
       localDate: row.local_date,
       taskCount: row.task_count,
       reviewCount: row.review_count,
+      focusCount: row.focus_count,
       xpGained: row.xp_gained,
       levelUpCount: row.level_up_count,
       active: row.active_flag === 1,

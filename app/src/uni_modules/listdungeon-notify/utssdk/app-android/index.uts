@@ -5,6 +5,8 @@ import {
   RequestPermission,
   Schedule,
   ScheduleOptions,
+  ShowTimer,
+  TimerNotificationOptions,
 } from '../interface.uts'
 
 import { NotificationScheduler } from 'com.listdungeon.notify'
@@ -39,4 +41,20 @@ export const cancelAll: CancelAll = function () {
 
 export const requestPermission: RequestPermission = function () {
   NotificationScheduler.requestPermission()
+}
+
+export const showTimer: ShowTimer = function (options: TimerNotificationOptions) {
+  try {
+    NotificationScheduler.showTimer(
+      options.id,
+      options.title,
+      options.body,
+      options.mode,
+      options.timestamp,
+      options.taskId,
+    )
+    options.success?.()
+  } catch (error) {
+    options.fail?.('operation failed')
+  }
 }

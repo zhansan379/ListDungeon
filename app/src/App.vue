@@ -9,6 +9,7 @@ import {
   syncReminders,
 } from '@/platform/reminder';
 import { useThemeStore } from '@/stores/theme';
+import { useFocusStore } from '@/stores/focus';
 import { resetSceneryForLaunch } from '@/platform/scenery';
 import { closeSplash, holdSplash, preloadTabPages } from '@/platform/warmPages';
 
@@ -29,6 +30,12 @@ if (typeof globalThis.requestAnimationFrame !== 'function') {
 
 const themeStore = useThemeStore();
 themeStore.syncChrome();
+const focusStore = useFocusStore();
+
+/** 冷启动/回到前台时恢复专注计时；倒计时在后台走完会在这里补记 */
+function syncFocusTimer(): void {
+  void focusStore.init().then(() => focusStore.syncNow());
+}
 
 function currentPlus():
   | { sqlite?: unknown; push?: any; android?: any }
@@ -57,10 +64,24 @@ function readReminderTaskId(): string | null {
   try {
     const activity = plus.android.runtimeMainActivity();
     const intent = activity?.getIntent?.();
+    // 专注计时通知也会带 taskId，优先按专注处理，避免跳错页面
+    if (intent?.getStringExtra?.('focusTimer') === '1') return null;
     const taskId = intent?.getStringExtra?.('taskId');
     return typeof taskId === 'string' && taskId ? taskId : null;
   } catch {
     return null;
+  }
+}
+
+function readFocusTimerIntent(): boolean {
+  const plus = currentPlus();
+  if (!plus?.android) return false;
+  try {
+    const activity = plus.android.runtimeMainActivity();
+    const intent = activity?.getIntent?.();
+    return intent?.getStringExtra?.('focusTimer') === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -70,6 +91,17 @@ function consumeNativeReminderIntent(): void {
   try {
     const activity = plus.android.runtimeMainActivity();
     const intent = activity?.getIntent?.();
+    if (intent?.getStringExtra?.('focusTimer') === '1') {
+      intent.removeExtra?.('focusTimer');
+      const pages = getCurrentPages();
+      const current = pages[pages.length - 1]?.route ?? '';
+      if (current === 'pages/quest/focus') return;
+      uni.navigateTo({
+        url: '/pages/quest/focus',
+        fail: () => uni.switchTab({ url: '/pages/quest/index' }),
+      });
+      return;
+    }
     const taskId = intent?.getStringExtra?.('taskId');
     if (typeof taskId !== 'string' || !taskId) return;
     intent.removeExtra?.('taskId');
@@ -84,10 +116,11 @@ function appReady(): void {
   probeNativeReminder();
   initReminderChannel();
   startReminderSync();
+  syncFocusTimer();
 
   // 通知点进来时先跳任务，不做 tab 预热，避免把子页关掉。
   // 600ms 晚于 onShow 里的消费，避免同一次 intent 被处理两次。
-  if (readReminderTaskId()) {
+  if (readFocusTimerIntent() || readReminderTaskId()) {
     setTimeout(() => {
       consumeNativeReminderIntent();
       // 等 navigateTo 把编辑页推上来再收启动图，避免闪一下首页。
@@ -137,6 +170,7 @@ onLaunch(() => {
 
 onShow(() => {
   hideNativeTabBar();
+  syncFocusTimer();
   if (currentPlus()) {
     startReminderSync();
     setTimeout(consumeNativeReminderIntent, 300);

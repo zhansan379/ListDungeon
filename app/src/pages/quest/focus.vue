@@ -1,0 +1,662 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
+import { storeToRefs } from 'pinia';
+import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
+import { usePageTheme } from '@/composables/usePageTheme';
+import { useFocusStore } from '@/stores/focus';
+import { useMottoStore } from '@/stores/motto';
+import { completeTask } from '@/data/commands/taskCommands';
+import { getDatabase } from '@/platform/db';
+import { makeCommandContext } from '@/platform/appContext';
+import { focusSceneFor } from '@/platform/focusScene';
+import {
+  formatClock,
+  formatCountdown,
+  formatFocusDuration,
+  type FocusMode,
+} from '@/domain/focus';
+import { confirmModal } from '@/utils/confirm';
+import { messageOf } from '@/utils/error';
+
+const theme = usePageTheme();
+const focus = useFocusStore();
+const mottoStore = useMottoStore();
+const { active, running, elapsedMs, remainingMs, lastResult } =
+  storeToRefs(focus);
+
+const setupVisible = ref(false);
+const taskDone = ref(false);
+
+const view = computed<'running' | 'done' | 'empty'>(() => {
+  if (active.value) return 'running';
+  if (lastResult.value) return 'done';
+  return 'empty';
+});
+
+const motto = computed(() => mottoStore.text);
+
+const scene = computed(() =>
+  active.value
+    ? focusSceneFor(active.value.id)
+    : (lastResult.value?.scene ?? focusSceneFor(motto.value)),
+);
+
+const modeLabel = computed(() =>
+  active.value?.mode === 'countdown' ? '倒计时' : '正向计时',
+);
+
+const displayText = computed(() =>
+  active.value?.mode === 'countdown'
+    ? formatCountdown(remainingMs.value)
+    : formatClock(elapsedMs.value),
+);
+
+const ringPercent = computed(() => {
+  const timer = active.value;
+  if (!timer) return 0;
+  if (timer.mode === 'countdown') {
+    if (timer.plannedMs <= 0) return 0;
+    return Math.min(
+      100,
+      Math.max(0, (remainingMs.value / timer.plannedMs) * 100),
+    );
+  }
+  return ((elapsedMs.value % 60_000) / 60_000) * 100;
+});
+
+const TRACK = 'rgba(255, 255, 255, 0.26)';
+
+const ringStyle = computed(() => {
+  const percent = ringPercent.value;
+  if (percent >= 99.95) return { background: '#ffffff' };
+  if (percent <= 0.05) return { background: TRACK };
+  const value = percent.toFixed(2);
+  return {
+    background: `conic-gradient(from -90deg, #ffffff 0 ${value}%, ${TRACK} ${value}% 100%)`,
+  };
+});
+
+const statusText = computed(() => {
+  if (!active.value) return '';
+  return running.value ? '进行中' : '已暂停';
+});
+
+const currentTitle = computed(
+  () => active.value?.taskTitle || lastResult.value?.taskTitle || '专注',
+);
+
+async function prepare(): Promise<void> {
+  await focus.init();
+  focus.syncNow();
+  if (!active.value && !lastResult.value) setupVisible.value = true;
+  taskDone.value = false;
+  syncKeepScreen();
+}
+
+onLoad(() => {
+  void prepare();
+});
+
+onShow(() => {
+  focus.syncNow();
+  syncKeepScreen();
+});
+
+onHide(() => {
+  setKeepScreen(false);
+});
+
+onUnload(() => {
+  setKeepScreen(false);
+});
+
+function setKeepScreen(value: boolean): void {
+  try {
+    uni.setKeepScreenOn({ keepScreenOn: value, fail: () => undefined });
+  } catch {
+    // H5 不支持时忽略
+  }
+}
+
+function syncKeepScreen(): void {
+  setKeepScreen(Boolean(active.value && running.value));
+}
+
+watch(running, () => syncKeepScreen());
+
+function togglePause(): void {
+  if (running.value) focus.pause();
+  else focus.resume();
+}
+
+async function askStop(): Promise<void> {
+  if (!active.value) return;
+  const confirmed = await confirmModal({
+    title: '结束专注',
+    content: `本轮已专注 ${formatFocusDuration(elapsedMs.value)}，结束后会记录时长，确定结束吗？`,
+    confirmText: '结束',
+  });
+  if (!confirmed) return;
+  await focus.finish(false);
+}
+
+function again(): void {
+  setupVisible.value = true;
+}
+
+async function startAgain(payload: {
+  mode: FocusMode;
+  minutes: number;
+}): Promise<void> {
+  const info = lastResult.value;
+  const plannedMs = payload.mode === 'countdown' ? payload.minutes * 60_000 : 0;
+  const started = await focus.start({
+    taskId: info?.taskId ?? null,
+    taskTitle: info?.taskTitle || '专注',
+    tags: info?.tags ?? [],
+    mode: payload.mode,
+    plannedMs,
+  });
+  if (started) {
+    setupVisible.value = false;
+    taskDone.value = false;
+  } else {
+    uni.showToast({ title: '已有进行中的专注', icon: 'none' });
+  }
+}
+
+function goBack(): void {
+  uni.navigateBack({
+    fail: () => uni.switchTab({ url: '/pages/quest/index' }),
+  });
+}
+
+async function completeNow(): Promise<void> {
+  const info = lastResult.value;
+  if (!info?.taskId || taskDone.value) return;
+  try {
+    const db = await getDatabase();
+    const result = await completeTask(db, makeCommandContext(), {
+      taskId: info.taskId,
+    });
+    if (result.status === 'completed') {
+      taskDone.value = true;
+      uni.showToast({ title: `+${result.xp} XP`, icon: 'none' });
+    } else if (result.status === 'already') {
+      taskDone.value = true;
+    } else if (result.status === 'not_due') {
+      uni.showToast({ title: '任务还没开始', icon: 'none' });
+    }
+  } catch (errorValue) {
+    uni.showToast({ title: messageOf(errorValue), icon: 'none' });
+  }
+}
+</script>
+
+<template>
+  <view
+    class="focus-page"
+    :class="[theme.themeClass, { 'is-paused': active && !running }]"
+  >
+    <image class="focus-bg" :src="scene" mode="aspectFill" />
+    <view class="focus-scrim" />
+
+    <view class="focus-content">
+      <view class="focus-top">
+        <view class="focus-topbar">
+          <text v-if="active" class="focus-mode">{{ modeLabel }}</text>
+          <text v-else class="focus-mode">专注</text>
+        </view>
+
+        <view class="focus-quote">
+          <text class="focus-quote-mark">“</text>
+          <text class="focus-quote-text">{{ motto }}</text>
+        </view>
+      </view>
+
+      <template v-if="view === 'running'">
+        <view class="focus-body">
+          <view class="focus-ring-wrap">
+            <view class="focus-ring" :style="ringStyle" />
+            <text class="focus-time">{{ displayText }}</text>
+          </view>
+
+          <text class="focus-task">{{ currentTitle }}</text>
+          <text class="focus-status">{{ statusText }}</text>
+        </view>
+
+        <view class="focus-bottom">
+          <view class="focus-actions">
+            <view class="focus-btn" @click="togglePause">
+              <view v-if="running" class="focus-pause-icon">
+                <view class="focus-pause-bar" />
+                <view class="focus-pause-bar" />
+              </view>
+              <view v-else class="focus-play-icon" />
+            </view>
+            <view class="focus-btn" @click="askStop">
+              <view class="focus-stop-icon" />
+            </view>
+          </view>
+          <view class="focus-down" @click="goBack">
+            <view class="focus-down-icon" />
+          </view>
+        </view>
+      </template>
+
+      <template v-else-if="view === 'done'">
+        <view class="focus-body focus-result-body">
+          <text class="focus-result-label">本轮结束</text>
+          <text class="focus-result-time">{{
+            formatFocusDuration(lastResult?.durationMs ?? 0)
+          }}</text>
+          <text v-if="(lastResult?.xp ?? 0) > 0" class="focus-result-xp"
+            >+{{ lastResult?.xp }} XP</text
+          >
+          <text v-else-if="!lastResult?.recorded" class="focus-result-note"
+            >不足 1 分钟，本轮没有写入记录</text
+          >
+          <text v-else class="focus-result-note">本轮未获得专注经验</text>
+          <text class="focus-task focus-result-task">{{
+            lastResult?.taskTitle
+          }}</text>
+        </view>
+
+        <view class="focus-bottom focus-result-actions">
+          <view class="focus-action is-primary" @click="again">再来一轮</view>
+          <view
+            v-if="lastResult?.taskId && !taskDone"
+            class="focus-action"
+            @click="completeNow"
+            >完成任务</view
+          >
+          <view v-else-if="taskDone" class="focus-action is-disabled"
+            >任务已完成</view
+          >
+          <view class="focus-action" @click="goBack">回到冒险任务</view>
+        </view>
+      </template>
+
+      <view v-else class="focus-body focus-empty">
+        <text class="focus-empty-text">没有进行中的专注</text>
+        <view class="focus-action is-primary" @click="setupVisible = true"
+          >开始专注</view
+        >
+      </view>
+    </view>
+
+    <FocusSetupSheet
+      :visible="setupVisible"
+      @close="setupVisible = false"
+      @start="startAgain"
+    />
+  </view>
+</template>
+
+<style scoped>
+.focus-page {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  min-height: 100vh;
+  margin-right: auto;
+  margin-left: auto;
+  overflow: hidden;
+  color: #ffffff;
+  background-color: #111722;
+}
+
+.focus-bg {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  max-width: 560px;
+  height: 100vh;
+  transform: translateX(-50%);
+}
+
+.focus-scrim {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  width: 100vw;
+  max-width: 560px;
+  height: 100vh;
+  transform: translateX(-50%);
+  background-image:
+    radial-gradient(
+      120% 70% at 50% 42%,
+      rgba(8, 12, 20, 0) 0%,
+      rgba(8, 12, 20, 0.18) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(8, 12, 20, 0.52) 0%,
+      rgba(8, 12, 20, 0.16) 30%,
+      rgba(8, 12, 20, 0.06) 55%,
+      rgba(8, 12, 20, 0.62) 100%
+    );
+  pointer-events: none;
+}
+
+.focus-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: calc(env(safe-area-inset-top) + 10px) 20px
+    calc(env(safe-area-inset-bottom) + 14px);
+}
+
+.focus-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 36px;
+}
+
+.focus-mode {
+  padding: 5px 11px;
+  font-size: var(--ld-fs-note);
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.78);
+  background-color: rgba(16, 20, 30, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.focus-quote {
+  max-width: 88%;
+  margin-top: 30px;
+  padding-left: 4px;
+}
+
+.focus-quote-mark {
+  display: block;
+  height: 30px;
+  font-family: 'Noto Sans SC', 'PingFang SC', serif;
+  font-size: var(--ld-fs-timer);
+  line-height: 0.62;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.focus-quote-text {
+  display: block;
+  margin-top: 2px;
+  padding-left: 6px;
+  font-size: var(--ld-fs-number);
+  font-weight: 400;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.focus-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.focus-ring-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 232px;
+  height: 232px;
+}
+
+.focus-ring {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 3.5px),
+    #000 calc(100% - 2.5px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 3.5px),
+    #000 calc(100% - 2.5px)
+  );
+}
+
+.is-paused .focus-ring {
+  opacity: 0.55;
+}
+
+.focus-time {
+  position: relative;
+  font-size: var(--ld-fs-timer);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  color: #ffffff;
+}
+
+.focus-task {
+  max-width: 90%;
+  margin-top: 46px;
+  overflow: hidden;
+  font-size: var(--ld-fs-number);
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: center;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.focus-status {
+  margin-top: 8px;
+  font-size: var(--ld-fs-caption);
+  letter-spacing: 3px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.focus-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 14px;
+}
+
+.focus-actions {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  background-color: rgba(16, 20, 30, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 20px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.focus-btn:active {
+  background-color: rgba(16, 20, 30, 0.5);
+}
+
+.focus-pause-icon {
+  display: flex;
+  gap: 6px;
+}
+
+.focus-pause-bar {
+  width: 4px;
+  height: 20px;
+  background-color: #ffffff;
+  border-radius: 1px;
+}
+
+.focus-play-icon {
+  width: 0;
+  height: 0;
+  margin-left: 5px;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left: 15px solid #ffffff;
+}
+
+.focus-stop-icon {
+  width: 17px;
+  height: 17px;
+  background-color: #ffffff;
+  border-radius: 2px;
+}
+
+.focus-down {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 40px;
+  margin-top: 12px;
+}
+
+.focus-down-icon {
+  width: 12px;
+  height: 12px;
+  transform: rotate(45deg) translate(-2px, -2px);
+  border-right: 2px solid rgba(255, 255, 255, 0.8);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.8);
+}
+
+.focus-result-body {
+  padding-bottom: 4px;
+}
+
+.focus-result-label {
+  font-size: var(--ld-fs-caption);
+  letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.focus-result-time {
+  margin-top: 8px;
+  font-size: var(--ld-fs-timer);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.focus-result-xp {
+  margin-top: 8px;
+  font-size: var(--ld-fs-section);
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.focus-result-note {
+  max-width: 86%;
+  margin-top: 8px;
+  font-size: var(--ld-fs-note);
+  line-height: 1.6;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.focus-result-task {
+  margin-top: 22px;
+  font-size: var(--ld-fs-section);
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.focus-result-actions {
+  gap: 10px;
+  padding-top: 0;
+}
+
+.focus-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--ld-fs-body);
+  color: #ffffff;
+  background-color: rgba(16, 20, 30, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.focus-action.is-primary {
+  font-weight: 600;
+  color: #151a24;
+  background-color: #ffffff;
+  border-color: #ffffff;
+}
+
+.focus-action.is-disabled {
+  opacity: 0.5;
+}
+
+.focus-empty {
+  gap: 0;
+}
+
+.focus-empty-text {
+  margin-bottom: 20px;
+  font-size: var(--ld-fs-body);
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.focus-empty .focus-action {
+  width: 220px;
+}
+
+@media (max-width: 380px) {
+  .focus-ring-wrap {
+    width: 202px;
+    height: 202px;
+  }
+}
+
+@media (max-height: 720px) {
+  .focus-quote {
+    margin-top: 16px;
+  }
+
+  .focus-ring-wrap {
+    width: 200px;
+    height: 200px;
+  }
+
+  .focus-task {
+    margin-top: 30px;
+  }
+
+  .focus-bottom {
+    padding-top: 6px;
+  }
+
+  .focus-down {
+    margin-top: 4px;
+  }
+}
+</style>

@@ -18,3 +18,18 @@ export type Schedule = (options: ScheduleOptions) => void
 export type Cancel = (options: CancelOptions) => void
 export type CancelAll = () => void
 export type RequestPermission = () => void
+
+export type TimerNotificationOptions = {
+  id: string
+  title: string
+  body: string
+  /** countdown / stopwatch / paused */
+  mode: string
+  /** countdown 为结束时间，stopwatch 为起算时间；paused 忽略 */
+  timestamp: number
+  taskId: string
+  success?: () => void
+  fail?: (message: string) => void
+}
+
+export type ShowTimer = (options: TimerNotificationOptions) => void

@@ -6,9 +6,10 @@ export type EventType =
   | 'task_completed'
   | 'task_reversed'
   | 'review_recorded'
+  | 'focus_completed'
   | 'server_reconcile';
 
-export type SourceType = 'task' | 'review' | 'server';
+export type SourceType = 'task' | 'review' | 'focus' | 'server';
 
 export interface LevelInfo {
   level: number;
@@ -39,6 +40,8 @@ export interface DailyStat {
   localDate: string;
   taskCount: number;
   reviewCount: number;
+  /** 当天完成的专注轮数 */
+  focusCount: number;
   xpGained: number;
   levelUpCount: number;
   active: boolean;

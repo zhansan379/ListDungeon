@@ -15,8 +15,8 @@ export interface DailyStatEvent {
 async function ensureDailyRow(tx: RawSql, localDate: string): Promise<void> {
   await tx.exec(
     `INSERT OR IGNORE INTO daily_stat
-       (local_date, task_count, review_count, xp_gained, level_up_count, active_flag)
-     VALUES (?, 0, 0, 0, 0, 0)`,
+       (local_date, task_count, review_count, focus_count, xp_gained, level_up_count, active_flag)
+     VALUES (?, 0, 0, 0, 0, 0, 0)`,
     [localDate],
   );
 }
@@ -59,6 +59,13 @@ export async function applyEventToDailyStats(
            WHERE local_date = ?`,
           [original.local_date],
         );
+      } else if (original.type === 'focus_completed') {
+        await tx.exec(
+          `UPDATE daily_stat
+           SET focus_count = MAX(0, focus_count - 1)
+           WHERE local_date = ?`,
+          [original.local_date],
+        );
       }
     }
   } else if (event.type === 'task_completed') {
@@ -69,6 +76,11 @@ export async function applyEventToDailyStats(
   } else if (event.type === 'review_recorded') {
     await tx.exec(
       'UPDATE daily_stat SET review_count = review_count + 1 WHERE local_date = ?',
+      [event.localDate],
+    );
+  } else if (event.type === 'focus_completed') {
+    await tx.exec(
+      'UPDATE daily_stat SET focus_count = focus_count + 1 WHERE local_date = ?',
       [event.localDate],
     );
   }
@@ -89,7 +101,7 @@ export async function applyEventToDailyStats(
   await tx.exec(
     `UPDATE daily_stat
      SET active_flag = CASE
-       WHEN task_count > 0 OR review_count > 0 THEN 1 ELSE 0 END
+       WHEN task_count > 0 OR review_count > 0 OR focus_count > 0 THEN 1 ELSE 0 END
      WHERE local_date IN (?, ?)`,
     [event.localDate, levelDate],
   );
@@ -117,12 +129,13 @@ export async function rebuildDailyStats(tx: RawSql): Promise<void> {
   await tx.exec('DELETE FROM daily_stat');
   for (const stat of stats) {
     await tx.exec(
-      `INSERT INTO daily_stat(local_date, task_count, review_count, xp_gained, level_up_count, active_flag)
-       VALUES (?,?,?,?,?,?)`,
+      `INSERT INTO daily_stat(local_date, task_count, review_count, focus_count, xp_gained, level_up_count, active_flag)
+       VALUES (?,?,?,?,?,?,?)`,
       [
         stat.localDate,
         stat.taskCount,
         stat.reviewCount,
+        stat.focusCount,
         stat.xpGained,
         stat.levelUpCount,
         stat.active ? 1 : 0,
@@ -145,6 +158,7 @@ export async function readDailyStats(
       localDate: row.local_date,
       taskCount: row.task_count,
       reviewCount: row.review_count,
+      focusCount: row.focus_count,
       xpGained: row.xp_gained,
       levelUpCount: row.level_up_count,
       active: row.active_flag === 1,
@@ -180,6 +194,7 @@ export async function readTodaySummary(
       localDate,
       taskCount: row?.task_count ?? 0,
       reviewCount: row?.review_count ?? 0,
+      focusCount: row?.focus_count ?? 0,
       xpGained: row?.xp_gained ?? 0,
       levelUpCount: row?.level_up_count ?? 0,
       active: (row?.active_flag ?? 0) === 1,

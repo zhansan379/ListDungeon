@@ -25,6 +25,12 @@
       }
     },
     {
+      "path": "pages/quest/focus",
+      "style": {
+        "navigationBarTitleText": "专注"
+      }
+    },
+    {
       "path": "pages/skill/index",
       "style": {
         "navigationBarTitleText": "技能"

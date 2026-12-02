@@ -12,6 +12,7 @@ function stat(localDate: string, xpGained: number): DailyStat {
     localDate,
     taskCount: xpGained > 0 ? 1 : 0,
     reviewCount: 0,
+    focusCount: 0,
     xpGained,
     levelUpCount: 0,
     active: xpGained > 0,

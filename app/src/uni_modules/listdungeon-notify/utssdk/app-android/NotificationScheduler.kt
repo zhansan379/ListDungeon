@@ -15,6 +15,7 @@ import io.dcloud.uts.UTSAndroid
 
 object NotificationScheduler {
   private const val CHANNEL_ID = "task_reminder"
+  private const val TIMER_CHANNEL_ID = "focus_timer"
   private const val PREFS = "listdungeon_reminders"
   private const val SEP = "\u0001"
   private const val ACTION = "com.listdungeon.notify.REMINDER"
@@ -44,6 +45,24 @@ object NotificationScheduler {
     )
     channel.description = "ListDungeon 待办提醒"
     channel.enableVibration(true)
+    manager.createNotificationChannel(channel)
+  }
+
+  /** 专注计时走静默低优先级渠道，不打断当前操作，只在通知栏常驻 */
+  private fun ensureTimerChannel(context: Context) {
+    if (Build.VERSION.SDK_INT < 26) return
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (manager.getNotificationChannel(TIMER_CHANNEL_ID) != null) return
+
+    val channel = NotificationChannel(
+      TIMER_CHANNEL_ID,
+      "专注计时",
+      NotificationManager.IMPORTANCE_LOW,
+    )
+    channel.description = "进行中的专注倒计时 / 正向计时"
+    channel.setSound(null, null)
+    channel.enableVibration(false)
+    channel.setShowBadge(false)
     manager.createNotificationChannel(channel)
   }
 
@@ -140,6 +159,8 @@ object NotificationScheduler {
       flags = flags or PendingIntent.FLAG_IMMUTABLE
     }
     manager.cancel(PendingIntent.getBroadcast(context, requestCode(id), intent, flags))
+    val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    notificationManager.cancel(requestCode(id))
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .edit()
       .remove("r_$id")
@@ -156,6 +177,12 @@ object NotificationScheduler {
     }
     val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     manager.cancelAll()
+  }
+
+  /** 结束提醒出现时顺手移除仍在通知栏的常驻计时卡 */
+  fun cancelLiveTimer(context: Context) {
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    manager.cancel(requestCode("focus-live"))
   }
 
   fun requestPermission() {
@@ -216,6 +243,77 @@ object NotificationScheduler {
     }
   }
 
+  /**
+   * 进行中的专注通知：Android 自带 chronometer，时间由系统刷新，
+   * App 切后台或进程被杀也能继续显示，不需要前台服务。
+   */
+  fun showTimer(
+    id: String,
+    title: String,
+    body: String,
+    mode: String,
+    timestamp: Number,
+    taskId: String,
+  ) {
+    val ctx = context() ?: return
+    ensureTimerChannel(ctx)
+
+    val launchIntent = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+      ?: return
+    launchIntent.putExtra("focusTimer", "1")
+    launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+    if (Build.VERSION.SDK_INT >= 23) {
+      flags = flags or PendingIntent.FLAG_IMMUTABLE
+    }
+    val contentIntent = PendingIntent.getActivity(
+      ctx,
+      requestCode(id),
+      launchIntent,
+      flags,
+    )
+
+    val appIcon = ctx.applicationInfo.icon
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+      Notification.Builder(ctx, TIMER_CHANNEL_ID)
+    } else {
+      Notification.Builder(ctx).setPriority(Notification.PRIORITY_LOW)
+    }
+
+    builder
+      .setSmallIcon(if (appIcon != 0) appIcon else android.R.drawable.ic_dialog_info)
+      .setContentTitle(title)
+      .setContentText(body)
+      .setContentIntent(contentIntent)
+      .setOngoing(true)
+      .setOnlyAlertOnce(true)
+      .setAutoCancel(false)
+      .setCategory(Notification.CATEGORY_STOPWATCH)
+
+    if (mode == "paused") {
+      builder.setShowWhen(false)
+    } else {
+      val whenAt = timestamp.toDouble().toLong()
+      builder.setWhen(whenAt)
+      builder.setShowWhen(true)
+      builder.setUsesChronometer(true)
+      if (Build.VERSION.SDK_INT >= 24) {
+        builder.setChronometerCountDown(mode == "countdown")
+      }
+    }
+    if (Build.VERSION.SDK_INT >= 26) {
+      builder.setSilent(true)
+    }
+
+    val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    try {
+      manager.notify(requestCode(id), builder.build())
+    } catch (_: Exception) {
+      // 通知权限被拒绝时忽略，计时本身仍然可用
+    }
+  }
+
   private fun buildNotification(
     context: Context,
     icon: Int,
@@ -267,6 +365,9 @@ class ReminderReceiver : BroadcastReceiver() {
     val taskId = intent.getStringExtra("taskId") ?: ""
 
     NotificationScheduler.show(context, id, title, body, taskId)
+    if (id.startsWith("focus-")) {
+      NotificationScheduler.cancelLiveTimer(context)
+    }
     context.getSharedPreferences("listdungeon_reminders", Context.MODE_PRIVATE)
       .edit()
       .remove("r_$id")

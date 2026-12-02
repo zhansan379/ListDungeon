@@ -122,6 +122,63 @@ export function localDate(epochMs: number, tz: string): string {
   )}`;
 }
 
+function offsetFor(epochMs: number, tz: string): number {
+  return offsetMinutesFor(tz, epochMs);
+}
+
+let hourFormatter: Intl.DateTimeFormat | null = null;
+let hourFormatterZone = '';
+
+function getHourFormatter(tz: string): Intl.DateTimeFormat | null {
+  if (!hasIntl()) return null;
+  if (hourFormatter && hourFormatterZone === tz) return hourFormatter;
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    });
+    hourFormatter = formatter;
+    hourFormatterZone = tz;
+    return formatter;
+  } catch {
+    return null;
+  }
+}
+
+/** 按指定时区得到小时（0-23）；用于专注时段统计 */
+export function localHour(epochMs: number, tz: string): number {
+  const formatter = getHourFormatter(tz);
+  if (formatter) {
+    try {
+      const parts = formatter.formatToParts(new Date(epochMs));
+      const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+      if (Number.isFinite(hour)) return Math.min(23, Math.max(0, hour));
+    } catch {
+      // 回退到固定偏移
+    }
+  }
+
+  const shifted = new Date(epochMs + offsetFor(epochMs, tz) * MINUTE_MS);
+  return shifted.getUTCHours();
+}
+
+/** 按指定时区把 YYYY-MM-DD 的某个时刻转成 epoch，避免依赖设备本地时区 */
+export function localDateToEpochInZone(
+  date: string,
+  tz: string,
+  hour = 0,
+  minute = 0,
+): number {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) {
+    throw new Error('INVALID_LOCAL_DATE');
+  }
+  const wallClock = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  const firstGuess = wallClock - offsetMinutesFor(tz, wallClock) * MINUTE_MS;
+  return wallClock - offsetMinutesFor(tz, firstGuess) * MINUTE_MS;
+}
+
 /** 设备当前时区；没有 Intl 时返回 UTC±HH:MM。结果缓存，避免每行任务都解析一次。 */
 let cachedDeviceZone = '';
 

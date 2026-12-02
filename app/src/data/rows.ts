@@ -155,10 +155,32 @@ export interface ActionEventRow {
   synced_at: number | null;
 }
 
+export interface FocusSessionRow {
+  id: string;
+  task_id: string | null;
+  task_title: string;
+  tags: string;
+  mode: string;
+  planned_ms: number;
+  started_at: number;
+  ended_at: number;
+  duration_ms: number;
+  segments: string;
+  local_date: string;
+  tz: string;
+  completed: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
 export interface DailyStatRow {
   local_date: string;
   task_count: number;
   review_count: number;
+  focus_count: number;
   xp_gained: number;
   level_up_count: number;
   active_flag: number;

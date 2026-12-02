@@ -6,6 +6,7 @@ interface MutableStat {
   localDate: string;
   taskCount: number;
   reviewCount: number;
+  focusCount: number;
   xpGained: number;
   levelUpCount: number;
 }
@@ -17,6 +18,7 @@ function ensure(map: Map<string, MutableStat>, localDate: string): MutableStat {
     localDate,
     taskCount: 0,
     reviewCount: 0,
+    focusCount: 0,
     xpGained: 0,
     levelUpCount: 0,
   };
@@ -53,6 +55,9 @@ export function buildDailyStats(events: readonly StatEvent[]): DailyStat[] {
     if (event.type === 'review_recorded' && !reversed.has(event.eventId)) {
       stat.reviewCount += 1;
     }
+    if (event.type === 'focus_completed' && !reversed.has(event.eventId)) {
+      stat.focusCount += 1;
+    }
 
     const delta = after - before;
     if (delta !== 0) {
@@ -68,9 +73,10 @@ export function buildDailyStats(events: readonly StatEvent[]): DailyStat[] {
       localDate: stat.localDate,
       taskCount: stat.taskCount,
       reviewCount: stat.reviewCount,
+      focusCount: stat.focusCount,
       xpGained: stat.xpGained,
       levelUpCount: Math.max(0, stat.levelUpCount),
-      active: stat.taskCount > 0 || stat.reviewCount > 0,
+      active: stat.taskCount > 0 || stat.reviewCount > 0 || stat.focusCount > 0,
     }))
     .sort((a, b) => a.localDate.localeCompare(b.localDate));
 }

@@ -6,6 +6,7 @@ import type {
   CardRow,
   DeckGroupRow,
   DeckRow,
+  FocusSessionRow,
   MemoryStateRow,
   ReviewRow,
   TaskCompletionRow,
@@ -31,6 +32,7 @@ export interface ExportBundle {
     memoryState: MemoryStateRow[];
     review: ReviewRow[];
     actionEvent: ActionEventRow[];
+    focusSession: FocusSessionRow[];
   };
 }
 
@@ -74,6 +76,9 @@ export async function exportBundle(
       actionEvent: await tx.all<ActionEventRow>(
         'SELECT * FROM action_event ORDER BY occurred_at ASC, event_id ASC',
       ),
+      focusSession: await tx.all<FocusSessionRow>(
+        'SELECT * FROM focus_session ORDER BY started_at ASC',
+      ),
     },
   }));
 }
@@ -109,6 +114,7 @@ export function parseBundle(json: string): ExportBundle {
     'memoryState',
     'review',
     'actionEvent',
+    'focusSession',
   ];
   for (const key of keys) {
     const value = parsed.data[key];
@@ -295,6 +301,55 @@ async function importCompletions(
       // 与本地活跃完成实例冲突时跳过，由服务端后续裁决
       skipped += 1;
     }
+  }
+
+  return { added, skipped };
+}
+
+async function importFocusSessions(
+  tx: RawSql,
+  sessions: FocusSessionRow[],
+): Promise<ImmutableImportResult> {
+  let added = 0;
+  let skipped = 0;
+
+  for (const session of sessions) {
+    const existing = await tx.get<{ id: string }>(
+      'SELECT id FROM focus_session WHERE id = ?',
+      [session.id],
+    );
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
+    await tx.exec(
+      `INSERT INTO focus_session (
+         id, task_id, task_title, tags, mode, planned_ms, started_at, ended_at,
+         duration_ms, segments, local_date, tz, completed,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        session.id,
+        session.task_id,
+        session.task_title,
+        session.tags ?? '[]',
+        session.mode,
+        session.planned_ms,
+        session.started_at,
+        session.ended_at,
+        session.duration_ms,
+        session.segments ?? '[]',
+        session.local_date,
+        session.tz,
+        session.completed,
+        session.created_at,
+        session.updated_at,
+        session.updated_by,
+        session.deleted_at,
+        session.rev,
+      ],
+    );
+    added += 1;
   }
 
   return { added, skipped };
@@ -504,6 +559,7 @@ export async function importBundle(
       await tx.exec('DELETE FROM deck');
       await tx.exec('DELETE FROM deck_group');
       await tx.exec('DELETE FROM task');
+      await tx.exec('DELETE FROM focus_session');
       await tx.exec('DELETE FROM outbox');
       await tx.exec('DELETE FROM daily_stat');
     }
@@ -523,6 +579,7 @@ export async function importBundle(
       tx,
       bundle.data.taskCompletion ?? [],
     );
+    const focus = await importFocusSessions(tx, bundle.data.focusSession ?? []);
     const entitiesUpdated = await importEntities(tx, bundle.data);
     await importMemoryStates(tx, bundle.data.memoryState ?? []);
 
@@ -533,8 +590,9 @@ export async function importBundle(
       eventsAdded: events.added,
       reviewsAdded: reviews.added,
       completionsAdded: completions.added,
-      entitiesUpdated,
-      skipped: events.skipped + reviews.skipped + completions.skipped,
+      entitiesUpdated: entitiesUpdated + focus.added,
+      skipped:
+        events.skipped + reviews.skipped + completions.skipped + focus.skipped,
     };
   });
 }

@@ -2,7 +2,12 @@ import type { RawSql } from '@/data/driver';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { rebuildDailyStats } from '@/data/services/statsService';
 import { serializeTaskTags } from '@/domain/taskMeta';
-import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
+import {
+  DAY_MS,
+  localDate,
+  localDateToEpoch,
+  shiftLocalDate,
+} from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { MOCK_ENABLED, MOCK_SEED_VERSION } from './config';
 
@@ -497,6 +502,277 @@ async function seedMockData(db: AppDatabase): Promise<void> {
           [completionId, task.id, occurrenceId, completedAt, eventId],
         );
       }
+    }
+
+    // 闪卡学习：让成长页的「闪卡学习」柱状图有历史、新学习和未来到期预测 --
+    const MOCK_DECK_ID = 'mock-deck-flashcards';
+    const MOCK_CARD_TOTAL = 36;
+    const MOCK_LEARNED_TARGET = 26;
+    const MOCK_TOPICS: Array<[string, string]> = [
+      ['什么是间隔效应？', '分散复习比集中复习更容易形成长期记忆。'],
+      ['缓存命中率怎么算？', '命中次数除以总访问次数。'],
+      ['什么是局部性原理？', '程序倾向于访问刚访问过的数据和附近的地址。'],
+      ['写回和写直达的区别？', '写回延迟写主存，写直达每次写都同步主存。'],
+      [
+        '什么是伪共享？',
+        '不同线程修改同一缓存行里的不同变量，导致缓存行来回失效。',
+      ],
+      [
+        '为什么索引能加速查询？',
+        '把无序扫描变成按顺序的 B+ 树查找，减少磁盘随机读。',
+      ],
+      ['什么是回归测试？', '修改代码后重新验证原有功能没有被破坏。'],
+      ['TCP 三次握手解决什么问题？', '双方确认收发能力，并同步初始序列号。'],
+      ['什么是幂等？', '同一个请求执行多次和执行一次的结果一致。'],
+      [
+        '如何评估复习效果？',
+        '看未来到期时的回忆成功率，而不是只看当次是否答对。',
+      ],
+    ];
+
+    const deckCreatedAt = at(-24, 9, 0);
+    await tx.exec(
+      `INSERT INTO deck (
+         id, name, parent_id, group_id, builtin_id, builtin_version,
+         sort_order, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,NULL,NULL,NULL,0,0,?,?,?,NULL,1)`,
+      [
+        MOCK_DECK_ID,
+        'Mock 闪卡练习',
+        deckCreatedAt.ms,
+        deckCreatedAt.ms,
+        deviceId,
+      ],
+    );
+
+    interface MockCardState {
+      id: string;
+      reviewCount: number;
+      firstReviewAt: number;
+      firstReviewLocalDate: string;
+      lastReviewedAt: number;
+      lastOffset: number;
+      lastIntervalDays: number;
+      lastRating: 'good' | 'hard' | 'again';
+      stability: number;
+      difficulty: number;
+      lapses: number;
+      lastScheduleId: string | null;
+    }
+
+    const mockCards: MockCardState[] = [];
+    for (let index = 0; index < MOCK_CARD_TOTAL; index += 1) {
+      const topic = MOCK_TOPICS[index % MOCK_TOPICS.length] ?? ['', ''];
+      const id = `mock-card-${String(index + 1).padStart(2, '0')}`;
+      const createdAt = at(-24, 9, index % 60);
+      await tx.exec(
+        `INSERT INTO card (
+           id, deck_id, chapter_id, front, back, source, sort_order,
+           created_at, updated_at, updated_by, deleted_at, rev
+         ) VALUES (?,?,NULL,?,?,'mock',?,?,?,?,NULL,1)`,
+        [
+          id,
+          MOCK_DECK_ID,
+          `${index + 1}. ${topic[0]}`,
+          topic[1],
+          index,
+          createdAt.ms,
+          createdAt.ms,
+          deviceId,
+        ],
+      );
+      mockCards.push({
+        id,
+        reviewCount: 0,
+        firstReviewAt: 0,
+        firstReviewLocalDate: '',
+        lastReviewedAt: 0,
+        lastOffset: -1,
+        lastIntervalDays: 0,
+        lastRating: 'good',
+        stability: 0,
+        difficulty: 5,
+        lapses: 0,
+        lastScheduleId: null,
+      });
+    }
+
+    // 用固定的「休息日」制造断档，避免每天都是一样高的柱子。
+    const studyOffsets: number[] = [];
+    for (let offset = -21; offset <= 0; offset += 1) {
+      if (offset === -17 || offset === -10 || offset === -3) continue;
+      studyOffsets.push(offset);
+    }
+
+    let nextCardIndex = 0;
+    let reviewSeq = 0;
+    for (let dayIndex = 0; dayIndex < studyOffsets.length; dayIndex += 1) {
+      const offset = studyOffsets[dayIndex] ?? 0;
+      const dayMoment = at(offset, 19, 0);
+
+      const newCount =
+        nextCardIndex < MOCK_LEARNED_TARGET
+          ? Math.min(MOCK_LEARNED_TARGET - nextCardIndex, 1 + (dayIndex % 3))
+          : 0;
+      const learnedPool = mockCards.filter(
+        (card) => card.reviewCount > 0 && card.lastReviewedAt < dayMoment.ms,
+      );
+      const reviewWant = Math.min(learnedPool.length, 1 + (dayIndex % 4));
+      const reviewCards: MockCardState[] = [];
+      const picked = new Set<string>();
+      for (
+        let attempt = 0;
+        attempt < reviewWant * 5 && reviewCards.length < reviewWant;
+        attempt += 1
+      ) {
+        const candidate =
+          learnedPool[(dayIndex * 7 + attempt * 5) % learnedPool.length];
+        if (!candidate || picked.has(candidate.id)) continue;
+        picked.add(candidate.id);
+        reviewCards.push(candidate);
+      }
+
+      const todayCards: Array<{ card: MockCardState; isNew: boolean }> = [];
+      for (let index = 0; index < newCount; index += 1) {
+        const card = mockCards[nextCardIndex];
+        if (card) todayCards.push({ card, isNew: true });
+        nextCardIndex += 1;
+      }
+      for (const card of reviewCards) {
+        todayCards.push({ card, isNew: false });
+      }
+
+      for (let index = 0; index < todayCards.length; index += 1) {
+        const entry = todayCards[index];
+        if (!entry) continue;
+        const { card, isNew } = entry;
+        const reviewedAt = at(
+          offset,
+          18 + (index % 4),
+          (index * 11 + dayIndex * 7) % 60,
+        ).ms;
+        const intervalDays = isNew
+          ? 2 + (dayIndex % 4)
+          : Math.min(30, card.lastIntervalDays + 1);
+        const rating: 'good' | 'hard' | 'again' = isNew
+          ? 'good'
+          : dayIndex % 9 === 0 && index === 0
+            ? 'hard'
+            : dayIndex % 13 === 0 && index === 1
+              ? 'again'
+              : 'good';
+        const scheduleId = `mock-schedule-${card.id}-${card.reviewCount + 1}`;
+        const dueAt = reviewedAt + intervalDays * DAY_MS;
+        const elapsedDays = isNew
+          ? null
+          : Math.max(0, (reviewedAt - card.lastReviewedAt) / DAY_MS);
+        const stabilityBefore = isNew ? null : card.stability;
+        const stabilityAfter = (stabilityBefore ?? 0) + 1 + (dayIndex % 3);
+
+        reviewSeq += 1;
+        await tx.exec(
+          `INSERT INTO review (
+             id, card_id, schedule_id, next_schedule_id, rating, reviewed_at,
+             local_date, elapsed_days, scheduled_interval_days,
+             review_duration_ms, stability_before, stability_after,
+             difficulty_before, difficulty_after, next_due_at,
+             is_reward_eligible, algo_version, device_id
+           ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'fsrs-6@0.90',?)`,
+          [
+            `mock-review-${String(reviewSeq).padStart(3, '0')}`,
+            card.id,
+            scheduleId,
+            scheduleId,
+            rating,
+            reviewedAt,
+            dayMoment.date,
+            elapsedDays,
+            intervalDays,
+            2500 + ((index * 7 + dayIndex * 13) % 5000),
+            stabilityBefore,
+            stabilityAfter,
+            isNew ? null : card.difficulty,
+            5,
+            dueAt,
+            deviceId,
+          ],
+        );
+
+        card.reviewCount += 1;
+        if (isNew) {
+          card.firstReviewAt = reviewedAt;
+          card.firstReviewLocalDate = dayMoment.date;
+        }
+        card.lastReviewedAt = reviewedAt;
+        card.lastOffset = offset;
+        card.lastIntervalDays = intervalDays;
+        card.lastRating = rating;
+        card.stability = stabilityAfter;
+        card.difficulty = 5;
+        card.lastScheduleId = scheduleId;
+        if (rating === 'again') card.lapses += 1;
+      }
+    }
+
+    // 26 张已学卡按 10 天一循环铺到未来，给柱状图提供浅灰预测。
+    for (let index = 0; index < mockCards.length; index += 1) {
+      const card = mockCards[index];
+      if (!card) continue;
+      if (card.reviewCount === 0) {
+        await tx.exec(
+          `INSERT INTO memory_state (
+             card_id, last_interval_days, due_at, schedule_id, last_rating,
+             review_count, stability, difficulty, retrievability, updated_at,
+             in_study_pool, first_reviewed_at, first_review_local_date,
+             fsrs_state, fsrs_lapses, fsrs_last_review
+           ) VALUES (?,0,NULL,NULL,NULL,0,NULL,NULL,NULL,?,1,NULL,NULL,0,0,NULL)`,
+          [card.id, deckCreatedAt.ms],
+        );
+        continue;
+      }
+
+      const slot = index % 10;
+      const dueOffset =
+        card.lastOffset === 0
+          ? 1 + (index % 6)
+          : slot === 0
+            ? 0
+            : slot <= 2
+              ? 1
+              : slot <= 4
+                ? 2
+                : slot <= 6
+                  ? 3
+                  : slot === 7
+                    ? 4
+                    : slot === 8
+                      ? 5
+                      : 6;
+      const dueAt = at(dueOffset, 10, (index * 3) % 60).ms;
+
+      await tx.exec(
+        `INSERT INTO memory_state (
+           card_id, last_interval_days, due_at, schedule_id, last_rating,
+           review_count, stability, difficulty, retrievability, updated_at,
+           in_study_pool, first_reviewed_at, first_review_local_date,
+           fsrs_state, fsrs_lapses, fsrs_last_review
+         ) VALUES (?,?,?,?,?,?,?,?,0.9,?,1,?,?,2,?,?)`,
+        [
+          card.id,
+          card.lastIntervalDays,
+          dueAt,
+          card.lastScheduleId,
+          card.lastRating,
+          card.reviewCount,
+          card.stability,
+          card.difficulty,
+          card.lastReviewedAt,
+          card.firstReviewAt,
+          card.firstReviewLocalDate,
+          card.lapses,
+          card.lastReviewedAt,
+        ],
+      );
     }
 
     // 历史事件：让成长页有 30 天的热力图、趋势和连续天数 ----------------

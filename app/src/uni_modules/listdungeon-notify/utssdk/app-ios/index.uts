@@ -5,6 +5,8 @@ import {
   RequestPermission,
   Schedule,
   ScheduleOptions,
+  ShowTimer,
+  TimerNotificationOptions,
 } from '../interface.uts'
 
 export const schedule: Schedule = function (options: ScheduleOptions) {
@@ -37,4 +39,9 @@ export const cancelAll: CancelAll = function () {
 
 export const requestPermission: RequestPermission = function () {
   ListDungeonNotificationScheduler.requestPermission()
+}
+
+/** iOS 通知中心没有系统级 chronometer，专注页内计时仍可用 */
+export const showTimer: ShowTimer = function (options: TimerNotificationOptions) {
+  options.fail?.('not supported')
 }

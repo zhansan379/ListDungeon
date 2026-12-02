@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -355,6 +355,48 @@ export async function migrate(raw: RawSql): Promise<void> {
          ON deck(group_id, sort_order)`,
     );
     await writeVersion(raw, 18);
+  }
+
+  if (current < 19) {
+    // v19：任务专注计时。focus_session 只追加不修改，segments 记录实际专注区间，
+    // 暂停与后台时间不计入统计；daily_stat 增加专注轮数，让「只专注」的一天也算活跃。
+    await raw.exec(
+      `CREATE TABLE IF NOT EXISTS focus_session (
+         id          TEXT PRIMARY KEY,
+         task_id     TEXT,
+         task_title  TEXT NOT NULL,
+         tags        TEXT NOT NULL DEFAULT '[]',
+         mode        TEXT NOT NULL,
+         planned_ms  INTEGER NOT NULL DEFAULT 0,
+         started_at  INTEGER NOT NULL,
+         ended_at    INTEGER NOT NULL,
+         duration_ms INTEGER NOT NULL,
+         segments    TEXT NOT NULL DEFAULT '[]',
+         local_date  TEXT NOT NULL,
+         tz          TEXT NOT NULL,
+         completed   INTEGER NOT NULL DEFAULT 0,
+         created_at  INTEGER NOT NULL,
+         updated_at  INTEGER NOT NULL,
+         updated_by  TEXT NOT NULL,
+         deleted_at  INTEGER,
+         rev         INTEGER NOT NULL DEFAULT 1
+       )`,
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_focus_started
+         ON focus_session(started_at)`,
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_focus_task
+         ON focus_session(task_id, started_at)`,
+    );
+    await addColumnIfMissing(
+      raw,
+      'daily_stat',
+      'focus_count',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await writeVersion(raw, 19);
   }
 }
 

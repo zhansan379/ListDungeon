@@ -12,15 +12,20 @@ import TagFilterBar from '@/components/TagFilterBar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import QuadrantBoard from '@/components/QuadrantBoard.vue';
 import QuadrantAssignSheet from '@/components/QuadrantAssignSheet.vue';
+import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useFocusStore } from '@/stores/focus';
+import { useMottoStore } from '@/stores/motto';
 import { useQuestStore } from '@/stores/quest';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useTabNavStore } from '@/stores/tabNav';
 import { confirmModal } from '@/utils/confirm';
+import { messageOf } from '@/utils/error';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
+import { formatClock, formatCountdown, type FocusMode } from '@/domain/focus';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
@@ -28,6 +33,8 @@ import type { TaskListItem } from '@/data/services/taskService';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
+const focus = useFocusStore();
+const mottoStore = useMottoStore();
 const questView = useQuestViewPrefsStore();
 const tabNav = useTabNavStore();
 
@@ -322,33 +329,29 @@ const {
   toast,
 } = storeToRefs(quest);
 
-/** 每次进入冒险任务页随机换一句，避免连续两句重复。 */
-const MOTTOS = [
-  '今天先完成一件小事。',
-  '先做五分钟，剩下的会自己动起来。',
-  '进度不是速度，是别停下。',
-  '一次只专注一个目标。',
-  '完成得丑，也比半途而废强。',
-  '把大目标拆成今天能做的一步。',
-  '现在开始，永远比等会儿早。',
-  '不用等状态好，先开始就好。',
-  '积累不是加法，是复利。',
-  '今天的一小步，是明天的底气。',
-  '别和昨天比情绪，和昨天比行动。',
-  '能完成的小事，胜过计划中的大事。',
-];
+const {
+  active: focusActive,
+  elapsedMs: focusElapsed,
+  remainingMs: focusRemaining,
+} = storeToRefs(focus);
 
-const mottoIndex = ref(Math.floor(Math.random() * MOTTOS.length));
-const motto = computed(() => MOTTOS[mottoIndex.value] ?? MOTTOS[0]);
+/** 顶部悬浮条上的专注倒计时/正计时 */
+const focusClock = computed(() =>
+  focusActive.value?.mode === 'countdown'
+    ? formatCountdown(focusRemaining.value)
+    : formatClock(focusElapsed.value),
+);
 
-function rollMotto(): void {
-  if (MOTTOS.length <= 1) return;
-  let next = mottoIndex.value;
-  while (next === mottoIndex.value) {
-    next = Math.floor(Math.random() * MOTTOS.length);
-  }
-  mottoIndex.value = next;
-}
+/** 专注记录写入后刷新今日经验与等级 */
+watch(
+  () => focus.lastResult,
+  (result) => {
+    if (result?.recorded) void quest.refresh();
+  },
+);
+
+/** 与专注页共用同一句励志短句 */
+const motto = computed(() => mottoStore.text);
 
 const {
   order: dragOrder,
@@ -507,13 +510,28 @@ function openEdit(task: TaskListItem): void {
 const taskSheetVisible = ref(false);
 const sheetTask = ref<TaskListItem | null>(null);
 
+const focusSetupVisible = ref(false);
+const focusSetupTask = ref<TaskListItem | null>(null);
+
 /** 只有待完成的任务能置顶；已在最前时打勾提示。 */
 const taskSheetItems = computed<ActionSheetItem[]>(() => {
   const task = sheetTask.value;
   const isOpen =
     task !== null && openTasks.value.some((item) => item.id === task.id);
   const items: ActionSheetItem[] = [];
-  if (isOpen) items.push({ key: 'pin', label: '置顶任务' });
+  if (isOpen) {
+    const sameTask = focusActive.value?.taskId === task.id;
+    items.push({
+      key: 'focus',
+      label: focusActive.value
+        ? sameTask
+          ? '查看专注'
+          : '查看进行中的专注'
+        : '开始专注',
+      icon: 'play',
+    });
+    items.push({ key: 'pin', label: '置顶任务' });
+  }
   if (isOpen && questView.quadrantEnabled) {
     for (const meta of QUADRANTS) {
       items.push({ key: `move:${meta.key}`, label: `移到 ${meta.label}` });
@@ -538,10 +556,52 @@ function openTaskActions(task: TaskListItem): void {
   taskSheetVisible.value = true;
 }
 
+function openFocusPage(): void {
+  uni.navigateTo({ url: '/pages/quest/focus' });
+}
+
+/** 没有进行中的专注时先弹配置面板；已有专注则直接回去看计时 */
+function openFocus(task: TaskListItem): void {
+  if (focusActive.value) {
+    openFocusPage();
+    return;
+  }
+  focusSetupTask.value = task;
+  focusSetupVisible.value = true;
+}
+
+async function startFocusFromSetup(payload: {
+  mode: FocusMode;
+  minutes: number;
+}): Promise<void> {
+  const task = focusSetupTask.value;
+  if (!task) return;
+  focusSetupVisible.value = false;
+  const plannedMs = payload.mode === 'countdown' ? payload.minutes * 60_000 : 0;
+  try {
+    const started = await focus.start({
+      taskId: task.id,
+      taskTitle: task.title,
+      tags: parseTaskTags(task.tags),
+      mode: payload.mode,
+      plannedMs,
+    });
+    if (started || focusActive.value) openFocusPage();
+  } catch (errorValue) {
+    uni.showToast({ title: messageOf(errorValue), icon: 'none' });
+  }
+}
+
+function closeFocusSetup(): void {
+  focusSetupVisible.value = false;
+  focusSetupTask.value = null;
+}
+
 function onTaskSheetSelect(key: string): void {
   const task = sheetTask.value;
   if (!task) return;
-  if (key === 'pin') void quest.pinTask(task.id);
+  if (key === 'focus') openFocus(task);
+  else if (key === 'pin') void quest.pinTask(task.id);
   else if (key.startsWith('move:')) {
     void quest.setQuadrant(task.id, parseQuadrant(key.slice(5)));
   } else if (key === 'edit') openEdit(task);
@@ -564,7 +624,9 @@ async function removeTask(task: TaskListItem): Promise<void> {
 
 onShow(() => {
   const switched = tabNav.show('quest');
-  rollMotto();
+  mottoStore.roll();
+  void focus.init();
+  focus.syncNow();
   void quest.init({ skipIfFresh: switched });
   // #ifdef H5
   bindDomScroll();
@@ -821,12 +883,27 @@ onHide(() => {
       @close="taskSheetVisible = false"
     />
 
+    <FocusSetupSheet
+      :visible="focusSetupVisible"
+      @close="closeFocusSetup"
+      @start="startFocusFromSetup"
+    />
+
     <QuadrantAssignSheet
       :visible="assignQuadrant !== null"
       :quadrant="assignQuadrant"
       :active-tags="activeTags"
       @close="assignQuadrant = null"
     />
+
+    <view v-if="focusActive" class="focus-pill" @click="openFocusPage">
+      <view
+        class="focus-pill-dot"
+        :class="{ 'is-paused': focusActive.segmentStart === null }"
+      />
+      <text class="focus-pill-title">{{ focusActive.taskTitle }}</text>
+      <text class="focus-pill-time">{{ focusClock }}</text>
+    </view>
 
     <TabBar />
   </view>
@@ -1260,5 +1337,52 @@ onHide(() => {
   text-align: center;
   font-size: var(--ld-fs-caption);
   color: var(--ld-muted);
+}
+
+/* 进行中的专注：悬浮在底栏上方，任何滚动位置都能回到计时页 */
+.focus-pill {
+  position: fixed;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  max-width: 340px;
+  padding: 8px 14px;
+  background-color: var(--ld-ink);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  box-shadow: 0 8px 20px var(--ld-shadow);
+}
+
+.focus-pill-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  background-color: var(--ld-accent-strong);
+  border-radius: 50%;
+}
+
+.focus-pill-dot.is-paused {
+  background-color: var(--ld-muted);
+}
+
+.focus-pill-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--ld-fs-caption);
+  color: var(--ld-on-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.focus-pill-time {
+  flex-shrink: 0;
+  margin-left: 10px;
+  font-size: var(--ld-fs-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ld-accent-strong);
 }
 </style>

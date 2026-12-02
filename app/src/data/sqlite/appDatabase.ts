@@ -43,8 +43,9 @@ export class AppDatabase {
   ): Promise<AppDatabase> {
     try {
       // PRAGMA 在部分 plus.sqlite / 旧 WebView 上可能不可用，不能阻塞建库
+      // 不启用 WAL：PRAGMA journal_mode 会返回一行结果，plus.sqlite 的 executeSql
+      // 走 Android SQLiteDatabase.execSQL 时会报 -1404；且单连接 + 串行写入也吃不到收益。
       await bestEffort(driver, 'PRAGMA foreign_keys = ON');
-      await bestEffort(driver, 'PRAGMA journal_mode = WAL');
       await bestEffort(driver, 'PRAGMA synchronous = NORMAL');
 
       await migrate(driver);
