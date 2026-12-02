@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
+import { onHide } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
+import DragScrollLock from '@/components/DragScrollLock.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import { useQuestStore } from '@/stores/quest';
 import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
+import { vibrateShort } from '@/platform/feedback';
 import {
   QUADRANTS,
   groupByQuadrant,
@@ -35,8 +38,16 @@ const DISPLAY_ORDER: Quadrant[] = ['q2', 'q1', 'q3', 'q4'];
 
 const quest = useQuestStore();
 const { openTasks, busy } = storeToRefs(quest);
+const instance = getCurrentInstance();
 
 const focusedQuadrant = ref<Quadrant | null>(null);
+
+const dragTask = ref<TaskListItem | null>(null);
+const dragFrom = ref<Quadrant | null>(null);
+const dragPoint = ref({ x: 0, y: 0 });
+const dragOver = ref<Quadrant | null>(null);
+const dragActive = ref(false);
+const dragArmed = ref(false);
 
 function compareDue(a: TaskListItem, b: TaskListItem): number {
   const ad = a.due_at ?? Number.MAX_SAFE_INTEGER;
@@ -99,6 +110,234 @@ function complete(task: TaskListItem): void {
   void quest.toggleTask(task);
 }
 
+interface CellRect {
+  key: Quadrant;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const LONG_PRESS_MS = 350;
+const MOUSE_PRESS_MS = 280;
+const MOVE_SLOP = 10;
+
+let cellRects: CellRect[] = [];
+let dragSession = 0;
+let lastDragAt = 0;
+
+let touchTimer: ReturnType<typeof setTimeout> | undefined;
+let touchStart = { x: 0, y: 0 };
+let lastTouchAt = 0;
+
+let mouseTimer: ReturnType<typeof setTimeout> | undefined;
+let mouseStart = { x: 0, y: 0 };
+let mouseListening = false;
+
+function pointXY(event: any): { x: number; y: number } {
+  const touch = event?.touches?.[0] ?? event?.changedTouches?.[0];
+  if (touch) {
+    return {
+      x: Number(touch.clientX ?? touch.pageX ?? 0),
+      y: Number(touch.clientY ?? touch.pageY ?? 0),
+    };
+  }
+  return {
+    x: Number(event?.clientX ?? 0),
+    y: Number(event?.clientY ?? 0),
+  };
+}
+
+function cancelTouchTimer(): void {
+  if (touchTimer) {
+    clearTimeout(touchTimer);
+    touchTimer = undefined;
+  }
+}
+
+function cancelMouseTimer(): void {
+  if (mouseTimer) {
+    clearTimeout(mouseTimer);
+    mouseTimer = undefined;
+  }
+}
+
+function removeMouseListeners(): void {
+  if (!mouseListening || typeof window === 'undefined') return;
+  window.removeEventListener('mousemove', onWindowMouseMove);
+  window.removeEventListener('mouseup', onWindowMouseUp);
+  mouseListening = false;
+}
+
+function measureCells(): Promise<CellRect[]> {
+  return new Promise((resolve) => {
+    const query = uni.createSelectorQuery();
+    const scoped = instance?.proxy ? query.in(instance.proxy as any) : query;
+    scoped
+      .selectAll('.quadrant-cell')
+      .boundingClientRect((result: any) => {
+        const list = Array.isArray(result) ? result : [];
+        const keys = quadrantGroups.value.map((group) => group.key);
+        resolve(
+          list
+            .map((rect: any, index: number) => ({
+              key: keys[index],
+              left: Number(rect.left),
+              top: Number(rect.top),
+              right: Number(rect.right),
+              bottom: Number(rect.bottom),
+            }))
+            .filter((rect) => Boolean(rect.key)),
+        );
+      })
+      .exec();
+  });
+}
+
+function updateDragTarget(point: { x: number; y: number }): void {
+  dragPoint.value = point;
+  const hit = cellRects.find(
+    (rect) =>
+      point.x >= rect.left &&
+      point.x <= rect.right &&
+      point.y >= rect.top &&
+      point.y <= rect.bottom,
+  );
+  dragOver.value = hit?.key ?? null;
+}
+
+async function beginDrag(
+  task: TaskListItem,
+  point: { x: number; y: number },
+): Promise<void> {
+  const token = ++dragSession;
+  dragTask.value = task;
+  dragFrom.value = parseQuadrant(task.quadrant);
+  dragPoint.value = point;
+  dragOver.value = null;
+  dragArmed.value = true;
+  vibrateShort();
+
+  const rects = await measureCells();
+  if (token !== dragSession) return;
+  cellRects = rects;
+  dragActive.value = true;
+  updateDragTarget(point);
+}
+
+function resetDrag(): void {
+  dragSession += 1;
+  cancelTouchTimer();
+  cancelMouseTimer();
+  removeMouseListeners();
+  dragArmed.value = false;
+  dragActive.value = false;
+  dragTask.value = null;
+  dragFrom.value = null;
+  dragOver.value = null;
+  cellRects = [];
+}
+
+function finishDrag(): void {
+  if (!dragActive.value) {
+    resetDrag();
+    return;
+  }
+
+  const task = dragTask.value;
+  const target = dragOver.value;
+  const from = dragFrom.value;
+  const shouldMove = Boolean(task && target && target !== from);
+
+  resetDrag();
+  if (!shouldMove || !task || !target) return;
+
+  lastDragAt = Date.now();
+  void quest.setQuadrant(task.id, target);
+}
+
+function onTaskClick(task: TaskListItem): void {
+  if (dragArmed.value || dragActive.value || Date.now() - lastDragAt < 500) {
+    return;
+  }
+  complete(task);
+}
+
+function onTaskTouchStart(task: TaskListItem, event: any): void {
+  lastTouchAt = Date.now();
+  if (dragArmed.value || dragTask.value) return;
+  const point = pointXY(event);
+  touchStart = point;
+  cancelTouchTimer();
+  touchTimer = setTimeout(() => {
+    touchTimer = undefined;
+    void beginDrag(task, touchStart);
+  }, LONG_PRESS_MS);
+}
+
+function onTaskTouchMove(event: any): void {
+  if (dragActive.value) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    updateDragTarget(pointXY(event));
+    return;
+  }
+  if (!touchTimer) return;
+  const point = pointXY(event);
+  const dx = point.x - touchStart.x;
+  const dy = point.y - touchStart.y;
+  if (dx * dx + dy * dy > MOVE_SLOP * MOVE_SLOP) cancelTouchTimer();
+}
+
+function onTaskTouchEnd(): void {
+  cancelTouchTimer();
+  if (dragActive.value) {
+    finishDrag();
+    return;
+  }
+  if (dragArmed.value) resetDrag();
+}
+
+function onWindowMouseMove(event: MouseEvent): void {
+  if (dragActive.value) {
+    event.preventDefault();
+    updateDragTarget(pointXY(event));
+    return;
+  }
+  const dx = event.clientX - mouseStart.x;
+  const dy = event.clientY - mouseStart.y;
+  if (dx * dx + dy * dy > MOVE_SLOP * MOVE_SLOP) cancelMouseTimer();
+}
+
+function onWindowMouseUp(): void {
+  if (dragActive.value) {
+    finishDrag();
+    return;
+  }
+  cancelMouseTimer();
+  removeMouseListeners();
+}
+
+function onTaskMouseDown(task: TaskListItem, event: MouseEvent): void {
+  if (typeof window === 'undefined') return;
+  // 触摸后浏览器合成的 mouse 事件不要再次触发长按
+  if (Date.now() - lastTouchAt < 800) return;
+  if (dragArmed.value || dragTask.value) return;
+  cancelMouseTimer();
+  removeMouseListeners();
+  mouseStart = { x: event.clientX, y: event.clientY };
+  window.addEventListener('mousemove', onWindowMouseMove);
+  window.addEventListener('mouseup', onWindowMouseUp);
+  mouseListening = true;
+  mouseTimer = setTimeout(() => {
+    mouseTimer = undefined;
+    void beginDrag(task, mouseStart);
+  }, MOUSE_PRESS_MS);
+}
+
+onHide(resetDrag);
+onBeforeUnmount(resetDrag);
+
 const taskSheetVisible = ref(false);
 const sheetTask = ref<TaskListItem | null>(null);
 
@@ -151,6 +390,8 @@ function openAssignSheet(quadrant: Quadrant): void {
 
 <template>
   <view class="quadrant-board-wrap">
+    <DragScrollLock :active="dragArmed || dragActive" />
+
     <view class="quadrant-head">
       <text class="quadrant-head-title">四象限</text>
       <view class="quadrant-list-toggle" @click="emit('showList')">
@@ -168,7 +409,10 @@ function openAssignSheet(quadrant: Quadrant): void {
         v-for="group in quadrantGroups"
         :key="group.key"
         class="quadrant-cell"
-        :class="`is-${group.key}`"
+        :class="[
+          `is-${group.key}`,
+          { 'is-drop-target': dragOver === group.key },
+        ]"
       >
         <view class="quadrant-cell-head" @click="focusQuadrant(group.key)">
           <text class="quadrant-cell-title">{{ group.meta.label }}</text>
@@ -182,12 +426,18 @@ function openAssignSheet(quadrant: Quadrant): void {
             v-for="task in group.tasks"
             :key="task.id"
             class="quadrant-task"
-            @click="complete(task)"
+            :class="{ 'is-dragging': dragTask?.id === task.id }"
+            @touchstart.stop="onTaskTouchStart(task, $event)"
+            @touchmove.stop="onTaskTouchMove($event)"
+            @touchend.stop="onTaskTouchEnd"
+            @touchcancel.stop="onTaskTouchEnd"
+            @mousedown="onTaskMouseDown(task, $event)"
+            @click="onTaskClick(task)"
           >
             <view
               class="quadrant-check"
               :class="{ 'is-busy': busy }"
-              @click.stop="complete(task)"
+              @click.stop="onTaskClick(task)"
             />
             <text class="quadrant-task-title">{{ task.title }}</text>
           </view>
@@ -225,6 +475,16 @@ function openAssignSheet(quadrant: Quadrant): void {
           @step-toggle="quest.toggleStep"
         />
       </view>
+    </view>
+
+    <view
+      v-if="dragTask"
+      class="quadrant-drag-ghost"
+      :class="dragFrom ? `is-${dragFrom}` : ''"
+      :style="{ left: dragPoint.x + 'px', top: dragPoint.y + 'px' }"
+    >
+      <view class="quadrant-drag-check" />
+      <text class="quadrant-drag-title">{{ dragTask.title }}</text>
     </view>
 
     <ActionSheet
@@ -433,6 +693,65 @@ function openAssignSheet(quadrant: Quadrant): void {
 
 .quadrant-task:last-child {
   margin-bottom: 0;
+}
+
+.quadrant-task.is-dragging {
+  opacity: 0.32;
+}
+
+.quadrant-cell.is-drop-target {
+  background-color: var(--q-soft);
+  box-shadow: inset 0 0 0 2px var(--q-color);
+}
+
+.quadrant-drag-ghost {
+  position: fixed;
+  z-index: 120;
+  display: flex;
+  align-items: flex-start;
+  width: 220px;
+  padding: 8px;
+  background-color: var(--ld-panel);
+  border-left: 4px solid var(--q-color);
+  border-radius: 10px;
+  box-shadow: 0 10px 26px var(--ld-shadow);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.quadrant-drag-ghost.is-q1 {
+  --q-color: var(--ld-q1);
+}
+
+.quadrant-drag-ghost.is-q2 {
+  --q-color: var(--ld-q2);
+}
+
+.quadrant-drag-ghost.is-q3 {
+  --q-color: var(--ld-q3);
+}
+
+.quadrant-drag-ghost.is-q4 {
+  --q-color: var(--ld-q4);
+}
+
+.quadrant-drag-check {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0 8px 0 0;
+  background-color: transparent;
+  border: 2px solid var(--ld-muted);
+  border-radius: 999px;
+}
+
+.quadrant-drag-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--ld-fs-body-sm);
+  line-height: 1.4;
+  color: var(--ld-ink);
+  word-break: break-word;
 }
 
 .quadrant-check {
