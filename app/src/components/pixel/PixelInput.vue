@@ -4,11 +4,13 @@ withDefaults(
     modelValue: string;
     placeholder?: string;
     maxlength?: number;
+    type?: 'text' | 'number';
     confirmType?: 'done' | 'next' | 'search' | 'go' | 'send';
   }>(),
   {
     placeholder: '',
     maxlength: 140,
+    type: 'text',
     confirmType: 'done',
   },
 );
@@ -27,6 +29,7 @@ function onInput(event: { detail: { value: string } }): void {
   <input
     class="pixel-input"
     :value="modelValue"
+    :type="type"
     :placeholder="placeholder"
     :maxlength="maxlength"
     :confirm-type="confirmType"

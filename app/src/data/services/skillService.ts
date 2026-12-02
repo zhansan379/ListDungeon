@@ -34,15 +34,15 @@ export interface CardDetail extends CardWithState {
 }
 
 export interface StudyQuota {
-  /** 每日新卡上限 */
+  /** 每日新学上限 */
   limit: number;
-  /** 今天已加入学习或首次学习的卡片数 */
+  /** 今天首次学习的卡片数 */
   used: number;
 }
 
 /**
- * 每日新卡：今天加入学习卡池的卡片 + 今天首次学习的卡片，按卡片去重。
- * 统计范围是所有技能系，而不是当前技能系。
+ * 每日新学：今天首次学习的卡片数，按卡片去重。
+ * 把卡片加入学习卡池本身不占额度，额度只在真正学习后消耗；统计范围是所有技能系。
  */
 export async function getStudyQuota(
   db: AppDatabase,
@@ -51,13 +51,12 @@ export async function getStudyQuota(
   return db.read(async (tx) => {
     const limit = await getMetaNumber(tx, 'new_card_daily_limit', 10);
     const row = await tx.get<{ n: number }>(
-      `SELECT COUNT(DISTINCT m.card_id) AS n
+      `SELECT COUNT(*) AS n
        FROM memory_state m
        JOIN card c ON c.id = m.card_id
        WHERE c.deleted_at IS NULL
-         AND m.in_study_pool = 1
-         AND (m.study_added_local_date = ? OR m.first_review_local_date = ?)`,
-      [today, today],
+         AND m.first_review_local_date = ?`,
+      [today],
     );
     return { limit, used: Number(row?.n ?? 0) };
   });

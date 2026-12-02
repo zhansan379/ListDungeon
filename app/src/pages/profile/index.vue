@@ -3,6 +3,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import InfoSheet from '@/components/pixel/InfoSheet.vue';
+import NumberDialog from '@/components/pixel/NumberDialog.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -10,8 +11,7 @@ import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
-import { getRoundLoad } from '@/data/services/reviewQueue';
-import { getStudyQuota } from '@/data/services/skillService';
+import { getReviewBudget } from '@/data/services/reviewQueue';
 import { localDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import {
@@ -64,36 +64,52 @@ const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
 
 const showPlanHelp = ref(false);
 const planReady = ref(false);
-const plan = reactive({ newUsed: 0, pending: 0 });
-
-const roundPreview = computed(() =>
-  Math.min(plan.pending, settings.value.reviewRoundLimit),
+const plan = reactive({
+  newLearned: 0,
+  newLimit: 10,
+  reviewed: 0,
+  reviewLimit: 100,
+});
+const limitDialog = ref<'' | 'new' | 'review'>('');
+const limitDialogValue = computed(() =>
+  limitDialog.value === 'review'
+    ? settings.value.reviewDailyLimit
+    : settings.value.dailyNewLimit,
 );
 
 const planUsage = computed(
   () =>
-    `今日新卡 ${plan.newUsed}/${settings.value.dailyNewLimit} · 单轮 ${roundPreview.value}/${settings.value.reviewRoundLimit}`,
+    `今日新学 ${plan.newLearned}/${settings.value.dailyNewLimit} · 今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
 );
 
 const dailyHelp = computed(
   () =>
-    `每天最多加入 ${settings.value.dailyNewLimit} 张新卡，所有技能系合并计算。到量后仍可加入，只是会提示复习压力。`,
+    `每天最多学 ${settings.value.dailyNewLimit} 张新卡。只统计今天真正学过的卡，把卡片加入学习卡池不算。`,
 );
 
-const roundHelp = computed(
+const reviewHelp = computed(
   () =>
-    `每轮训练最多取 ${settings.value.reviewRoundLimit} 张：先排到期的卡，名额没用完再补已入池未学的新卡。练完可以再开一轮。`,
+    `每天最多复习 ${settings.value.reviewDailyLimit} 张到期卡。到期卡超过上限时，剩下的留到明天。`,
+);
+
+const newCountsHelp = computed(() =>
+  settings.value.newCountsInReviewLimit
+    ? '已开启：新卡也占用每日复习额度，复习额度用完当天就不再学新卡。'
+    : '已关闭：新卡和复习各用各的额度，互不影响。',
 );
 
 async function refreshPlan(): Promise<void> {
   try {
     const db = await getDatabase();
-    const [quota, round] = await Promise.all([
-      getStudyQuota(db, localDate(Date.now(), getTimeZone())),
-      getRoundLoad(db, Date.now()),
-    ]);
-    plan.newUsed = quota.used;
-    plan.pending = round.pending;
+    const now = Date.now();
+    const budget = await getReviewBudget(db, {
+      now,
+      today: localDate(now, getTimeZone()),
+    });
+    plan.newLearned = budget.newLearned;
+    plan.newLimit = budget.newLimit;
+    plan.reviewed = budget.reviewed;
+    plan.reviewLimit = budget.reviewLimit;
     planReady.value = true;
   } catch {
     // 提示行取数失败时不显示，不影响设置本身
@@ -101,13 +117,22 @@ async function refreshPlan(): Promise<void> {
   }
 }
 
-function adjustDailyLimit(delta: number): void {
-  void settingsStore.setDailyNewLimit(settings.value.dailyNewLimit + delta);
+function openLimit(kind: 'new' | 'review'): void {
+  limitDialog.value = kind;
 }
 
-function adjustRound(delta: number): void {
-  void settingsStore.setReviewRoundLimit(
-    settings.value.reviewRoundLimit + delta,
+function saveLimit(value: number): void {
+  if (limitDialog.value === 'review') {
+    void settingsStore.setReviewDailyLimit(value);
+  } else {
+    void settingsStore.setDailyNewLimit(value);
+  }
+  limitDialog.value = '';
+}
+
+function toggleNewInReview(): void {
+  void settingsStore.setNewCountsInReviewLimit(
+    !settings.value.newCountsInReviewLimit,
   );
 }
 
@@ -276,35 +301,30 @@ onShow(() => {
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
       </view>
 
-      <view class="setting-row">
-        <text class="setting-label">每日新卡</text>
-        <view class="stepper">
-          <text class="step-btn" @click="adjustDailyLimit(-1)"
-            ><text class="icon-minus">−</text></text
-          >
-          <text class="step-value"
-            >{{ settings.dailyNewLimit
-            }}<text class="step-unit"> 张</text></text
-          >
-          <text class="step-btn" @click="adjustDailyLimit(1)"
-            ><text class="icon-plus-wide">＋</text></text
-          >
+      <view class="setting-row" @click="openLimit('new')">
+        <text class="setting-label">每日新学上限（卡/天）</text>
+        <view class="setting-value">
+          <text class="setting-number">{{ settings.dailyNewLimit }}</text>
+          <text class="setting-chevron">›</text>
+        </view>
+      </view>
+
+      <view class="setting-row" @click="openLimit('review')">
+        <text class="setting-label">每日复习上限（卡/天）</text>
+        <view class="setting-value">
+          <text class="setting-number">{{ settings.reviewDailyLimit }}</text>
+          <text class="setting-chevron">›</text>
         </view>
       </view>
 
       <view class="setting-row">
-        <text class="setting-label">单轮上限</text>
-        <view class="stepper">
-          <text class="step-btn" @click="adjustRound(-1)"
-            ><text class="icon-minus">−</text></text
-          >
-          <text class="step-value"
-            >{{ settings.reviewRoundLimit
-            }}<text class="step-unit"> 张</text></text
-          >
-          <text class="step-btn" @click="adjustRound(1)"
-            ><text class="icon-plus-wide">＋</text></text
-          >
+        <text class="setting-label">新学受复习上限影响</text>
+        <view
+          class="toggle"
+          :class="{ 'is-on': settings.newCountsInReviewLimit }"
+          @click="toggleNewInReview"
+        >
+          <view class="toggle-knob" />
         </view>
       </view>
 
@@ -415,14 +435,28 @@ onShow(() => {
       @close="showPlanHelp = false"
     >
       <view class="plan-help-block">
-        <text class="plan-help-term">每日新卡</text>
+        <text class="plan-help-term">每日新学上限</text>
         <text class="plan-help-text">{{ dailyHelp }}</text>
       </view>
       <view class="plan-help-block">
-        <text class="plan-help-term">单轮上限</text>
-        <text class="plan-help-text">{{ roundHelp }}</text>
+        <text class="plan-help-term">每日复习上限</text>
+        <text class="plan-help-text">{{ reviewHelp }}</text>
+      </view>
+      <view class="plan-help-block">
+        <text class="plan-help-term">新学受复习上限影响</text>
+        <text class="plan-help-text">{{ newCountsHelp }}</text>
       </view>
     </InfoSheet>
+
+    <NumberDialog
+      :visible="limitDialog !== ''"
+      :title="limitDialog === 'review' ? '每日复习上限' : '每日新学上限'"
+      :value="limitDialogValue"
+      :max="limitDialog === 'review' ? 500 : 100"
+      unit="卡/天"
+      @close="limitDialog = ''"
+      @confirm="saveLimit"
+    />
 
     <TabBar />
   </view>
@@ -513,38 +547,58 @@ onShow(() => {
   color: var(--ld-ink);
 }
 
+.setting-value {
+  display: flex;
+  align-items: center;
+}
+
+.setting-number {
+  font-size: var(--ld-fs-body);
+  font-weight: 700;
+  color: var(--ld-accent-deep);
+}
+
+.setting-chevron {
+  margin-left: 6px;
+  font-size: var(--ld-fs-body);
+  line-height: 1;
+  color: var(--ld-muted);
+}
+
+.toggle {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  background-color: var(--ld-line);
+  border-radius: 999px;
+  transition: background-color 0.18s ease;
+}
+
+.toggle.is-on {
+  background-color: var(--ld-accent);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background-color: var(--ld-surface);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px var(--ld-shadow);
+  transition: transform 0.18s ease;
+}
+
+.toggle.is-on .toggle-knob {
+  transform: translateX(18px);
+}
+
 .setting-error {
   display: block;
   margin-top: 8px;
   font-size: var(--ld-fs-note);
   color: var(--ld-danger-text);
-}
-
-.step-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  line-height: 1;
-  font-size: var(--ld-fs-icon-xs);
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.step-value {
-  min-width: 42px;
-  text-align: center;
-  font-size: var(--ld-fs-body);
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.step-unit {
-  font-size: var(--ld-fs-note);
-  font-weight: 400;
-  color: var(--ld-muted);
 }
 
 .retention-row {

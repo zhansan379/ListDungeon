@@ -32,6 +32,7 @@ describe('学习卡池与标记熟识', () => {
 
     let queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: '2026-11-29',
       deckId: deck.id,
     });
     expect(queue).toHaveLength(1);
@@ -39,6 +40,7 @@ describe('学习卡池与标记熟识', () => {
     await setCardStudyPool(db, ctxAt(), card.id, false);
     queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: '2026-11-29',
       deckId: deck.id,
     });
     expect(queue).toHaveLength(0);
@@ -46,6 +48,7 @@ describe('学习卡池与标记熟识', () => {
     await setCardStudyPool(db, ctxAt(), card.id, true);
     queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: '2026-11-29',
       deckId: deck.id,
     });
     expect(queue).toHaveLength(1);

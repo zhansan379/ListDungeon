@@ -18,97 +18,157 @@ export interface NewCardCandidate extends ReviewQueueItem {
 
 export interface ReviewQueueOptions {
   now: number;
-  limit?: number;
+  /** 本地日期 YYYY-MM-DD，用于统计今日新学与复习 */
+  today: string;
   deckId?: string;
 }
 
-export async function getReviewRoundLimit(db: AppDatabase): Promise<number> {
-  return db.read((tx) => getMetaNumber(tx, 'review_round_limit', 30));
-}
-
-export interface RoundLoad {
-  /** 已到期 + 已入池未学，未按单轮上限截断 */
-  pending: number;
-  /** 单轮上限 */
-  limit: number;
-}
-
-/** 设置页展示用：下一轮会排多少张（未截断），与 getReviewQueue 的取卡条件一致。 */
-export async function getRoundLoad(
-  db: AppDatabase,
-  now: number,
-  deckId?: string,
-): Promise<RoundLoad> {
-  return db.read(async (tx) => {
-    const limit = await getMetaNumber(tx, 'review_round_limit', 30);
-    const deckClause = deckId ? 'AND c.deck_id = ?' : '';
-    const params = deckId ? [now, deckId] : [now];
-    const row = await tx.get<{ n: number }>(
-      `SELECT COUNT(*) AS n
-       FROM memory_state m
-       JOIN card c ON c.id = m.card_id
-       WHERE c.deleted_at IS NULL
-         AND m.in_study_pool = 1
-         AND (
-           (m.due_at IS NOT NULL AND m.due_at <= ?)
-           OR (m.review_count = 0 AND m.due_at IS NULL)
-         )
-         ${deckClause}`,
-      params,
-    );
-    return { pending: Number(row?.n ?? 0), limit };
-  });
+export interface ReviewBudget {
+  /** 每日新学上限 */
+  newLimit: number;
+  /** 今日已首学的新卡数 */
+  newLearned: number;
+  /** 每日复习上限 */
+  reviewLimit: number;
+  /** 今日已复习的到期卡数（按卡去重，不含今天首次学习的卡） */
+  reviewed: number;
+  /** 新学是否计入每日复习上限 */
+  newCountsInReview: boolean;
+  /** 今日还能学几张新卡 */
+  remainingNew: number;
+  /** 今日还能复习几张到期卡 */
+  remainingReviews: number;
+  /** 学习卡池里已到期的卡数，不受上限截断 */
+  dueCount: number;
 }
 
 /**
- * 到期卡优先，剩余名额补入已加入学习卡池的未学卡。
- * 未学卡由用户在技能系的选卡页手动加入，不再自动补充。
+ * 今日额度：
+ * - 新学按「今天首次学习的卡」统计，加入卡池本身不占额度；
+ * - 复习按「今天复习过的到期卡」去重统计，首次学习的卡不算复习；
+ * - 开启「新学受复习上限影响」时，新学也消耗复习额度。
+ */
+async function computeBudget(
+  tx: RawSql,
+  options: ReviewQueueOptions,
+): Promise<ReviewBudget> {
+  const newLimit = await getMetaNumber(tx, 'new_card_daily_limit', 10);
+  const reviewLimit = await getMetaNumber(tx, 'review_daily_limit', 100);
+  const newCountsInReview =
+    (await getMetaNumber(tx, 'new_card_counts_in_review_limit', 1)) !== 0;
+
+  const learned = await tx.get<{ n: number }>(
+    `SELECT COUNT(*) AS n
+     FROM memory_state m
+     JOIN card c ON c.id = m.card_id
+     WHERE c.deleted_at IS NULL AND m.first_review_local_date = ?`,
+    [options.today],
+  );
+
+  const reviewed = await tx.get<{ n: number }>(
+    `SELECT COUNT(DISTINCT r.card_id) AS n
+     FROM review r
+     JOIN memory_state m ON m.card_id = r.card_id
+     JOIN card c ON c.id = r.card_id AND c.deleted_at IS NULL
+     WHERE r.local_date = ?
+       AND (m.first_review_local_date IS NULL OR m.first_review_local_date <> ?)`,
+    [options.today, options.today],
+  );
+
+  const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
+  const due = await tx.get<{ n: number }>(
+    `SELECT COUNT(*) AS n
+     FROM memory_state m
+     JOIN card c ON c.id = m.card_id
+     WHERE c.deleted_at IS NULL
+       AND m.in_study_pool = 1
+       AND m.due_at IS NOT NULL
+       AND m.due_at <= ?
+       ${deckClause}`,
+    options.deckId ? [options.now, options.deckId] : [options.now],
+  );
+
+  const newLearned = Number(learned?.n ?? 0);
+  const reviewedToday = Number(reviewed?.n ?? 0);
+  const reviewUsed = reviewedToday + (newCountsInReview ? newLearned : 0);
+
+  return {
+    newLimit,
+    newLearned,
+    reviewLimit,
+    reviewed: reviewedToday,
+    newCountsInReview,
+    remainingNew: Math.max(0, newLimit - newLearned),
+    remainingReviews: Math.max(0, reviewLimit - reviewUsed),
+    dueCount: Number(due?.n ?? 0),
+  };
+}
+
+export async function getReviewBudget(
+  db: AppDatabase,
+  options: ReviewQueueOptions,
+): Promise<ReviewBudget> {
+  return db.read((tx) => computeBudget(tx, options));
+}
+
+/**
+ * 到期卡优先，剩余额度补入已加入学习卡池的未学卡。
+ * 未学卡由用户在技能系的选卡页手动加入，不再自动补充；
+ * 两类卡都受每日上限约束，新学是否占用复习额度由设置决定。
  */
 export async function getReviewQueue(
   db: AppDatabase,
   options: ReviewQueueOptions,
 ): Promise<ReviewQueueItem[]> {
   return db.read(async (tx) => {
-    const roundLimit =
-      options.limit ?? (await getMetaNumber(tx, 'review_round_limit', 30));
+    const budget = await computeBudget(tx, options);
+    const dueTake = Math.min(budget.dueCount, budget.remainingReviews);
     const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
     const deckParams = options.deckId ? [options.deckId] : [];
 
-    const due = await tx.all<{ card_id: string }>(
-      `SELECT m.card_id
-       FROM memory_state m
-       JOIN card c ON c.id = m.card_id
-       WHERE c.deleted_at IS NULL
-         AND m.in_study_pool = 1
-         AND m.due_at IS NOT NULL
-         AND m.due_at <= ?
-         ${deckClause}
-       ORDER BY m.due_at ASC
-       LIMIT ?`,
-      [options.now, ...deckParams, roundLimit],
-    );
+    if (dueTake <= 0 && budget.remainingNew <= 0) return [];
+
+    const due =
+      dueTake > 0
+        ? await tx.all<{ card_id: string }>(
+            `SELECT m.card_id
+             FROM memory_state m
+             JOIN card c ON c.id = m.card_id
+             WHERE c.deleted_at IS NULL
+               AND m.in_study_pool = 1
+               AND m.due_at IS NOT NULL
+               AND m.due_at <= ?
+               ${deckClause}
+             ORDER BY m.due_at ASC
+             LIMIT ?`,
+            [options.now, ...deckParams, dueTake],
+          )
+        : [];
 
     const dueIds = due.map((row) => row.card_id);
-    const remaining = Math.max(0, roundLimit - dueIds.length);
+    const reviewLeft = Math.max(0, budget.remainingReviews - dueIds.length);
+    const newTake = budget.newCountsInReview
+      ? Math.min(budget.remainingNew, reviewLeft)
+      : budget.remainingNew;
 
-    let newIds: string[] = [];
-    if (remaining > 0) {
-      const fresh = await tx.all<{ card_id: string }>(
-        `SELECT m.card_id
-         FROM memory_state m
-         JOIN card c ON c.id = m.card_id
-         WHERE c.deleted_at IS NULL
-           AND m.in_study_pool = 1
-           AND m.review_count = 0
-           AND m.due_at IS NULL
-           ${deckClause}
-         ORDER BY c.created_at ASC, c.sort_order ASC, c.rowid ASC
-         LIMIT ?`,
-        [...deckParams, remaining],
-      );
-      newIds = fresh.map((row) => row.card_id);
-    }
+    const fresh =
+      newTake > 0
+        ? await tx.all<{ card_id: string }>(
+            `SELECT m.card_id
+             FROM memory_state m
+             JOIN card c ON c.id = m.card_id
+             WHERE c.deleted_at IS NULL
+               AND m.in_study_pool = 1
+               AND m.review_count = 0
+               AND m.due_at IS NULL
+               ${deckClause}
+             ORDER BY c.created_at ASC, c.sort_order ASC, c.rowid ASC
+             LIMIT ?`,
+            [...deckParams, newTake],
+          )
+        : [];
 
+    const newIds = fresh.map((row) => row.card_id);
     if (dueIds.length === 0 && newIds.length === 0) return [];
 
     const dueItems = dueIds.length > 0 ? await loadItems(tx, dueIds) : [];

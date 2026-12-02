@@ -12,7 +12,8 @@ describe('settings', () => {
 
     expect(settings).toEqual({
       dailyNewLimit: 10,
-      reviewRoundLimit: 30,
+      reviewDailyLimit: 100,
+      newCountsInReviewLimit: true,
       targetRetention: 0.9,
     });
   });
@@ -22,13 +23,15 @@ describe('settings', () => {
 
     await writeSettings(db, {
       new_card_daily_limit: 12,
-      review_round_limit: 15,
+      review_daily_limit: 150,
+      new_card_counts_in_review_limit: false,
       target_retention: 0.85,
     });
 
     expect(await readSettings(db)).toEqual({
       dailyNewLimit: 12,
-      reviewRoundLimit: 15,
+      reviewDailyLimit: 150,
+      newCountsInReviewLimit: false,
       targetRetention: 0.85,
     });
   });

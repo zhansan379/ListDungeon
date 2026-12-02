@@ -8,21 +8,23 @@ import {
 } from '@/data/commands/skillCommands';
 import {
   getNewCardsByIds,
+  getReviewBudget,
   getReviewQueue,
-  getReviewRoundLimit,
   listNewCardCandidates,
   type NewCardCandidate,
+  type ReviewBudget,
   type ReviewQueueItem,
 } from '@/data/services/reviewQueue';
 import { useToast } from '@/composables/useToast';
 import { getDeck, getDeckProgress } from '@/data/services/skillService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { createFsrsScheduler } from '@/domain/scheduler';
-import { DAY_MS, MINUTE_MS } from '@/domain/time';
+import { DAY_MS, MINUTE_MS, localDate } from '@/domain/time';
 import type { LevelInfo, MemorySnapshot, Rating } from '@/domain/types';
 import { xpForReview } from '@/domain/xp';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
+import { getTimeZone } from '@/platform/device';
 import { useSettingsStore } from '@/stores/settings';
 import { messageOf } from '@/utils/error';
 
@@ -80,7 +82,16 @@ export const useReviewStore = defineStore('review', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const queue = ref<ReviewQueueItem[]>([]);
   const candidates = ref<NewCardCandidate[]>([]);
-  const roundLimit = ref(20);
+  const budget = ref<ReviewBudget>({
+    newLimit: 10,
+    newLearned: 0,
+    reviewLimit: 100,
+    reviewed: 0,
+    newCountsInReview: true,
+    remainingNew: 10,
+    remainingReviews: 100,
+    dueCount: 0,
+  });
   const index = ref(0);
   /** 已揭晓答案的卡片 id；切卡时清空，保证补位卡不会继承答案 */
   const revealedCardId = ref('');
@@ -107,8 +118,16 @@ export const useReviewStore = defineStore('review', () => {
     const item = current.value;
     return !!item && revealedCardId.value === item.card.id;
   });
+  /** 队列里还没评分的未学卡，已经从今日新学额度里预留 */
+  const newInQueue = computed(
+    () => queue.value.filter((item) => item.isNew).length,
+  );
   const remainingSlots = computed(() =>
-    Math.max(0, roundLimit.value - queue.value.length),
+    Math.max(0, budget.value.remainingNew - newInQueue.value),
+  );
+  /** 到期卡还在，但今天的复习额度已经用完 */
+  const limitReached = computed(
+    () => budget.value.dueCount > 0 && budget.value.remainingReviews <= 0,
   );
   const progressLabel = computed(() => {
     if (queue.value.length === 0) return '0 / 0';
@@ -155,6 +174,21 @@ export const useReviewStore = defineStore('review', () => {
     return db.value;
   }
 
+  /** 评完一张卡后刷新今日额度；失败不影响本轮评分 */
+  async function refreshBudget(): Promise<void> {
+    try {
+      const database = await ensureDb();
+      const now = Date.now();
+      budget.value = await getReviewBudget(database, {
+        now,
+        today: localDate(now, getTimeZone()),
+        deckId: deckId.value || undefined,
+      });
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    }
+  }
+
   async function start(nextDeckId?: string, nextDeckName = ''): Promise<void> {
     loading.value = true;
     error.value = '';
@@ -184,9 +218,16 @@ export const useReviewStore = defineStore('review', () => {
         deckLevel.value = progress.deckLevel;
       }
 
-      roundLimit.value = await getReviewRoundLimit(database);
+      const now = Date.now();
+      const today = localDate(now, getTimeZone());
+      budget.value = await getReviewBudget(database, {
+        now,
+        today,
+        deckId: nextDeckId,
+      });
       queue.value = await getReviewQueue(database, {
-        now: Date.now(),
+        now,
+        today,
         deckId: nextDeckId,
       });
       empty.value = queue.value.length === 0;
@@ -234,6 +275,7 @@ export const useReviewStore = defineStore('review', () => {
       stats.value.markedKnown += 1;
       showToast('已标记熟识，180 天后再见');
       advance();
+      void refreshBudget();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
@@ -257,6 +299,7 @@ export const useReviewStore = defineStore('review', () => {
       stats.value.removed += 1;
       showToast('已移出学习，卡片仍在原技能系');
       advance();
+      void refreshBudget();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
@@ -271,6 +314,7 @@ export const useReviewStore = defineStore('review', () => {
   async function loadCandidates(): Promise<void> {
     try {
       const database = await ensureDb();
+      await refreshBudget();
       const inQueue = new Set(queue.value.map((item) => item.card.id));
       const items = await listNewCardCandidates(database, {
         deckId: deckId.value || undefined,
@@ -285,8 +329,18 @@ export const useReviewStore = defineStore('review', () => {
     if (ids.length === 0) return 0;
     try {
       const database = await ensureDb();
-      const items = await getNewCardsByIds(database, ids);
+      // 今日新学额度用完就不再往本轮加卡，多余的明天再学
+      const room = remainingSlots.value;
+      const picked = ids.slice(0, Math.max(0, room));
+      if (picked.length === 0) {
+        showToast('今天的复习额度已用完');
+        return 0;
+      }
+      const items = await getNewCardsByIds(database, picked);
       if (items.length === 0) return 0;
+      if (picked.length < ids.length) {
+        showToast(`已按今日额度加入 ${picked.length} 张`);
+      }
       // 选卡加入本轮的同时加入学习卡池，返回技能系后仍显示已加入。
       await setCardsStudyPool(
         database,
@@ -348,6 +402,7 @@ export const useReviewStore = defineStore('review', () => {
       }
 
       advance();
+      void refreshBudget();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
@@ -366,8 +421,9 @@ export const useReviewStore = defineStore('review', () => {
   return {
     queue,
     candidates,
-    roundLimit,
+    budget,
     remainingSlots,
+    limitReached,
     index,
     current,
     revealed,

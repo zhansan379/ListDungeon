@@ -43,6 +43,7 @@ const {
   deckName,
   deckLevel,
   remainingSlots,
+  limitReached,
   stats,
   toast,
   levelUp,
@@ -321,9 +322,15 @@ onShow(() => {
     </view>
 
     <view v-else-if="empty" class="panel">
-      <text class="panel-title">今天没有待复习卡片</text>
+      <text class="panel-title">{{
+        limitReached ? '今日复习已完成' : '今天没有待复习卡片'
+      }}</text>
       <text class="panel-text">
-        可以先回技能库添加几张，或者下一轮再继续。
+        {{
+          limitReached
+            ? '还有到期卡，明天继续；也可以到设置里调整每日复习上限。'
+            : '可以先回技能库添加几张，或者下一轮再继续。'
+        }}
       </text>
       <view class="empty-actions">
         <PixelButton v-if="remainingSlots > 0" block @click="openPicker">
@@ -369,9 +376,9 @@ onShow(() => {
         <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
       </view>
 
-      <view class="pick-cta">
-        <text v-if="remainingSlots > 0" class="pick-cta-text">
-          本轮还有 {{ remainingSlots }} 个位置
+      <view v-if="remainingSlots > 0" class="pick-cta">
+        <text class="pick-cta-text">
+          今日还能学 {{ remainingSlots }} 张新卡
         </text>
         <PixelButton variant="ghost" block @click="openPicker">
           选择新卡继续

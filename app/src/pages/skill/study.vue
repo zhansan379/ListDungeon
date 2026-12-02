@@ -7,7 +7,6 @@ import PixelInput from '@/components/pixel/PixelInput.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
-import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -43,7 +42,6 @@ const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 const deckId = ref('');
 const activeTab = ref<StudyTab>('unselected');
 const quota = ref<StudyQuota>({ limit: 10, used: 0 });
-const showOverModal = ref(false);
 const showPieHelp = ref(false);
 const showDeckSheet = ref(false);
 const showRename = ref(false);
@@ -82,14 +80,9 @@ const remaining = computed(() =>
   Math.max(0, quota.value.limit - quota.value.used),
 );
 
-const overCount = computed(() =>
-  Math.max(0, pendingCount.value - remaining.value),
-);
-
-const quotaLabel = computed(() =>
-  overCount.value > 0
-    ? `已选 ${pendingCount.value} · 超出 ${overCount.value}`
-    : `已选 ${pendingCount.value} | 今日新卡 ${quota.value.used}/${quota.value.limit}`,
+const quotaLabel = computed(
+  () =>
+    `已选 ${pendingCount.value} · 今日新学 ${quota.value.used}/${quota.value.limit}`,
 );
 
 const filtering = computed(() => search.value.trim() !== '');
@@ -266,22 +259,10 @@ async function fillPending(mode: 'order' | 'random'): Promise<void> {
 
 async function submitPending(): Promise<void> {
   if (pendingIds.value.length === 0 || busy.value) return;
-  await refreshQuota();
-  if (overCount.value > 0) {
-    showOverModal.value = true;
-    return;
-  }
-  await submitSelected();
-}
-
-/** 确认超量后继续加入。 */
-async function submitSelected(): Promise<void> {
   const ids = pendingIds.value.slice();
   const ok = await skill.setCardsStudyPool(ids, true);
   if (ok) {
-    showOverModal.value = false;
     clearSelection();
-    await loadQuota();
     activeTab.value = 'selected';
     uni.showToast({ title: `已加入 ${ids.length} 张`, icon: 'none' });
   }
@@ -380,12 +361,6 @@ async function removeDeckAction(): Promise<void> {
   if (removed) {
     navigateBackOr({ url: '/pages/skill/index', tab: true });
   }
-}
-
-function adjustQuota(): void {
-  showOverModal.value = false;
-  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
-  uni.switchTab({ url: '/pages/profile/index' });
 }
 
 function goBack(): void {
@@ -568,9 +543,7 @@ onShow(() => {
       <view class="study-tools">
         <text class="study-tool" @click="fillPending('order')">顺选</text>
         <text class="study-tool" @click="fillPending('random')">随机</text>
-        <text class="study-quota-text" :class="{ 'is-over': overCount > 0 }">{{
-          quotaLabel
-        }}</text>
+        <text class="study-quota-text">{{ quotaLabel }}</text>
       </view>
       <PixelButton
         :disabled="pendingCount === 0 || busy"
@@ -579,15 +552,6 @@ onShow(() => {
         >加入学习</PixelButton
       >
     </view>
-
-    <QuotaDialog
-      :visible="showOverModal"
-      :remaining="remaining"
-      :over="overCount"
-      @close="showOverModal = false"
-      @confirm="submitSelected"
-      @adjust="adjustQuota"
-    />
 
     <ActionSheet
       :visible="showDeckSheet"
@@ -948,10 +912,6 @@ onShow(() => {
   text-align: right;
   font-size: var(--ld-fs-note);
   color: var(--ld-accent-deep);
-}
-
-.study-quota-text.is-over {
-  color: var(--ld-danger-text);
 }
 
 .study-bottom :deep(.pixel-btn) {

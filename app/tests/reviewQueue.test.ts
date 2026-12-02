@@ -8,11 +8,12 @@ import {
 import { insertEvent } from '../src/data/commands/common';
 import {
   getNewCardsByIds,
+  getReviewBudget,
   getReviewQueue,
-  getRoundLoad,
   listNewCardCandidates,
 } from '../src/data/services/reviewQueue';
-import { MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
+import { writeSettings } from '../src/data/services/settingsService';
+import { DAY, MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 async function setupDeck() {
   const { db } = await openTestDb();
@@ -45,17 +46,20 @@ async function makeDue(
   await recordReview(db, ctxAt(T0), { cardId, rating: 'again' });
 }
 
+const TODAY = '2026-11-29';
+
 describe('getReviewQueue', () => {
   it('returns due cards and leaves cards outside the study pool out', async () => {
     const { db, deck } = await setupDeck();
     const [first] = await addCards(db, deck.id, 3);
 
-    let queue = await getReviewQueue(db, { now: T0 });
+    let queue = await getReviewQueue(db, { now: T0, today: TODAY });
     expect(queue).toHaveLength(0);
 
     await makeDue(db, first?.id ?? '');
     queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: TODAY,
     });
     expect(queue).toHaveLength(1);
     expect(queue[0]?.card.id).toBe(first?.id);
@@ -63,33 +67,61 @@ describe('getReviewQueue', () => {
     expect(queue[0]?.rewarded).toBe(true);
   });
 
-  it('fills the remaining slots with new cards in the study pool', async () => {
+  it('fills the remaining quota with new cards in the study pool', async () => {
     const { db, deck } = await setupDeck();
-    const cards = await addCards(db, deck.id, 3);
+    const cards = await addCards(db, deck.id, 5);
     for (const card of cards) {
       await setCardStudyPool(db, ctxAt(), card.id, true);
     }
+    await writeSettings(db, { new_card_daily_limit: 2 });
 
-    const queue = await getReviewQueue(db, {
-      now: T0,
-      limit: 2,
-    });
+    const queue = await getReviewQueue(db, { now: T0, today: TODAY });
 
     expect(queue).toHaveLength(2);
     expect(queue.every((item) => item.isNew)).toBe(true);
   });
 
-  it('honors the per-round limit', async () => {
+  it('stops due cards at the daily review limit', async () => {
     const { db, deck } = await setupDeck();
     const cards = await addCards(db, deck.id, 5);
-    for (const card of cards) await makeDue(db, card.id);
+    // 昨天首学并拖到 10 分钟后到期，今天只做复习
+    const yesterday = T0 - DAY;
+    for (const card of cards) {
+      await recordReview(db, ctxAt(yesterday), {
+        cardId: card.id,
+        rating: 'again',
+      });
+    }
+    await writeSettings(db, { review_daily_limit: 2 });
 
-    const queue = await getReviewQueue(db, {
-      now: T0 + 11 * MINUTE,
-      limit: 2,
-    });
+    const queue = await getReviewQueue(db, { now: T0, today: TODAY });
 
     expect(queue).toHaveLength(2);
+    expect(queue.every((item) => !item.isNew)).toBe(true);
+  });
+
+  it('counts new cards against the review budget only when enabled', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 3);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+    await writeSettings(db, {
+      new_card_daily_limit: 3,
+      review_daily_limit: 1,
+      new_card_counts_in_review_limit: true,
+    });
+    await recordReview(db, ctxAt(T0), {
+      cardId: cards[0]?.id ?? '',
+      rating: 'good',
+    });
+
+    const enabled = await getReviewQueue(db, { now: T0, today: TODAY });
+    expect(enabled).toHaveLength(0);
+
+    await writeSettings(db, { new_card_counts_in_review_limit: false });
+    const disabled = await getReviewQueue(db, { now: T0, today: TODAY });
+    expect(disabled).toHaveLength(2);
   });
 
   it('filters due cards by deck', async () => {
@@ -102,6 +134,7 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: TODAY,
       deckId: deck.id,
     });
 
@@ -146,28 +179,47 @@ describe('getReviewQueue', () => {
 
     const queue = await getReviewQueue(db, {
       now: T0 + 11 * MINUTE,
+      today: TODAY,
     });
     expect(queue[0]?.card.id).toBe(card?.id);
     expect(queue[0]?.rewarded).toBe(false);
   });
 });
 
-describe('getRoundLoad', () => {
-  it('counts due and unlearned pool cards without clamping to the limit', async () => {
+describe('getReviewBudget', () => {
+  it('counts first studies and due reviews separately', async () => {
     const { db, deck } = await setupDeck();
-    const cards = await addCards(db, deck.id, 5);
-    for (const card of cards) {
-      await setCardStudyPool(db, ctxAt(), card.id, true);
-    }
-    await makeDue(db, cards[0]?.id ?? '');
-    await makeDue(db, cards[1]?.id ?? '');
+    const [first, second] = await addCards(db, deck.id, 2);
 
-    const load = await getRoundLoad(db, T0 + 11 * MINUTE);
-    expect(load.pending).toBe(5);
-    expect(load.limit).toBe(30);
+    await recordReview(db, ctxAt(T0), {
+      cardId: first?.id ?? '',
+      rating: 'good',
+    });
+    await recordReview(db, ctxAt(T0), {
+      cardId: second?.id ?? '',
+      rating: 'good',
+    });
+
+    let budget = await getReviewBudget(db, { now: T0, today: TODAY });
+    expect(budget.newLearned).toBe(2);
+    expect(budget.reviewed).toBe(0);
+    expect(budget.remainingNew).toBe(budget.newLimit - 2);
+
+    const nextDay = T0 + DAY;
+    await recordReview(db, ctxAt(nextDay), {
+      cardId: first?.id ?? '',
+      rating: 'good',
+    });
+
+    budget = await getReviewBudget(db, {
+      now: nextDay,
+      today: '2026-11-30',
+    });
+    expect(budget.newLearned).toBe(0);
+    expect(budget.reviewed).toBe(1);
   });
 
-  it('leaves out cards outside the study pool and other decks', async () => {
+  it('counts only due cards inside the study pool and the selected deck', async () => {
     const { db, deck } = await setupDeck();
     const other = await createDeck(db, ctxAt(), { name: '产品设计' });
     const [mine] = await addCards(db, deck.id, 1);
@@ -175,9 +227,16 @@ describe('getRoundLoad', () => {
     await addCards(db, deck.id, 1);
     await setCardStudyPool(db, ctxAt(), mine?.id ?? '', true);
     await setCardStudyPool(db, ctxAt(), outside?.id ?? '', true);
+    await makeDue(db, mine?.id ?? '');
+    await makeDue(db, outside?.id ?? '');
 
-    const load = await getRoundLoad(db, T0, deck.id);
-    expect(load.pending).toBe(1);
+    const budget = await getReviewBudget(db, {
+      now: T0 + 11 * MINUTE,
+      today: TODAY,
+      deckId: deck.id,
+    });
+    expect(budget.dueCount).toBe(1);
+    expect(budget.remainingNew).toBeGreaterThan(0);
   });
 });
 

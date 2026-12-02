@@ -12,7 +12,13 @@ import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { DeckSummary } from '@/data/services/skillService';
-import { useSettingsStore } from '@/stores/settings';
+import {
+  getReviewBudget,
+  type ReviewBudget,
+} from '@/data/services/reviewQueue';
+import { localDate } from '@/domain/time';
+import { getDatabase } from '@/platform/db';
+import { getTimeZone } from '@/platform/device';
 import { useSkillStore } from '@/stores/skill';
 import { useTabNavStore } from '@/stores/tabNav';
 import { confirmModal } from '@/utils/confirm';
@@ -20,9 +26,7 @@ import { confirmModal } from '@/utils/confirm';
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const skill = useSkillStore();
-const settings = useSettingsStore();
 const { decks, loading, error, busy } = storeToRefs(skill);
-const { settings: appSettings } = storeToRefs(settings);
 
 const query = ref('');
 const showCreate = ref(false);
@@ -43,7 +47,25 @@ const filteredDecks = computed(() => {
 const dueTotal = computed(() =>
   decks.value.reduce((sum, item) => sum + item.dueCount + item.newCount, 0),
 );
-const roundLimit = computed(() => appSettings.value.reviewRoundLimit);
+const reviewBudget = ref<ReviewBudget | null>(null);
+const reviewUsageText = computed(() =>
+  reviewBudget.value
+    ? `今日复习 ${reviewBudget.value.reviewed}/${reviewBudget.value.reviewLimit}`
+    : '',
+);
+
+async function loadBudget(): Promise<void> {
+  try {
+    const db = await getDatabase();
+    const now = Date.now();
+    reviewBudget.value = await getReviewBudget(db, {
+      now,
+      today: localDate(now, getTimeZone()),
+    });
+  } catch {
+    reviewBudget.value = null;
+  }
+}
 
 function pendingCount(item: DeckSummary): number {
   return item.dueCount + item.newCount;
@@ -174,7 +196,7 @@ async function submitRename(): Promise<void> {
 onShow(() => {
   tabNav.show('skill');
   void skill.loadDecks();
-  void settings.load();
+  void loadBudget();
 });
 </script>
 
@@ -188,7 +210,9 @@ onShow(() => {
       <view class="train-top">
         <view class="train-copy">
           <text class="train-label">今日训练</text>
-          <text class="train-meta">单轮上限 {{ roundLimit }}</text>
+          <text v-if="reviewUsageText" class="train-meta">{{
+            reviewUsageText
+          }}</text>
         </view>
         <view class="train-big"> {{ dueTotal }}<text>张待训练</text> </view>
       </view>

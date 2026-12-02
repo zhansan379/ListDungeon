@@ -5,6 +5,7 @@ import {
   writeSettings,
   type AppSettings,
   type SettingKey,
+  type SettingValue,
 } from '@/data/services/settingsService';
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { getDatabase } from '@/platform/db';
@@ -18,7 +19,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const settings = ref<AppSettings>({
     dailyNewLimit: 10,
-    reviewRoundLimit: 30,
+    reviewDailyLimit: 100,
+    newCountsInReviewLimit: true,
     targetRetention: 0.9,
   });
   const loading = ref(false);
@@ -55,7 +57,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function update(
-    patch: Partial<Record<SettingKey, number>>,
+    patch: Partial<Record<SettingKey, SettingValue>>,
     next: Partial<AppSettings>,
   ): Promise<void> {
     settings.value = { ...settings.value, ...next };
@@ -77,9 +79,16 @@ export const useSettingsStore = defineStore('settings', () => {
     return update({ new_card_daily_limit: next }, { dailyNewLimit: next });
   }
 
-  function setReviewRoundLimit(value: number): Promise<void> {
-    const next = clamp(value, 1, 100);
-    return update({ review_round_limit: next }, { reviewRoundLimit: next });
+  function setReviewDailyLimit(value: number): Promise<void> {
+    const next = clamp(value, 0, 500);
+    return update({ review_daily_limit: next }, { reviewDailyLimit: next });
+  }
+
+  function setNewCountsInReviewLimit(value: boolean): Promise<void> {
+    return update(
+      { new_card_counts_in_review_limit: value },
+      { newCountsInReviewLimit: value },
+    );
   }
 
   function setTargetRetention(value: number): Promise<void> {
@@ -96,7 +105,8 @@ export const useSettingsStore = defineStore('settings', () => {
     savedHint,
     load,
     setDailyNewLimit,
-    setReviewRoundLimit,
+    setReviewDailyLimit,
+    setNewCountsInReviewLimit,
     setTargetRetention,
   };
 });

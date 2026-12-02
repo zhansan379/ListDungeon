@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -278,6 +278,18 @@ export async function migrate(raw: RawSql): Promise<void> {
     );
     await writeVersion(raw, 12);
   }
+
+  if (current < 13) {
+    // v13：学习计划改为每日新学上限 / 每日复习上限 / 新学是否占用复习上限。
+    // 旧的「单轮上限」不再使用，直接移除。
+    await raw.exec(
+      `INSERT OR IGNORE INTO meta(key, value) VALUES
+         ('review_daily_limit', '100'),
+         ('new_card_counts_in_review_limit', '1')`,
+    );
+    await raw.exec(`DELETE FROM meta WHERE key = 'review_round_limit'`);
+    await writeVersion(raw, 13);
+  }
 }
 
 export async function seed(
@@ -289,7 +301,8 @@ export async function seed(
        ('device_id', ?),
        ('app_version', ?),
        ('new_card_daily_limit', '10'),
-       ('review_round_limit', '30'),
+       ('review_daily_limit', '100'),
+       ('new_card_counts_in_review_limit', '1'),
        ('target_retention', '0.90')`,
     [options.deviceId, options.appVersion],
   );
