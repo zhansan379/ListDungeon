@@ -168,7 +168,7 @@ function goBack(): void {
 }
 
 onShow(() => {
-  void quest.init();
+  void quest.loadAll();
 });
 </script>
 
@@ -190,7 +190,7 @@ onShow(() => {
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="quest.init()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="quest.loadAll()">重试</PixelButton>
     </view>
 
     <view v-if="loading && doneTasks.length === 0" class="empty">

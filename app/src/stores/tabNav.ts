@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { useTransition } from '@vueuse/core';
 
 export type TabKey = 'quest' | 'skill' | 'growth' | 'profile';
 
@@ -17,18 +16,119 @@ export const TAB_ITEMS: TabItem[] = [
 ];
 
 const SLIDE_DURATION = 260;
-const FALLBACK_MS = 420;
+/** 刚点过 tab 的时间窗：页面 onShow 用它判断「这次是切 tab 还是从子页返回」。 */
+const SWITCH_WINDOW_MS = 2_000;
+
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
 
 /**
- * 底部导航只保留一份全局状态：
- * 当前 tab、指示圆位置、切换锁。页面实例再多也共用同一套数值，不会再各算各的。
+ * 底部导航只保留一份全局状态：当前 tab 和指示圆位置。
+ *
+ * 点击后立刻 switchTab，不再等 260ms 动画结束；
+ * 指示器动画由新页面 onShow 时从当前位置继续滑到目标。
+ * 这里用 rAF 自己驱动，不依赖 watch 作用域，避免页面卸载后动画失效。
  */
 export const useTabNavStore = defineStore('tabNav', () => {
   const activeKey = ref<TabKey>('quest');
-  const targetIndex = ref(0);
+  const indicatorIndex = ref(0);
   const moving = ref(false);
-  const pendingUrl = ref<string | null>(null);
-  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastSwitchAt = 0;
+  let frameId: number | null = null;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  let snapTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function cancelAnimation(): void {
+    if (frameId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(frameId);
+      }
+      frameId = null;
+    }
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    if (snapTimer !== null) {
+      clearTimeout(snapTimer);
+      snapTimer = null;
+    }
+  }
+
+  function schedule(step: () => void): void {
+    if (typeof requestAnimationFrame === 'function') {
+      frameId = requestAnimationFrame(step);
+    } else {
+      // App 逻辑层可能没有 rAF；App.vue 会补，但这里再兜一层。
+      timerId = setTimeout(step, 16);
+    }
+  }
+
+  function animateTo(target: number): void {
+    cancelAnimation();
+    const from = indicatorIndex.value;
+    if (from === target) {
+      moving.value = false;
+      return;
+    }
+
+    moving.value = true;
+    // App 切到后台时 rAF 会暂停，补一个定时器保证回前台后不会停在中间。
+    snapTimer = setTimeout(() => {
+      indicatorIndex.value = target;
+      moving.value = false;
+      cancelAnimation();
+    }, SLIDE_DURATION + 400);
+
+    const startedAt = Date.now();
+    const step = (): void => {
+      const progress = Math.min(1, (Date.now() - startedAt) / SLIDE_DURATION);
+      indicatorIndex.value = from + (target - from) * easeOutCubic(progress);
+      if (progress < 1) {
+        schedule(step);
+      } else {
+        indicatorIndex.value = target;
+        moving.value = false;
+        cancelAnimation();
+      }
+    };
+    schedule(step);
+  }
+
+  /** 点击 tab：先导航，指示器动画交给目标页面的 show 继续。 */
+  function go(key: TabKey): void {
+    if (key === activeKey.value) return;
+    const index = TAB_ITEMS.findIndex((tab) => tab.key === key);
+    if (index < 0) return;
+
+    lastSwitchAt = Date.now();
+    activeKey.value = key;
+
+    const url = TAB_ITEMS[index]?.url;
+    if (!url) return;
+    uni.switchTab({
+      url,
+      fail: () => uni.reLaunch({ url }),
+    });
+  }
+
+  /**
+   * 每次页面显示时对齐 tab；返回 true 表示这次显示来自底部 tab 切换。
+   * 页面可以据此跳过「刚切过、数据还新」时的全量刷新。
+   */
+  function show(key: TabKey): boolean {
+    const index = Math.max(
+      0,
+      TAB_ITEMS.findIndex((tab) => tab.key === key),
+    );
+    const switched =
+      key !== activeKey.value || Date.now() - lastSwitchAt < SWITCH_WINDOW_MS;
+
+    activeKey.value = key;
+    animateTo(index);
+    return switched;
+  }
 
   const activeIndex = computed(() =>
     Math.max(
@@ -37,64 +137,9 @@ export const useTabNavStore = defineStore('tabNav', () => {
     ),
   );
 
-  function clearFallback(): void {
-    if (!fallbackTimer) return;
-    clearTimeout(fallbackTimer);
-    fallbackTimer = undefined;
-  }
-
-  function commit(): void {
-    const url = pendingUrl.value;
-    if (!url) return;
-
-    const index = targetIndex.value;
-    pendingUrl.value = null;
-    moving.value = false;
-    activeKey.value = TAB_ITEMS[index]?.key ?? activeKey.value;
-    clearFallback();
-
-    uni.switchTab({
-      url,
-      fail: () => uni.reLaunch({ url }),
-    });
-  }
-
-  const slide = useTransition(targetIndex, {
-    duration: SLIDE_DURATION,
-    transition: [0.22, 0.61, 0.36, 1],
-    onFinished: commit,
-  });
-
-  const indicatorIndex = computed(() =>
-    moving.value ? slide.value : activeIndex.value,
-  );
-
-  /** 每次页面显示时对齐到该页 tab；不动画，避免来回切时数值漂移。 */
-  function show(key: TabKey): void {
-    clearFallback();
-    moving.value = false;
-    pendingUrl.value = null;
-    activeKey.value = key;
-    targetIndex.value = Math.max(
-      0,
-      TAB_ITEMS.findIndex((tab) => tab.key === key),
-    );
-  }
-
-  function go(key: TabKey): void {
-    if (moving.value || key === activeKey.value) return;
-    const index = TAB_ITEMS.findIndex((tab) => tab.key === key);
-    if (index < 0) return;
-
-    moving.value = true;
-    pendingUrl.value = TAB_ITEMS[index]?.url ?? null;
-    targetIndex.value = index;
-    clearFallback();
-    fallbackTimer = setTimeout(commit, FALLBACK_MS);
-  }
-
   return {
     activeKey,
+    activeIndex,
     indicatorIndex,
     moving,
     show,

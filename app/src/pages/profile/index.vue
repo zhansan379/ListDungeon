@@ -84,7 +84,7 @@ const planUsage = computed(
 
 const dailyHelp = computed(
   () =>
-    `每天最多把 ${settings.value.dailyNewLimit} 张卡加入学习卡池。加入后就算占额度，暂时不学也算；移出学习会释放。`,
+    `每天最多新增 ${settings.value.dailyNewLimit} 张新卡：加进学习卡池就占额度，队列每天也最多放 ${settings.value.dailyNewLimit} 张新卡出来学。前一天没学完的顺延，不会叠加。`,
 );
 
 const reviewHelp = computed(
@@ -264,17 +264,27 @@ async function importBackup(): Promise<void> {
   }
 }
 
-onMounted(() => {
-  refreshBackupTime();
+let refreshedAt = 0;
+
+function refreshOverview(): void {
+  refreshedAt = Date.now();
   void refreshData();
   void refreshPlan();
+}
+
+onMounted(() => {
+  refreshBackupTime();
+  refreshOverview();
   void settingsStore.load();
 });
 
 onShow(() => {
-  tabNav.show('profile');
-  void refreshData();
-  void refreshPlan();
+  const switched = tabNav.show('profile');
+  // 首次 onMounted 已经刷过；短时间内来回切 tab 时也复用。
+  const fresh =
+    Date.now() - refreshedAt < 500 ||
+    (switched && Date.now() - refreshedAt < 20_000);
+  if (!fresh) refreshOverview();
   if (uni.getStorageSync('listdungeon.focusStudyPlan')) {
     uni.removeStorageSync('listdungeon.focusStudyPlan');
     setTimeout(() => {

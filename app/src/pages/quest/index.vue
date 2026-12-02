@@ -18,7 +18,7 @@ import { useQuestStore } from '@/stores/quest';
 import { useTabNavStore } from '@/stores/tabNav';
 import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
-import { localDate, shiftLocalDate } from '@/domain/time';
+import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -206,6 +206,10 @@ const {
   openTasks,
   futureTasks,
   doneTasks,
+  totalDoneCount,
+  olderDoneCount: olderDoneTotal,
+  olderDoneTags,
+  tagCounts: storeTagCounts,
   character,
   loading,
   busy,
@@ -291,14 +295,6 @@ function filterByTags(list: TaskListItem[]): TaskListItem[] {
 
 const filteredOpenTasks = computed(() => filterByTags(displayOpenTasks.value));
 const filteredFutureTasks = computed(() => filterByTags(futureTasks.value));
-const filteredDoneTasks = computed(() => filterByTags(doneTasks.value));
-const noTagMatches = computed(
-  () =>
-    filtering.value &&
-    filteredOpenTasks.value.length === 0 &&
-    filteredFutureTasks.value.length === 0 &&
-    filteredDoneTasks.value.length === 0,
-);
 
 /** 主页已完成只展示最近 7 天，更早的进档案页。 */
 const DONE_WINDOW_DAYS = 7;
@@ -307,44 +303,40 @@ function completedAt(task: TaskListItem): number {
   return task.completed_at ?? task.updated_at;
 }
 
-function localDayOf(timestamp: number): string {
-  return localDate(timestamp, getTimeZone());
-}
-
 const recentDoneTasks = computed(() => {
-  const cutoff = shiftLocalDate(
-    localDayOf(Date.now()),
-    -(DONE_WINDOW_DAYS - 1),
+  const today = localDate(Date.now(), getTimeZone());
+  const cutoff = localDateToEpoch(
+    shiftLocalDate(today, -(DONE_WINDOW_DAYS - 1)),
+    0,
+    0,
   );
-  return doneTasks.value.filter(
-    (task) => localDayOf(completedAt(task)) >= cutoff,
-  );
+  return doneTasks.value.filter((task) => completedAt(task) >= cutoff);
 });
 const filteredRecentDone = computed(() => filterByTags(recentDoneTasks.value));
-const olderDoneCount = computed(
-  () => filteredDoneTasks.value.length - filteredRecentDone.value.length,
-);
-const showDoneSection = computed(
+
+/** 更早完成的数量由 store 的轻量统计提供；筛选时按标签重新算。 */
+const olderDoneCount = computed(() => {
+  if (!filtering.value) return olderDoneTotal.value;
+  return olderDoneTags.value.filter((tags) =>
+    parseTaskTags(tags).some((tag) => activeTags.value.includes(tag)),
+  ).length;
+});
+
+const noTagMatches = computed(
   () =>
-    filteredDoneTasks.value.length > 0 ||
-    (!filtering.value && doneTasks.value.length > 0),
+    filtering.value &&
+    filteredOpenTasks.value.length === 0 &&
+    filteredFutureTasks.value.length === 0 &&
+    filteredRecentDone.value.length === 0 &&
+    olderDoneCount.value === 0,
+);
+
+const showDoneSection = computed(
+  () => filteredRecentDone.value.length > 0 || olderDoneCount.value > 0,
 );
 
 /** 标签清单与数量按全部任务的标签统计，筛选后仍然知道每个标签有多少条。 */
-const tagFilters = computed(() => {
-  const counts = new Map<string, number>();
-  for (const task of tasks.value) {
-    for (const tag of parseTaskTags(task.tags)) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .map(([tag, count]) => ({ tag, count }))
-    .sort(
-      (a, b) =>
-        b.count - a.count || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
-    );
-});
+const tagFilters = computed(() => storeTagCounts.value);
 
 /** 数字变化或点选标签时，数量跳动由 TagFilterBar 自己处理。 */
 watch(tagFilters, (next) => {
@@ -453,9 +445,9 @@ async function removeTask(task: TaskListItem): Promise<void> {
 }
 
 onShow(() => {
-  tabNav.show('quest');
+  const switched = tabNav.show('quest');
   rollMotto();
-  void quest.init();
+  void quest.init({ skipIfFresh: switched });
 });
 </script>
 
@@ -497,7 +489,7 @@ onShow(() => {
         <text class="hero-eyebrow" :style="fadeStyle"
           >待完成 {{ openTasks.length
           }}{{ futureTasks.length ? ` · 未来 ${futureTasks.length}` : '' }} ·
-          已完成 {{ doneTasks.length }}</text
+          已完成 {{ totalDoneCount }}</text
         >
         <view class="quest-add" @click="openAddDialog">
           <view class="quest-add-icon"><text class="icon-plus">+</text></view>

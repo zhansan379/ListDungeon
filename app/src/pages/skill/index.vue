@@ -48,6 +48,7 @@ const dueTotal = computed(() =>
   decks.value.reduce((sum, item) => sum + item.dueCount + item.newCount, 0),
 );
 const reviewBudget = ref<ReviewBudget | null>(null);
+let budgetLoadedAt = 0;
 const reviewUsageText = computed(() =>
   reviewBudget.value
     ? `今日复习 ${reviewBudget.value.reviewed}/${reviewBudget.value.reviewLimit}`
@@ -62,6 +63,7 @@ async function loadBudget(): Promise<void> {
       now,
       today: localDate(now, getTimeZone()),
     });
+    budgetLoadedAt = Date.now();
   } catch {
     reviewBudget.value = null;
   }
@@ -194,9 +196,11 @@ async function submitRename(): Promise<void> {
 }
 
 onShow(() => {
-  tabNav.show('skill');
-  void skill.loadDecks();
-  void loadBudget();
+  const switched = tabNav.show('skill');
+  void skill.loadDecks({ skipIfFresh: switched });
+  if (!switched || Date.now() - budgetLoadedAt > 20_000) {
+    void loadBudget();
+  }
 });
 </script>
 

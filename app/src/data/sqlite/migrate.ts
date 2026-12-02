@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -289,6 +289,20 @@ export async function migrate(raw: RawSql): Promise<void> {
     );
     await raw.exec(`DELETE FROM meta WHERE key = 'review_round_limit'`);
     await writeVersion(raw, 13);
+  }
+
+  if (current < 14) {
+    // v14：主页只加载「待完成 + 最近 7 天已完成」，需要按任务查完成时间、
+    // 按状态和时间过滤任务；补两个索引避免历史任务变多后全表扫描。
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_completion_task
+         ON task_completion(task_id, completed_at)`,
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_task_status_updated
+         ON task(status, updated_at)`,
+    );
+    await writeVersion(raw, 14);
   }
 }
 

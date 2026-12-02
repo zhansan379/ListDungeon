@@ -95,8 +95,8 @@ function goQuest(): void {
 }
 
 onShow(() => {
-  tabNav.show('growth');
-  void growth.load();
+  const switched = tabNav.show('growth');
+  void growth.load({ skipIfFresh: switched });
 });
 </script>
 

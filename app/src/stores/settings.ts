@@ -27,6 +27,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const saving = ref(false);
   const error = ref('');
   const savedHint = ref('');
+  let loaded = false;
+  let refreshedAt = 0;
 
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,12 +45,17 @@ export const useSettingsStore = defineStore('settings', () => {
     return db.value;
   }
 
-  async function load(): Promise<void> {
+  async function load(options: { skipIfFresh?: boolean } = {}): Promise<void> {
     if (loading.value) return;
+    if (options.skipIfFresh && loaded && Date.now() - refreshedAt < 20_000) {
+      return;
+    }
     loading.value = true;
     error.value = '';
     try {
       settings.value = await readSettings(await ensureDb());
+      loaded = true;
+      refreshedAt = Date.now();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {

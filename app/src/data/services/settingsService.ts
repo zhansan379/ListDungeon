@@ -1,4 +1,3 @@
-import type { RawSql } from '../driver';
 import type { AppDatabase } from '../sqlite/appDatabase';
 
 export interface AppSettings {
@@ -19,43 +18,37 @@ export type SettingKey =
 
 export type SettingValue = number | boolean;
 
-async function readNumber(
-  tx: RawSql,
-  key: string,
-  fallback: number,
-): Promise<number> {
-  const row = await tx.get<{ value: string }>(
-    'SELECT value FROM meta WHERE key = ?',
-    [key],
-  );
-  const parsed = Number(row?.value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-async function readFlag(
-  tx: RawSql,
-  key: string,
-  fallback: boolean,
-): Promise<boolean> {
-  const row = await tx.get<{ value: string }>(
-    'SELECT value FROM meta WHERE key = ?',
-    [key],
-  );
-  if (!row) return fallback;
-  return row.value === '1' || row.value === 'true';
-}
-
+/** 四个设置一次读完，避免每次 onShow 四次 SQL 往返。 */
 export async function readSettings(db: AppDatabase): Promise<AppSettings> {
-  return db.read(async (tx) => ({
-    dailyNewLimit: await readNumber(tx, 'new_card_daily_limit', 10),
-    reviewDailyLimit: await readNumber(tx, 'review_daily_limit', 100),
-    newCountsInReviewLimit: await readFlag(
-      tx,
-      'new_card_counts_in_review_limit',
-      true,
-    ),
-    targetRetention: await readNumber(tx, 'target_retention', 0.9),
-  }));
+  return db.read(async (tx) => {
+    const rows = await tx.all<{ key: string; value: string }>(
+      `SELECT key, value FROM meta WHERE key IN (?,?,?,?)`,
+      [
+        'new_card_daily_limit',
+        'review_daily_limit',
+        'new_card_counts_in_review_limit',
+        'target_retention',
+      ],
+    );
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+
+    const number = (key: string, fallback: number): number => {
+      const parsed = Number(values.get(key));
+      return Number.isFinite(parsed) ? parsed : fallback;
+    };
+    const flag = (key: string, fallback: boolean): boolean => {
+      const value = values.get(key);
+      if (value === undefined) return fallback;
+      return value === '1' || value === 'true';
+    };
+
+    return {
+      dailyNewLimit: number('new_card_daily_limit', 10),
+      reviewDailyLimit: number('review_daily_limit', 100),
+      newCountsInReviewLimit: flag('new_card_counts_in_review_limit', true),
+      targetRetention: number('target_retention', 0.9),
+    };
+  });
 }
 
 export async function writeSettings(

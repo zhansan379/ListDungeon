@@ -32,8 +32,16 @@ function hasIntl(): boolean {
   return typeof Intl !== 'undefined';
 }
 
-function intlLocalDate(epochMs: number, tz: string): string | null {
+/**
+ * Intl.DateTimeFormat 的构造在 Android WebView 上很贵。
+ * 列表里每条任务都会取一次本地日期，必须复用同一个 formatter。
+ */
+let dateFormatter: Intl.DateTimeFormat | null = null;
+let dateFormatterZone = '';
+
+function getDateFormatter(tz: string): Intl.DateTimeFormat | null {
   if (!hasIntl()) return null;
+  if (dateFormatter && dateFormatterZone === tz) return dateFormatter;
   try {
     const formatter = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz,
@@ -41,6 +49,18 @@ function intlLocalDate(epochMs: number, tz: string): string | null {
       month: '2-digit',
       day: '2-digit',
     });
+    dateFormatter = formatter;
+    dateFormatterZone = tz;
+    return formatter;
+  } catch {
+    return null;
+  }
+}
+
+function intlLocalDate(epochMs: number, tz: string): string | null {
+  const formatter = getDateFormatter(tz);
+  if (!formatter) return null;
+  try {
     const parts = formatter.formatToParts(new Date(epochMs));
     const pick = (type: string): string =>
       parts.find((part) => part.type === type)?.value ?? '';
@@ -102,17 +122,24 @@ export function localDate(epochMs: number, tz: string): string {
   )}`;
 }
 
-/** 设备当前时区；没有 Intl 时返回 UTC±HH:MM。 */
+/** 设备当前时区；没有 Intl 时返回 UTC±HH:MM。结果缓存，避免每行任务都解析一次。 */
+let cachedDeviceZone = '';
+
 export function getDeviceTimeZone(): string {
+  if (cachedDeviceZone) return cachedDeviceZone;
   if (hasIntl()) {
     try {
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (zone) return zone;
+      if (zone) {
+        cachedDeviceZone = zone;
+        return zone;
+      }
     } catch {
       // 回退到固定偏移
     }
   }
-  return formatUtcOffset(-new Date().getTimezoneOffset());
+  cachedDeviceZone = formatUtcOffset(-new Date().getTimezoneOffset());
+  return cachedDeviceZone;
 }
 
 /** 日期字符串加减天数，按 UTC 日历计算，避免夏令时影响。 */

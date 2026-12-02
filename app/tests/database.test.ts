@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { rmSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AppDatabase } from '../src/data/sqlite/appDatabase';
+import { SCHEMA_VERSION } from '../src/data/sqlite/migrate';
 import { SCHEMA_V1 } from '../src/data/sqlite/schema';
 import { NodeSqlDriver } from './helpers/nodeDriver';
 
@@ -78,7 +79,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(13);
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
     await db.close();
 
     const second = new NodeSqlDriver(file);
@@ -96,7 +97,7 @@ describe('AppDatabase', () => {
     const schema = await reopened.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(schema?.user_version).toBe(13);
+    expect(schema?.user_version).toBe(SCHEMA_VERSION);
 
     await reopened.close();
     rmSync(file, { force: true });
@@ -146,7 +147,7 @@ describe('AppDatabase', () => {
         `SELECT value FROM meta WHERE key = 'schema_version'`,
       ),
     );
-    expect(version?.value).toBe('13');
+    expect(version?.value).toBe(String(SCHEMA_VERSION));
 
     const table = await db.read((tx) =>
       tx.get<{ name: string }>(
@@ -189,7 +190,7 @@ describe('AppDatabase', () => {
     const version = await db.read((tx) =>
       tx.get<{ user_version: number }>('PRAGMA user_version'),
     );
-    expect(version?.user_version).toBe(13);
+    expect(version?.user_version).toBe(SCHEMA_VERSION);
 
     const reviewColumns = await db.read((tx) =>
       tx.all<{ name: string }>('PRAGMA table_info(review)'),

@@ -7,14 +7,26 @@ import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
 import { messageOf } from '@/utils/error';
 
+/** 短时间内在 tab 之间来回切时复用成长数据。 */
+const SHOW_REFRESH_MS = 20_000;
+
 export const useGrowthStore = defineStore('growth', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const data = ref<GrowthSnapshot | null>(null);
   const loading = ref(false);
   const error = ref('');
+  let loaded = false;
+  let refreshedAt = 0;
 
-  async function load(): Promise<void> {
+  async function load(options: { skipIfFresh?: boolean } = {}): Promise<void> {
     if (loading.value) return;
+    if (
+      options.skipIfFresh &&
+      loaded &&
+      Date.now() - refreshedAt < SHOW_REFRESH_MS
+    ) {
+      return;
+    }
     loading.value = true;
     error.value = '';
     try {
@@ -25,6 +37,8 @@ export const useGrowthStore = defineStore('growth', () => {
         now,
         days: 30,
       });
+      loaded = true;
+      refreshedAt = Date.now();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {

@@ -1,7 +1,8 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import { useToast } from '@/composables/useToast';
-import { localDate } from '@/domain/time';
+import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
+import { parseTaskTags } from '@/domain/taskMeta';
 import {
   completeTask,
   deleteTask as deleteTaskCommand,
@@ -9,7 +10,11 @@ import {
   toggleTaskStep,
   undoTaskComplete,
 } from '@/data/commands/taskCommands';
-import { listTaskItems, type TaskListItem } from '@/data/services/taskService';
+import {
+  listTaskItems,
+  listTaskOverview,
+  type TaskListItem,
+} from '@/data/services/taskService';
 import type { TaskRow } from '@/data/rows';
 import {
   emptyCharacter,
@@ -27,6 +32,11 @@ function todayString(): string {
   return localDate(Date.now(), getTimeZone());
 }
 
+/** 主页只展示最近 7 天完成记录，更早的走档案页。 */
+const RECENT_DONE_DAYS = 7;
+/** 短时间内在 tab 之间来回切时，复用上次数据，避免每次 onShow 全量重读。 */
+const SHOW_REFRESH_MS = 20_000;
+
 export const useQuestStore = defineStore('quest', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const tasks = ref<TaskListItem[]>([]);
@@ -34,6 +44,14 @@ export const useQuestStore = defineStore('quest', () => {
   const loading = ref(false);
   const busy = ref(false);
   const error = ref('');
+  const totalDoneCount = ref(0);
+  const olderDoneCount = ref(0);
+  const olderDoneTags = ref<string[]>([]);
+  const tagCounts = ref<Array<{ tag: string; count: number }>>([]);
+  /** 当前 tasks 的口径：主页只看最近完成，档案页需要全部 */
+  let scope: 'recent' | 'all' = 'recent';
+  let loaded = false;
+  let refreshedAt = 0;
   const { toast, showToast } = useToast();
   const levelUp = ref<{
     from: number;
@@ -75,17 +93,67 @@ export const useQuestStore = defineStore('quest', () => {
     return db.value;
   }
 
+  /** 最近 7 天完成记录的起始时刻（本地当天 0 点往前 6 天）。 */
+  function recentDoneCutoff(now = Date.now()): number {
+    const today = localDate(now, getTimeZone());
+    return localDateToEpoch(
+      shiftLocalDate(today, -(RECENT_DONE_DAYS - 1)),
+      0,
+      0,
+    );
+  }
+
+  function countTags(
+    list: TaskListItem[],
+  ): Array<{ tag: string; count: number }> {
+    const counts = new Map<string, number>();
+    for (const task of list) {
+      for (const tag of parseTaskTags(task.tags)) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return [...counts.entries()]
+      .map(([tag, count]) => ({ tag, count }))
+      .sort(
+        (a, b) =>
+          b.count - a.count || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
+      );
+  }
+
   async function refresh(): Promise<void> {
     const database = await ensureDb();
-    tasks.value = await listTaskItems(database, 'all');
+    if (scope === 'all') {
+      const all = await listTaskItems(database, 'all');
+      tasks.value = all;
+      totalDoneCount.value = all.filter(
+        (task) => task.status === 'done',
+      ).length;
+      olderDoneCount.value = 0;
+      olderDoneTags.value = [];
+      tagCounts.value = countTags(all);
+    } else {
+      const overview = await listTaskOverview(database, recentDoneCutoff());
+      tasks.value = overview.tasks;
+      totalDoneCount.value = overview.totalDoneCount;
+      olderDoneCount.value = overview.olderDoneCount;
+      olderDoneTags.value = overview.olderDoneTags;
+      tagCounts.value = overview.tagCounts;
+    }
     character.value = await readCharacter(database, todayString());
+    loaded = true;
+    refreshedAt = Date.now();
     void syncReminders(database).catch(() => {
       // 通知排程失败不影响页面数据
     });
   }
 
-  async function init(): Promise<void> {
+  function isFresh(maxAgeMs = SHOW_REFRESH_MS): boolean {
+    return loaded && Date.now() - refreshedAt < maxAgeMs;
+  }
+
+  async function runRefresh(nextScope: 'recent' | 'all'): Promise<void> {
     if (loading.value) return;
+    scope = nextScope;
     loading.value = true;
     error.value = '';
     try {
@@ -95,6 +163,20 @@ export const useQuestStore = defineStore('quest', () => {
     } finally {
       loading.value = false;
     }
+  }
+
+  /**
+   * 主页 onShow：刚切过 tab 且数据还新时直接复用，避免每次切页都重读+重渲染。
+   * 从编辑页/复习页返回、App 回到前台时 skipIfFresh 为 false，仍然会刷新。
+   */
+  async function init(options: { skipIfFresh?: boolean } = {}): Promise<void> {
+    if (options.skipIfFresh && isFresh()) return;
+    await runRefresh('recent');
+  }
+
+  /** 已完成档案页需要全部完成记录，切到 all 口径。 */
+  async function loadAll(): Promise<void> {
+    await runRefresh('all');
   }
 
   async function toggleTask(task: TaskRow): Promise<void> {
@@ -206,6 +288,10 @@ export const useQuestStore = defineStore('quest', () => {
     openTasks,
     futureTasks,
     doneTasks,
+    totalDoneCount,
+    olderDoneCount,
+    olderDoneTags,
+    tagCounts,
     character,
     loading,
     busy,
@@ -213,6 +299,7 @@ export const useQuestStore = defineStore('quest', () => {
     toast,
     levelUp,
     init,
+    loadAll,
     refresh,
     toggleTask,
     removeTask,

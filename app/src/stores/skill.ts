@@ -32,6 +32,9 @@ import { messageOf } from '@/utils/error';
 /** 旧版本内置技能系没有 builtin_id，只回填一次，避免长期按名称猜测。 */
 let builtinBackfillChecked = false;
 
+/** 短时间内在 tab 之间来回切时复用技能库数据。 */
+const SHOW_REFRESH_MS = 20_000;
+
 export const useSkillStore = defineStore('skill', () => {
   const db = shallowRef<AppDatabase | null>(null);
   const decks = ref<DeckSummary[]>([]);
@@ -43,6 +46,8 @@ export const useSkillStore = defineStore('skill', () => {
   const loading = ref(false);
   const busy = ref(false);
   const error = ref('');
+  let loaded = false;
+  let refreshedAt = 0;
 
   async function ensureDb(): Promise<AppDatabase> {
     if (!db.value) db.value = await getDatabase();
@@ -91,13 +96,24 @@ export const useSkillStore = defineStore('skill', () => {
     }
   }
 
-  async function loadDecks(): Promise<void> {
+  async function loadDecks(
+    options: { skipIfFresh?: boolean } = {},
+  ): Promise<void> {
+    if (
+      options.skipIfFresh &&
+      loaded &&
+      Date.now() - refreshedAt < SHOW_REFRESH_MS
+    ) {
+      return;
+    }
     loading.value = true;
     error.value = '';
     try {
       const database = await ensureDb();
       await backfillBuiltinSources(database);
       decks.value = await listDeckSummaries(database, Date.now());
+      loaded = true;
+      refreshedAt = Date.now();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
