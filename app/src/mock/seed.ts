@@ -25,6 +25,7 @@ interface TaskSeed {
   note?: string | null;
   difficulty: Difficulty;
   tags?: string[];
+  quadrant?: 'q1' | 'q2' | 'q3' | 'q4';
   due?: { offset: number; hour: number; minute?: number } | null;
   remind?: { offset: number; hour: number; minute?: number } | null;
   repeat?: string;
@@ -56,6 +57,7 @@ const TASKS: TaskSeed[] = [
     note: '这一章的概念特别多，先别急着做完整套笔记。先把「缓存为什么有效」「局部性如何被利用」「写回和写直达各自的代价」三条主线写清楚，再给每个概念配一张能自测的卡片。例题只做 6.4 节，错题要记录错因，不要只抄答案。',
     difficulty: 'hard',
     tags: ['学习', 'CSAPP', '存储器', '长期项目'],
+    quadrant: 'q1',
     due: { offset: 0, hour: 20 },
     remind: { offset: 0, hour: 19 },
     repeat: 'weekly',
@@ -82,6 +84,7 @@ const TASKS: TaskSeed[] = [
     note: '重点说明这次砍掉了哪些需求，以及为什么。',
     difficulty: 'normal',
     tags: ['工作'],
+    quadrant: 'q2',
     due: { offset: 1, hour: 18 },
     created: { offset: -5, hour: 10 },
   },
@@ -92,6 +95,7 @@ const TASKS: TaskSeed[] = [
     note: 'Reference: https://example.com/workspace/roadmap/q4/very/long/path/that/should/wrap/nicely?utm_source=email&utm_medium=thread&utm_campaign=q4-roadmap-sync-2026',
     difficulty: 'easy',
     tags: ['Work', 'Followup'],
+    quadrant: 'q2',
     due: { offset: 2, hour: 12 },
     created: { offset: -4, hour: 11 },
   },
@@ -101,6 +105,7 @@ const TASKS: TaskSeed[] = [
     note: '读不完也没关系，先保持每天翻开书。',
     difficulty: 'easy',
     tags: ['阅读'],
+    quadrant: 'q2',
     due: { offset: 0, hour: 22 },
     repeat: 'daily',
     created: { offset: -30, hour: 8 },
@@ -111,6 +116,7 @@ const TASKS: TaskSeed[] = [
     note: '把每种状态都截一张图，标出需要开发注意的边界条件。长文本要覆盖中文、英文、URL、emoji 和连续数字。',
     difficulty: 'normal',
     tags: ['设计', '边界'],
+    quadrant: 'q2',
     due: { offset: 3, hour: 17 },
     created: { offset: -3, hour: 14 },
     steps: [
@@ -137,6 +143,7 @@ const TASKS: TaskSeed[] = [
     title: '交水电费',
     difficulty: 'easy',
     tags: ['生活'],
+    quadrant: 'q3',
     due: { offset: -1, hour: 12 },
     remind: { offset: -1, hour: 9 },
     created: { offset: -8, hour: 9 },
@@ -148,6 +155,7 @@ const TASKS: TaskSeed[] = [
     note: '这段备注故意写得很长很长很长：先是一段中文，然后 mixed English words, then a URL-like token https://example.com/abcdefghijklmnopqrstuvwxyz0123456789, 最后再来一串 emoji 🧪🧱🪄✨。',
     difficulty: 'normal',
     tags: ['测试', 'UI', '长文本', '边界'],
+    quadrant: 'q4',
     due: { offset: 4, hour: 16 },
     created: { offset: -1, hour: 16 },
   },
@@ -413,15 +421,16 @@ async function seedMockData(db: AppDatabase): Promise<void> {
 
       await tx.exec(
         `INSERT INTO task (
-           id, title, note, difficulty, tags, due_at, remind_at, repeat_rule,
+           id, title, note, difficulty, tags, quadrant, due_at, remind_at, repeat_rule,
            status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
-         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,1)`,
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,1)`,
         [
           task.id,
           task.title,
           task.note ?? null,
           task.difficulty,
           serializeTaskTags(task.tags ?? []),
+          task.quadrant ?? null,
           dueAt,
           remindAt,
           task.repeat ?? 'none',

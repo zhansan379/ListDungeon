@@ -7,6 +7,7 @@ import NumberDialog from '@/components/pixel/NumberDialog.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
@@ -42,6 +43,7 @@ const lastBackupText = ref('—');
 
 const settingsStore = useSettingsStore();
 const reviewPrefs = useReviewPrefsStore();
+const questView = useQuestViewPrefsStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const themeOptions = THEME_OPTIONS;
@@ -389,6 +391,25 @@ onUnmounted(clearFocusScrollTimer);
     </view>
 
     <view class="ld-panel">
+      <text class="ld-panel-title">任务</text>
+      <view
+        class="setting-row"
+        @click="questView.setQuadrantEnabled(!questView.quadrantEnabled)"
+      >
+        <text class="setting-label">四象限</text>
+        <view
+          class="setting-switch"
+          :class="{ 'is-on': questView.quadrantEnabled }"
+        >
+          <view class="setting-switch-knob" />
+        </view>
+      </view>
+      <text class="option-hint"
+        >开启后，编辑任务可选择重要/紧急象限；冒险任务页可切换四象限视图。</text
+      >
+    </view>
+
+    <view class="ld-panel">
       <text class="ld-panel-title">复习</text>
       <view class="option-list">
         <view
@@ -579,6 +600,35 @@ onUnmounted(clearFocusScrollTimer);
 .setting-label {
   font-size: var(--ld-fs-body-sm);
   color: var(--ld-ink);
+}
+
+.setting-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  background-color: var(--ld-track);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: 999px;
+  transition: background-color var(--ld-dur-feedback) var(--ld-ease-feedback);
+}
+
+.setting-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background-color: var(--ld-surface);
+  border-radius: 999px;
+  transition: transform var(--ld-dur-move) var(--ld-ease-travel);
+}
+
+.setting-switch.is-on {
+  background-color: var(--ld-accent);
+}
+
+.setting-switch.is-on .setting-switch-knob {
+  transform: translateX(20px);
 }
 
 .setting-value {

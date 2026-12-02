@@ -150,6 +150,8 @@ CREATE TABLE task (
   title       TEXT NOT NULL,
   note        TEXT,
   difficulty  TEXT NOT NULL DEFAULT 'normal', -- easy | normal | hard
+  tags        TEXT NOT NULL DEFAULT '[]',    -- v7：标签 JSON 数组
+  quadrant    TEXT,                      -- v17：q1-q4；NULL = 未分类，不参与经验/统计
   due_at      INTEGER,                   -- epoch ms，可空
   remind_at   INTEGER,                   -- v5：提醒时间
   repeat_rule TEXT NOT NULL DEFAULT 'none', -- v5：none/daily/weekdays/weekly/monthly/yearly/custom
@@ -162,6 +164,7 @@ CREATE TABLE task (
   rev         INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX ix_task_due ON task(status, due_at);
+CREATE INDEX ix_task_quadrant ON task(status, quadrant, sort_order); -- v17
 
 -- 任务完成实例（同一 occurrence 只能有一个未撤销的完成）
 CREATE TABLE task_completion (
@@ -817,8 +820,9 @@ M3 阶段实测，超出先砍素材再砍字体。
 | 复习记录 / 同周期 XP 幂等 / 提前复习 | 完成；技能系维度 XP 记录在 `action_event.deck_id` |
 | 导出 / 合并导入 / 替换导入 | 完成（数据层 + 设置页入口：导出为文件、从文件导入） |
 | H5 调试数据库 | 完成，`sql.js + localStorage`，已浏览器实测新增/完成/撤销/刷新持久化 |
-| 冒险任务页 | 完成：折叠头图、标签筛选、未来分区、已完成档案、长按拖拽、完成/撤销、升级弹层 |
-| 任务编辑 / 删除 | 完成：独立新增/编辑页、三档难度、截止日期、备注、标签、子步骤、提醒、重复、tombstone 删除 |
+| 冒险任务页 | 完成：折叠头图、标签筛选、未来分区、已完成档案、长按拖拽、完成/撤销、升级弹层；开启四象限后待完成区可切换为 2×2 面板；首页经验条已移除，Lv 标签在标题下，进度只在成长页 |
+| 四象限面板 | 完成：QuadrantBoard 组件替换 sections 内容，只展示已开始（逾期/今天/无日期）的未完成任务，未来任务留在列表未来区；四区铺满并保留标签筛选，浅色标题栏，任务为白卡 + 圆形勾选 + 多行标题；点击标题栏聚焦单象限并改用 QuestTaskRow，再点标题返回 2×2；象限内无新增按钮；内容多时区域内滚动；未分类任务只留在列表视图 |
+| 任务编辑 / 删除 | 完成：独立新增/编辑页、三档难度、开始日期（重复任务为本期开始日，可多选周几/几号）、自定义日期范围（uv-calendar range）、备注、标签、子步骤、提醒、重复、tombstone 删除；开启四象限后可选 q1-q4 或未分类 |
 | 技能首页 | 完成：训练入口、技能系列表、长按拖拽、搜索、内置库入口、收藏夹入口 |
 | 技能系详情 | 完成：统计、搜索筛选、章节折叠、卡片长按拖拽、卡片操作面板 |
 | 章节管理 | 完成：独立页面、章节长按拖拽、改名/删除、卡片归属 |

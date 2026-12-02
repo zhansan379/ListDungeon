@@ -5,19 +5,21 @@ import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
-import XpProgress from '@/components/XpProgress.vue';
 import LevelUpDialog from '@/components/LevelUpDialog.vue';
 import LdToast from '@/components/LdToast.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
+import QuadrantBoard from '@/components/QuadrantBoard.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestStore } from '@/stores/quest';
+import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useTabNavStore } from '@/stores/tabNav';
 import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
+import { QUADRANTS, parseQuadrant } from '@/domain/quadrant';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { sceneryForSession } from '@/platform/scenery';
 import { getTimeZone } from '@/platform/device';
@@ -25,7 +27,15 @@ import type { TaskListItem } from '@/data/services/taskService';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
+const questView = useQuestViewPrefsStore();
 const tabNav = useTabNavStore();
+
+const quadrantEnabled = computed(() => questView.quadrantEnabled);
+const quadrantView = ref(false);
+
+watch(quadrantEnabled, (enabled) => {
+  if (!enabled) quadrantView.value = false;
+});
 
 const heroImage = computed(() => sceneryForSession(theme.theme));
 const showFuture = ref(false);
@@ -457,6 +467,10 @@ function openAddDialog(): void {
   uni.navigateTo({ url: '/pages/quest/editor?mode=create' });
 }
 
+function showQuadrant(): void {
+  quadrantView.value = true;
+}
+
 function openHistory(): void {
   uni.navigateTo({ url: '/pages/quest/history' });
 }
@@ -473,7 +487,7 @@ function futureLabel(task: TaskListItem): string {
 }
 
 function notYet(): void {
-  uni.showToast({ title: '这一期还没到期', icon: 'none' });
+  uni.showToast({ title: '还没开始', icon: 'none' });
 }
 
 /** 筛选时「未来」自动展开，避免结果藏在折叠区里。 */
@@ -498,6 +512,11 @@ const taskSheetItems = computed<ActionSheetItem[]>(() => {
     task !== null && openTasks.value.some((item) => item.id === task.id);
   const items: ActionSheetItem[] = [];
   if (isOpen) items.push({ key: 'pin', label: '置顶任务' });
+  if (isOpen && questView.quadrantEnabled) {
+    for (const meta of QUADRANTS) {
+      items.push({ key: `move:${meta.key}`, label: `移到 ${meta.label}` });
+    }
+  }
   items.push({ key: 'edit', label: '编辑任务', icon: 'edit' });
   items.push({ key: 'delete', label: '删除任务', icon: 'trash', danger: true });
   return items;
@@ -506,6 +525,9 @@ const taskSheetItems = computed<ActionSheetItem[]>(() => {
 const taskSheetSelected = computed(() => {
   const task = sheetTask.value;
   if (!task) return '';
+  // 开启四象限时优先标出当前象限；置顶状态由 pinTask 的 toast 兜底。
+  const quadrant = parseQuadrant(task.quadrant);
+  if (questView.quadrantEnabled && quadrant) return `move:${quadrant}`;
   return openTasks.value[0]?.id === task.id ? 'pin' : '';
 });
 
@@ -518,7 +540,9 @@ function onTaskSheetSelect(key: string): void {
   const task = sheetTask.value;
   if (!task) return;
   if (key === 'pin') void quest.pinTask(task.id);
-  else if (key === 'edit') openEdit(task);
+  else if (key.startsWith('move:')) {
+    void quest.setQuadrant(task.id, parseQuadrant(key.slice(5)));
+  } else if (key === 'edit') openEdit(task);
   else if (key === 'delete') void removeTask(task);
 }
 
@@ -556,7 +580,10 @@ onHide(() => {
 <template>
   <view
     class="ld-page quest-page has-tabbar"
-    :class="[theme.themeClass, { 'drag-active': draggingId }]"
+    :class="[
+      theme.themeClass,
+      { 'drag-active': draggingId, 'is-quadrant': quadrantView },
+    ]"
     @touchstart="onHeroTouchStart"
     @touchmove="onHeroTouchMove"
     @touchend="onHeroTouchEnd"
@@ -601,6 +628,7 @@ onHide(() => {
       <text class="hero-title" :style="titleStyle">冒险任务Todo</text>
       <text class="hero-sub" :style="fadeStyle">{{ motto }}</text>
       <view class="chip-row hero-chips" :style="fadeStyle">
+        <text class="chip hero-level">Lv.{{ character.level.level }}</text>
         <text v-if="character.streak > 0" class="chip"
           >连续 {{ character.streak }} 天</text
         >
@@ -611,31 +639,17 @@ onHide(() => {
       </view>
     </view>
 
-    <view class="quest-sheet">
+    <view class="quest-sheet" :class="{ 'is-quadrant': quadrantView }">
       <view class="sheet-grip" />
 
-      <view class="sheet-progress">
-        <view class="progress-row">
-          <text class="progress-level">Lv.{{ character.level.level }}</text>
-          <view class="progress-bar">
-            <XpProgress :level="character.level" />
-          </view>
-          <text class="progress-value">
-            {{
-              character.level.isMax
-                ? 'MAX'
-                : `${character.level.currentLevelXP} / ${character.level.needXP} XP`
-            }}
-          </text>
-        </view>
+      <view class="quest-filter-wrap">
+        <TagFilterBar
+          class="quest-filter"
+          :options="tagFilters"
+          :active="activeTags"
+          @toggle="toggleTag"
+        />
       </view>
-
-      <TagFilterBar
-        class="quest-filter"
-        :options="tagFilters"
-        :active="activeTags"
-        @toggle="toggleTag"
-      />
 
       <view v-if="error" class="error-box">
         <text class="error-text">{{ error }}</text>
@@ -646,110 +660,137 @@ onHide(() => {
         正在打开本地数据库…
       </view>
 
-      <view v-else class="sections">
-        <view class="section">
-          <view class="section-head">
-            <text class="section-title">待完成</text>
-            <text class="section-count">{{ filteredOpenTasks.length }}</text>
-          </view>
+      <view v-else class="sections" :key="quadrantView ? 'quadrant' : 'list'">
+        <QuadrantBoard
+          v-if="quadrantEnabled && quadrantView"
+          :active-tags="activeTags"
+          @show-list="quadrantView = false"
+        />
 
-          <QuestTaskRow
-            v-for="task in filteredOpenTasks"
-            :key="task.id"
-            :task="task"
-            variant="open"
-            :busy="busy"
-            :dragging="draggingId === task.id"
-            :style="rowStyle(task.id)"
-            @click="onRowClick(task)"
-            @touchstart="onTouchStart(task.id, $event)"
-            @touchmove="onTouchMove($event)"
-            @touchend="onTouchEnd"
-            @touchcancel="onTouchEnd"
-            @mousedown="onMouseDown(task.id, $event)"
-            @menu="openTaskActions(task)"
-            @step-toggle="quest.toggleStep"
-          />
+        <template v-else>
+          <view class="section">
+            <view class="section-head">
+              <text class="section-title">待完成</text>
+              <view class="section-tail">
+                <view
+                  v-if="quadrantEnabled"
+                  class="quadrant-entry"
+                  @click="showQuadrant"
+                >
+                  <view class="quadrant-entry-icon">
+                    <view v-for="n in 4" :key="n" class="quadrant-entry-cell" />
+                  </view>
+                </view>
+              </view>
+            </view>
 
-          <view v-if="openTasks.length === 0" class="empty-small">
-            没有待办。点下面「＋ 接受委托」，写下第一件事。
-          </view>
-          <view v-else-if="noTagMatches" class="empty-small">
-            没有带这些标签的任务。
-          </view>
-        </view>
-
-        <view
-          v-if="filteredFutureTasks.length > 0"
-          class="section future-section"
-        >
-          <view class="section-head future-head" @click="toggleFuture">
-            <text class="section-title">未来</text>
-            <text v-if="!filtering" class="section-hint">{{
-              showFuture ? '收起' : '展开'
-            }}</text>
-            <text class="section-count">{{ filteredFutureTasks.length }}</text>
-          </view>
-
-          <template v-if="filtering || showFuture">
             <QuestTaskRow
-              v-for="task in filteredFutureTasks"
+              v-for="task in filteredOpenTasks"
               :key="task.id"
-              v-memo="[
-                task.updated_at,
-                task.title,
-                task.tags,
-                task.due_at,
-                futureLabel(task),
-              ]"
               :task="task"
-              variant="future"
-              :future-label="futureLabel(task)"
-              :tag-limit="4"
-              @click="notYet"
+              variant="open"
+              :busy="busy"
+              :dragging="draggingId === task.id"
+              :show-quadrant="quadrantEnabled"
+              :style="rowStyle(task.id)"
+              @click="onRowClick(task)"
+              @touchstart="onTouchStart(task.id, $event)"
+              @touchmove="onTouchMove($event)"
+              @touchend="onTouchEnd"
+              @touchcancel="onTouchEnd"
+              @mousedown="onMouseDown(task.id, $event)"
               @menu="openTaskActions(task)"
+              @step-toggle="quest.toggleStep"
             />
-          </template>
-        </view>
 
-        <view v-if="showDoneSection" class="section">
-          <view class="section-head">
-            <text class="section-title">已完成</text>
-            <view class="section-tail">
-              <text
-                v-if="olderDoneCount > 0"
-                class="section-link"
-                @click="openHistory"
-                >更早 {{ olderDoneCount }} ›</text
-              >
-              <text
-                v-if="filteredRecentDone.length > 0"
-                class="section-count"
-                >{{ filteredRecentDone.length }}</text
-              >
+            <view v-if="openTasks.length === 0" class="empty-small">
+              没有待办。点下面「＋ 接受委托」，写下第一件事。
+            </view>
+            <view v-else-if="noTagMatches" class="empty-small">
+              没有带这些标签的任务。
             </view>
           </view>
 
-          <QuestTaskRow
-            v-for="task in filteredRecentDone"
-            :key="task.id"
-            v-memo="[
-              task.updated_at,
-              task.status,
-              task.stepDone,
-              task.title,
-              task.note,
-              task.tags,
-              task.difficulty,
-            ]"
-            :task="task"
-            variant="done"
-            :show-xp="false"
-            @click="onRowClick(task)"
-            @menu="openTaskActions(task)"
-            @step-toggle="quest.toggleStep"
-          />
-        </view>
+          <view
+            v-if="filteredFutureTasks.length > 0"
+            class="section future-section"
+          >
+            <view class="section-head future-head" @click="toggleFuture">
+              <text class="section-title">未来</text>
+              <text v-if="!filtering" class="section-hint">{{
+                showFuture ? '收起' : '展开'
+              }}</text>
+              <text class="section-count">{{
+                filteredFutureTasks.length
+              }}</text>
+            </view>
+
+            <template v-if="filtering || showFuture">
+              <QuestTaskRow
+                v-for="task in filteredFutureTasks"
+                :key="task.id"
+                v-memo="[
+                  task.updated_at,
+                  task.title,
+                  task.tags,
+                  task.due_at,
+                  task.quadrant,
+                  quadrantEnabled,
+                  futureLabel(task),
+                ]"
+                :task="task"
+                variant="future"
+                :future-label="futureLabel(task)"
+                :tag-limit="4"
+                :show-quadrant="quadrantEnabled"
+                @click="notYet"
+                @menu="openTaskActions(task)"
+              />
+            </template>
+          </view>
+
+          <view v-if="showDoneSection" class="section">
+            <view class="section-head">
+              <text class="section-title">已完成</text>
+              <view class="section-tail">
+                <text
+                  v-if="olderDoneCount > 0"
+                  class="section-link"
+                  @click="openHistory"
+                  >更早 {{ olderDoneCount }} ›</text
+                >
+                <text
+                  v-if="filteredRecentDone.length > 0"
+                  class="section-count"
+                  >{{ filteredRecentDone.length }}</text
+                >
+              </view>
+            </view>
+
+            <QuestTaskRow
+              v-for="task in filteredRecentDone"
+              :key="task.id"
+              v-memo="[
+                task.updated_at,
+                task.status,
+                task.stepDone,
+                task.title,
+                task.note,
+                task.tags,
+                task.difficulty,
+                task.quadrant,
+                quadrantEnabled,
+              ]"
+              :task="task"
+              variant="done"
+              :show-xp="false"
+              :show-quadrant="quadrantEnabled"
+              @click="onRowClick(task)"
+              @menu="openTaskActions(task)"
+              @step-toggle="quest.toggleStep"
+            />
+          </view>
+        </template>
       </view>
     </view>
 
@@ -769,6 +810,8 @@ onHide(() => {
       :visible="taskSheetVisible"
       :items="taskSheetItems"
       :selected-key="taskSheetSelected"
+      scroll
+      :max-list-height="360"
       @select="onTaskSheetSelect"
       @close="taskSheetVisible = false"
     />
@@ -780,7 +823,14 @@ onHide(() => {
 <style scoped>
 .quest-page {
   position: relative;
-  padding: 27vh 16px 120px;
+  /* 只留 1px 防止 .quest-sheet 的 margin-top 与页面合并；
+     头部内容由 .quest-hero-copy 绝对定位，不依赖这段 padding。 */
+  padding: 1px 16px 120px;
+}
+
+/* 四象限模式：页面底部不再额外留白，白色容器一直铺到底部 */
+.quest-page.is-quadrant {
+  padding-bottom: 0;
 }
 
 .quest-hero {
@@ -945,15 +995,38 @@ onHide(() => {
   border-color: rgba(255, 255, 255, 0.35);
 }
 
+.hero-level {
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
 .quest-sheet {
   position: relative;
   z-index: 2;
   min-height: 68vh;
-  margin: 0 -16px;
+  /* 固定上边距：紧贴头部标题/标签下方，不再使用 27vh 比例 */
+  margin: calc(156px + env(safe-area-inset-top)) -16px 0;
   padding: 18px 16px 0;
   background-color: var(--ld-bg);
   border-radius: 26px 26px 0 0;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.1);
+}
+
+/* 四象限模式：顶部与列表模式保持同样的 18px 上边距，四区铺满；容器一直到底部 */
+.quest-sheet.is-quadrant {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 156px - env(safe-area-inset-top));
+  min-height: 0;
+  padding: 18px 0 calc(72px + env(safe-area-inset-bottom));
+}
+
+.quest-sheet.is-quadrant .sections {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 4px;
 }
 
 .sheet-grip {
@@ -965,72 +1038,17 @@ onHide(() => {
   opacity: 0.35;
 }
 
-.sheet-progress {
-  margin: 6px 0 4px;
+/* 标签筛选：四象限模式容器 padding 为 0，这里补左右间距 */
+.quest-filter-wrap {
+  overflow: hidden;
 }
 
-.progress-row {
-  display: flex;
-  align-items: center;
-}
-
-.progress-level {
-  flex-shrink: 0;
-  margin-right: 8px;
-  font-size: var(--ld-fs-body-sm);
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  color: var(--ld-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.progress-bar {
-  flex: 1;
-  min-width: 0;
-}
-
-.progress-value {
-  flex-shrink: 0;
-  margin-left: 8px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-text-soft);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 经验条：主色渐变缓慢流动，只在本页生效 */
-.progress-bar :deep(.fill) {
-  background-color: var(--ld-accent);
-  background-image: linear-gradient(
-    90deg,
-    var(--ld-accent-dark) 0%,
-    var(--ld-accent) 42%,
-    var(--ld-accent-strong) 100%
-  );
-  background-size: 220% 100%;
-  animation: exp-flow 4.2s ease-in-out infinite;
-}
-
-@keyframes exp-flow {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .progress-bar :deep(.fill) {
-    animation: none;
-  }
-}
-
-/* 标签筛选用 TagFilterBar，组件只负责胶囊本身，这里控制与经验条的间距 */
 .quest-filter {
-  margin: 10px 0 2px;
+  margin: 4px 0 2px;
+}
+
+.quest-sheet.is-quadrant .quest-filter-wrap {
+  margin: 0 16px;
 }
 
 .quest-add {
@@ -1090,6 +1108,24 @@ onHide(() => {
 
 .sections {
   margin-top: 4px;
+  animation-name: ld-sections-in;
+  animation-duration: var(--ld-dur-move);
+  animation-timing-function: var(--ld-ease-arrive);
+}
+
+@keyframes ld-sections-in {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sections {
+    animation: none;
+  }
 }
 
 .section {
@@ -1121,6 +1157,30 @@ onHide(() => {
 .section-link {
   font-size: var(--ld-fs-note);
   color: var(--ld-accent);
+}
+
+/* 首页入口：2×2 四格图标，点击进入四象限页 */
+.quadrant-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ld-accent);
+}
+
+.quadrant-entry-icon {
+  display: grid;
+  grid-template-columns: 5px 5px;
+  grid-template-rows: 5px 5px;
+  gap: 2px;
+}
+
+.quadrant-entry-cell {
+  width: 5px;
+  height: 5px;
+  background-color: currentColor;
+  border-radius: 1px;
 }
 
 .section-hint {

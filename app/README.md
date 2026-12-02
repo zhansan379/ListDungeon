@@ -29,7 +29,7 @@ npm run build:app # 生成 dist/build/app，用 HBuilderX 导入运行
 ## 已实现
 
 - 讨伐页：真实任务列表、新增弹窗、三档难度、完成/撤销、XP toast、升级弹层
-- 任务：编辑标题/难度/截止日期/备注、tombstone 删除、重做沿用首次奖励
+- 任务：编辑标题/难度/开始日期/备注、tombstone 删除、重做沿用首次奖励
 - 任务高级表单：独立新增/编辑页、提醒时间、重复规则、多步骤勾选、备注展示、重复任务生成下期实例
 - 拖拽排序：未完成任务长按拖动、收藏夹长按拖动，顺序持久化（H5 鼠标长按同样可用）
 - 本地提醒：UTS 原生插件（Android AlarmManager / iOS UNUserNotificationCenter）、精确取消、开机重排、H5 浏览器通知回退

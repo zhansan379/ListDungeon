@@ -4,6 +4,7 @@ import TaskSteps from '@/components/TaskSteps.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
+import { parseQuadrant } from '@/domain/quadrant';
 import { xpForDifficultyValue } from '@/domain/xp';
 
 type TaskRowVariant = 'open' | 'future' | 'done';
@@ -17,6 +18,8 @@ const props = withDefaults(
     showXp?: boolean;
     tagLimit?: number;
     futureLabel?: string;
+    /** 开启四象限后，在行首显示象限色条 */
+    showQuadrant?: boolean;
   }>(),
   {
     variant: 'open',
@@ -25,6 +28,7 @@ const props = withDefaults(
     showXp: true,
     tagLimit: 3,
     futureLabel: '',
+    showQuadrant: false,
   },
 );
 
@@ -34,6 +38,10 @@ const emit = defineEmits<{
 }>();
 
 const xp = computed(() => xpForDifficultyValue(props.task.difficulty));
+
+const quadrant = computed(() =>
+  props.showQuadrant ? parseQuadrant(props.task.quadrant) : null,
+);
 
 const chips = computed(() => {
   const tags = parseTaskTags(props.task.tags);
@@ -47,6 +55,7 @@ const chips = computed(() => {
     class="task-row"
     :class="[`is-${variant}`, { 'is-busy': busy, 'is-dragging': dragging }]"
   >
+    <view v-if="quadrant" class="quadrant-bar" :class="`is-${quadrant}`" />
     <view
       class="check"
       :class="{
@@ -110,6 +119,31 @@ const chips = computed(() => {
 
 .task-row.is-busy {
   opacity: 0.6;
+}
+
+.quadrant-bar {
+  flex-shrink: 0;
+  width: 3px;
+  height: 18px;
+  margin: 2px 8px 0 0;
+  background-color: var(--ld-q4);
+  border-radius: 999px;
+}
+
+.quadrant-bar.is-q1 {
+  background-color: var(--ld-q1);
+}
+
+.quadrant-bar.is-q2 {
+  background-color: var(--ld-q2);
+}
+
+.quadrant-bar.is-q3 {
+  background-color: var(--ld-q3);
+}
+
+.quadrant-bar.is-q4 {
+  background-color: var(--ld-q4);
 }
 
 .check {

@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -323,6 +323,16 @@ export async function migrate(raw: RawSql): Promise<void> {
       `DELETE FROM meta WHERE key = 'new_card_counts_in_review_limit'`,
     );
     await writeVersion(raw, 16);
+  }
+
+  if (current < 17) {
+    // v17：四象限。NULL = 未分类，旧任务不强行归类。
+    await addColumnIfMissing(raw, 'task', 'quadrant', 'TEXT');
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_task_quadrant
+         ON task(status, quadrant, sort_order)`,
+    );
+    await writeVersion(raw, 17);
   }
 }
 

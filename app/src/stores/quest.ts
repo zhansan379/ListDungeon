@@ -3,10 +3,12 @@ import { defineStore } from 'pinia';
 import { useToast } from '@/composables/useToast';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { parseTaskTags } from '@/domain/taskMeta';
+import { isTaskFuture, isTaskStarted } from '@/domain/taskSchedule';
 import {
   completeTask,
   deleteTask as deleteTaskCommand,
   reorderTasks as reorderTasksCommand,
+  setTaskQuadrant,
   toggleTaskStep,
   undoTaskComplete,
 } from '@/data/commands/taskCommands';
@@ -16,6 +18,7 @@ import {
   type TaskListItem,
 } from '@/data/services/taskService';
 import type { TaskRow } from '@/data/rows';
+import type { Quadrant } from '@/domain/quadrant';
 import {
   emptyCharacter,
   readCharacter,
@@ -64,27 +67,26 @@ export const useQuestStore = defineStore('quest', () => {
     tasks.value.filter(
       (task) =>
         task.status !== 'done' &&
-        !(
-          task.due_at !== null &&
-          task.due_at > Date.now() &&
-          task.repeat_rule !== 'none' &&
-          task.repeat_rule !== 'custom'
-        ),
+        isTaskStarted(task.due_at, now.value, getTimeZone()),
     ),
   );
   const futureTasks = computed(() =>
     tasks.value.filter(
       (task) =>
         task.status !== 'done' &&
-        task.due_at !== null &&
-        task.due_at > Date.now() &&
-        task.repeat_rule !== 'none' &&
-        task.repeat_rule !== 'custom',
+        isTaskFuture(task.due_at, now.value, getTimeZone()),
     ),
   );
   const doneTasks = computed(() =>
     tasks.value.filter((task) => task.status === 'done'),
   );
+
+  /**
+   * 待完成 / 未来的切分依赖当前时间：
+   * Date.now() 写进 computed 不会随时间变化，跨天或开始日到点后分组会一直停在旧结果，
+   * 所以用这个 ref 在每次刷新时推进，让分组跟着时间重算。
+   */
+  const now = ref(Date.now());
 
   async function ensureDb(): Promise<AppDatabase> {
     if (!db.value) {
@@ -142,6 +144,8 @@ export const useQuestStore = defineStore('quest', () => {
 
   async function refresh(): Promise<void> {
     const database = await ensureDb();
+    // 列表没变时 tasks 不会重新赋值，这里主动推进时间，保证分组按时重算
+    now.value = Date.now();
     if (scope === 'all') {
       const all = await listTaskItems(database, 'all');
       if (!sameTaskList(all, tasks.value)) tasks.value = all;
@@ -231,7 +235,7 @@ export const useQuestStore = defineStore('quest', () => {
             };
           }
         } else if (result.status === 'not_due') {
-          showToast('这一期还没到期');
+          showToast('还没开始');
         }
       }
 
@@ -301,12 +305,27 @@ export const useQuestStore = defineStore('quest', () => {
     }
   }
 
+  async function setQuadrant(
+    taskId: string,
+    quadrant: Quadrant | null,
+  ): Promise<void> {
+    error.value = '';
+    try {
+      const database = await ensureDb();
+      await setTaskQuadrant(database, makeCommandContext(), taskId, quadrant);
+      await refresh();
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    }
+  }
+
   function dismissLevelUp(): void {
     levelUp.value = null;
   }
 
   return {
     tasks,
+    now,
     openTasks,
     futureTasks,
     doneTasks,
@@ -328,6 +347,7 @@ export const useQuestStore = defineStore('quest', () => {
     reorder,
     pinTask,
     toggleStep,
+    setQuadrant,
     dismissLevelUp,
   };
 });

@@ -4,6 +4,8 @@ export interface TaskRow {
   note: string | null;
   difficulty: string;
   tags: string;
+  /** 四象限：q1-q4；NULL = 未分类 */
+  quadrant: string | null;
   due_at: number | null;
   remind_at: number | null;
   repeat_rule: string;

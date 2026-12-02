@@ -6,6 +6,7 @@ import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import {
   createTask,
   updateTask,
@@ -23,12 +24,17 @@ import {
   parseTaskTags,
 } from '@/domain/taskMeta';
 import type { Difficulty } from '@/domain/types';
+import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
 import {
   REPEAT_LABELS,
-  parseCustomRepeat,
-  repeatRuleLabel,
+  dayOfMonth,
+  encodeRepeatSpec,
+  firstOccurrence,
+  parseRepeatSpec,
+  weekdayOf,
   type CustomRepeatUnit,
-  type RepeatRule,
+  type RepeatMode,
+  type RepeatSpec,
 } from '@/domain/repeat';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
@@ -44,6 +50,7 @@ interface StepDraft {
 
 const mode = ref<'create' | 'edit'>('create');
 const theme = usePageTheme();
+const questView = useQuestViewPrefsStore();
 const taskId = ref('');
 const loading = ref(true);
 const busy = ref(false);
@@ -51,17 +58,20 @@ const error = ref('');
 
 const title = ref('');
 const difficulty = ref<Difficulty>('normal');
+const quadrant = ref<Quadrant | null>(null);
 const tags = ref<string[]>([]);
 const tagDraft = ref('');
 const tagUsage = ref<TaskTagUsage[]>([]);
 const dueDate = ref('');
 const remindAt = ref<number | null>(null);
 const repeatRule = ref('none');
+const repeatMode = ref<RepeatMode>('none');
+const repeatDays = ref<number[]>([]);
+const rangeStart = ref('');
+const rangeEnd = ref('');
 const note = ref('');
 const steps = ref<StepDraft[]>([]);
 const stepDraft = ref('');
-const customInterval = ref(1);
-const customUnit = ref<CustomRepeatUnit>('day');
 const showCustomRemind = ref(false);
 const remindDate = ref('');
 const remindTime = ref('09:00');
@@ -89,14 +99,12 @@ const tagSuggestions = computed(() =>
 
 const tagLimitReached = computed(() => tags.value.length >= MAX_TASK_TAGS);
 
-const repeatRules: RepeatRule[] = [
+const repeatModes: RepeatMode[] = [
   'none',
   'daily',
-  'weekdays',
   'weekly',
   'monthly',
-  'yearly',
-  'custom',
+  'range',
 ];
 
 const reminderLabels = [
@@ -108,28 +116,79 @@ const reminderLabels = [
 ];
 
 const remindSheetVisible = ref(false);
-const repeatSheetVisible = ref(false);
 
 const remindItems: ActionSheetItem[] = reminderLabels.map((label, index) => ({
   key: String(index),
   label,
 }));
 
-const repeatItems: ActionSheetItem[] = repeatRules.map((rule) => ({
-  key: rule,
-  label: REPEAT_LABELS[rule],
-}));
+const repeatIndex = computed(() => {
+  const index = repeatModes.findIndex((item) => item === repeatMode.value);
+  return index < 0 ? 0 : index;
+});
 
-const repeatSelectedKey = computed(() =>
-  repeatRule.value.startsWith('custom') ? 'custom' : repeatRule.value,
-);
+/** 日期字段的含义跟着重复状态走：有重复是周期开始日，无重复是这条待办的可用日。 */
+const isRepeating = computed(() => repeatMode.value !== 'none');
 
-const customUnits: Array<{ value: CustomRepeatUnit; label: string }> = [
-  { value: 'day', label: '天' },
-  { value: 'week', label: '周' },
-  { value: 'month', label: '月' },
-  { value: 'year', label: '年' },
-];
+const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+
+/** 12-05 周五；跨年时补年份。 */
+function formatShortDate(epoch: number, zone: string): string {
+  const date = localDate(epoch, zone);
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return date;
+  const weekday = WEEKDAY_LABELS[new Date(year, month - 1, day).getDay()] ?? '';
+  const today = localDate(Date.now(), zone);
+  const head = date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date;
+  return weekday ? `${head} ${weekday}` : head;
+}
+
+const dueDateLabel = computed(() => {
+  if (!dueDate.value) return '今天';
+  return formatShortDate(localDateToEpoch(dueDate.value, 0, 0), getTimeZone());
+});
+
+/** 周几多选：每周。 */
+const showWeekdayPicker = computed(() => repeatMode.value === 'weekly');
+
+/** 几号多选：每月。 */
+const showMonthDayPicker = computed(() => repeatMode.value === 'monthly');
+
+/** 范围模式：左侧日期字段直接显示区间，点开第三方日历选择 */
+const calendarRef = ref<{ open: () => void } | null>(null);
+const calendarDefault = computed<[string, string]>(() => [
+  rangeStart.value || todayString(),
+  rangeEnd.value || todayString(),
+]);
+
+const rangeLabel = computed(() => {
+  if (!rangeStart.value || !rangeEnd.value) return '选择日期范围';
+  return `${shortDate(rangeStart.value)} → ${shortDate(rangeEnd.value)}`;
+});
+
+function shortDate(date: string): string {
+  const [year, month, day] = date.split('-');
+  if (!year || !month || !day) return date;
+  const today = localDate(Date.now(), getTimeZone());
+  return year === today.slice(0, 4) ? `${month}-${day}` : date;
+}
+
+function todayString(): string {
+  return localDate(Date.now(), getTimeZone());
+}
+
+function openRangePicker(): void {
+  calendarRef.value?.open();
+}
+
+function onRangeConfirm(dates: string[]): void {
+  if (!Array.isArray(dates) || dates.length < 2) return;
+  const sorted = [...dates].sort();
+  rangeStart.value = sorted[0] ?? '';
+  rangeEnd.value = sorted[sorted.length - 1] ?? '';
+  syncRepeatRule();
+}
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -155,11 +214,35 @@ function fillForm(task: TaskListItem | null): void {
     task?.difficulty === 'easy' || task?.difficulty === 'hard'
       ? task.difficulty
       : 'normal';
+  quadrant.value = parseQuadrant(task?.quadrant);
   tags.value = parseTaskTags(task?.tags);
   tagDraft.value = '';
   dueDate.value = task?.due_at ? localDate(task.due_at, getTimeZone()) : '';
   remindAt.value = task?.remind_at ?? null;
-  repeatRule.value = task?.repeat_rule ?? 'none';
+  const zone = getTimeZone();
+  const todayStart = localDateToEpoch(localDate(Date.now(), zone), 0, 0);
+  const rawRule = task?.repeat_rule ?? 'none';
+  const anchor = task?.due_at ?? todayStart;
+  const parsed = parseRepeatSpec(
+    rawRule === 'custom' ? 'custom:1:day' : rawRule,
+    anchor,
+    zone,
+  );
+  const spec = toEditableSpec(parsed, anchor, zone);
+  rangeStart.value = '';
+  rangeEnd.value = '';
+  if (spec) {
+    repeatMode.value = spec.mode;
+    repeatDays.value = spec.days;
+    if (spec.mode === 'range') {
+      rangeStart.value = spec.start;
+      rangeEnd.value = spec.end;
+    }
+  } else {
+    repeatMode.value = 'none';
+    repeatDays.value = [];
+  }
+  syncRepeatRule();
   note.value = task?.note ?? '';
   steps.value = (task?.steps ?? []).map((step) => ({
     id: step.id,
@@ -167,9 +250,6 @@ function fillForm(task: TaskListItem | null): void {
     done: step.done === 1,
   }));
   stepDraft.value = '';
-  const custom = parseCustomRepeat(repeatRule.value);
-  customInterval.value = custom?.interval ?? 1;
-  customUnit.value = custom?.unit ?? 'day';
   showCustomRemind.value = false;
   remindDate.value = localDate(Date.now(), getTimeZone());
   remindTime.value = '09:00';
@@ -262,54 +342,118 @@ function reminderText(value: number | null): string {
   return `${date.slice(5)} ${time}`;
 }
 
-function chooseRepeat(): void {
-  repeatSheetVisible.value = true;
+/** 保存后任务会先留在「未来」区，用一句轻提示说明它什么时候可用。 */
+function startLabel(epoch: number): string {
+  const zone = getTimeZone();
+  const date = localDate(epoch, zone);
+  const today = localDate(Date.now(), zone);
+  if (date === today) return '今天';
+  if (date === shiftLocalDate(today, 1)) return '明天';
+  if (date === shiftLocalDate(today, 2)) return '后天';
+  return date.slice(5);
 }
 
-function onRepeatSelect(key: string): void {
-  const rule = repeatRules.find((item) => item === key);
-  if (!rule) return;
-  if (rule === 'custom') {
-    const parsed = parseCustomRepeat(repeatRule.value);
-    customInterval.value = parsed?.interval ?? 1;
-    customUnit.value = parsed?.unit ?? 'day';
-    applyCustomRepeat();
+/** 旧的「每 N 天/周/月/年」入口已下线，打开时映射到最接近的频率。 */
+function toEditableSpec(
+  spec: RepeatSpec | null,
+  anchor: number,
+  zone: string,
+): RepeatSpec | null {
+  if (!spec || spec.mode !== 'custom') return spec;
+  if (spec.unit === 'week') {
+    return {
+      ...spec,
+      mode: 'weekly',
+      unit: 'week',
+      interval: 1,
+      days: spec.days.length ? spec.days : [weekdayOf(anchor, zone)],
+    };
+  }
+  if (spec.unit === 'month' || spec.unit === 'year') {
+    return {
+      ...spec,
+      mode: 'monthly',
+      unit: 'month',
+      interval: 1,
+      days: spec.days.length ? spec.days : [dayOfMonth(anchor, zone)],
+    };
+  }
+  return { ...spec, mode: 'daily', unit: 'day', interval: 1, days: [] };
+}
+
+/** 开始日（含未设置时的今天）作为多选项的默认锚点。 */
+function anchorEpoch(): number {
+  const zone = getTimeZone();
+  if (dueDate.value) return localDateToEpoch(dueDate.value, 0, 0);
+  return localDateToEpoch(localDate(Date.now(), zone), 0, 0);
+}
+
+function defaultDays(unit: CustomRepeatUnit): number[] {
+  const anchor = anchorEpoch();
+  const zone = getTimeZone();
+  if (unit === 'week') return [weekdayOf(anchor, zone)];
+  if (unit === 'month') return [dayOfMonth(anchor, zone)];
+  return [];
+}
+
+function modeUnit(value: RepeatMode): CustomRepeatUnit {
+  if (value === 'weekly') return 'week';
+  if (value === 'monthly') return 'month';
+  return 'day';
+}
+
+/** 范围默认从锚点开始，先给一周 */
+function ensureRange(): void {
+  if (rangeStart.value && rangeEnd.value) return;
+  const zone = getTimeZone();
+  const start = dueDate.value || localDate(Date.now(), zone);
+  rangeStart.value = start;
+  rangeEnd.value = shiftLocalDate(start, 6);
+}
+
+function syncRepeatRule(): void {
+  if (repeatMode.value === 'range') {
+    ensureRange();
+    repeatRule.value = encodeRepeatSpec({
+      mode: 'range',
+      unit: 'day',
+      interval: 1,
+      days: [],
+      start: rangeStart.value,
+      end: rangeEnd.value,
+    });
     return;
   }
-  repeatRule.value = rule;
+  repeatRule.value = encodeRepeatSpec({
+    mode: repeatMode.value,
+    unit: modeUnit(repeatMode.value),
+    interval: 1,
+    days: repeatDays.value,
+    start: '',
+    end: '',
+  });
 }
 
-function applyCustomRepeat(): void {
-  const interval = Math.min(365, Math.max(1, Math.round(customInterval.value)));
-  customInterval.value = interval;
-  repeatRule.value = `custom:${interval}:${customUnit.value}`;
+function selectRepeatMode(value: RepeatMode): void {
+  if (value !== repeatMode.value) {
+    repeatDays.value = defaultDays(modeUnit(value));
+    if (value === 'range') ensureRange();
+  }
+  repeatMode.value = value;
+  syncRepeatRule();
 }
 
-function adjustCustomInterval(delta: number): void {
-  customInterval.value = Math.min(
-    365,
-    Math.max(1, customInterval.value + delta),
-  );
-  applyCustomRepeat();
-}
-
-function setCustomUnit(unit: CustomRepeatUnit): void {
-  customUnit.value = unit;
-  applyCustomRepeat();
-}
-
-function unitLabel(unit: CustomRepeatUnit): string {
-  return unit === 'day'
-    ? '天'
-    : unit === 'week'
-      ? '周'
-      : unit === 'month'
-        ? '月'
-        : '年';
-}
-
-function repeatText(): string {
-  return repeatRuleLabel(repeatRule.value);
+function toggleRepeatDay(day: number): void {
+  const has = repeatDays.value.includes(day);
+  // 至少保留一天；想换日子时先加新的，再取消旧的
+  if (has && repeatDays.value.length === 1) {
+    uni.showToast({ title: '至少保留一天', icon: 'none' });
+    return;
+  }
+  repeatDays.value = has
+    ? repeatDays.value.filter((item) => item !== day)
+    : [...repeatDays.value, day].sort((a, b) => a - b);
+  syncRepeatRule();
 }
 
 function addStep(): void {
@@ -362,7 +506,21 @@ async function submit(): Promise<void> {
   error.value = '';
   try {
     const db = await getDatabase();
-    const dueAt = dueDate.value ? localDateToEpoch(dueDate.value) : null;
+    const zone = getTimeZone();
+    const todayStart = localDateToEpoch(localDate(Date.now(), zone), 0, 0);
+    // 范围任务以范围起点为准；其他模式用日期字段，并让首期对齐到选中的星期几/几号
+    const rawDue = dueDate.value ? localDateToEpoch(dueDate.value, 0, 0) : null;
+    const start =
+      repeatMode.value === 'range'
+        ? rangeStart.value
+          ? localDateToEpoch(rangeStart.value, 0, 0)
+          : todayStart
+        : (rawDue ?? todayStart);
+    const aligned =
+      repeatMode.value === 'none'
+        ? null
+        : firstOccurrence(repeatRule.value, start, zone);
+    const dueAt = repeatMode.value === 'none' ? rawDue : (aligned ?? start);
     const stepInputs: TaskStepInput[] = steps.value
       .filter((step) => step.title.trim())
       .map((step) => ({
@@ -370,11 +528,15 @@ async function submit(): Promise<void> {
         title: step.title.trim(),
         done: step.done,
       }));
+    const quadrantInput = questView.quadrantEnabled
+      ? quadrant.value
+      : undefined;
 
     if (mode.value === 'create') {
       await createTask(db, makeCommandContext(), {
         title: trimmedTitle,
         difficulty: difficulty.value,
+        quadrant: quadrantInput,
         tags: tags.value,
         dueAt,
         remindAt: remindAt.value,
@@ -387,6 +549,7 @@ async function submit(): Promise<void> {
         taskId: taskId.value,
         title: trimmedTitle,
         difficulty: difficulty.value,
+        quadrant: quadrantInput,
         tags: tags.value,
         dueAt,
         remindAt: remindAt.value,
@@ -394,6 +557,10 @@ async function submit(): Promise<void> {
         note: note.value.trim() || null,
         steps: stepInputs,
       });
+    }
+
+    if (dueAt !== null && dueAt > Date.now()) {
+      uni.showToast({ title: `${startLabel(dueAt)}开始`, icon: 'none' });
     }
 
     uni.navigateBack({
@@ -420,6 +587,9 @@ onLoad((options) => {
     void loadTask();
   } else {
     fillForm(null);
+    quadrant.value = parseQuadrant(
+      typeof options?.quadrant === 'string' ? options.quadrant : null,
+    );
     loading.value = false;
   }
 });
@@ -576,21 +746,40 @@ onUnmounted(() => {
       <view class="form-section">
         <view class="field-grid">
           <view class="field-col">
-            <text class="field-label">截止日期</text>
-            <picker
-              class="field-picker"
-              mode="date"
-              :value="dueDate"
-              @change="onDueChange"
-            >
-              <view class="form-pill" :class="{ 'is-empty': !dueDate }">
-                <text class="pill-text">{{ dueDate || '未设置' }}</text>
+            <text class="field-label">{{
+              repeatMode === 'range'
+                ? '日期范围'
+                : isRepeating
+                  ? '从哪天开始'
+                  : '什么时候'
+            }}</text>
+            <view class="pill-row">
+              <view
+                v-if="repeatMode === 'range'"
+                class="form-pill"
+                :class="{ 'is-empty': !rangeStart }"
+                @click="openRangePicker"
+              >
+                <text class="pill-text">{{ rangeLabel }}</text>
                 <text class="pill-arrow">›</text>
               </view>
-            </picker>
-            <text v-if="dueDate" class="field-clear" @click="dueDate = ''"
-              >清除</text
-            >
+              <template v-else>
+                <picker
+                  class="field-picker"
+                  mode="date"
+                  :value="dueDate"
+                  @change="onDueChange"
+                >
+                  <view class="form-pill" :class="{ 'is-empty': !dueDate }">
+                    <text class="pill-text">{{ dueDateLabel }}</text>
+                    <text class="pill-arrow">›</text>
+                  </view>
+                </picker>
+                <view v-if="dueDate" class="pill-clear" @click="dueDate = ''">
+                  <PixelIcon name="close" :size="12" tone="danger" />
+                </view>
+              </template>
+            </view>
           </view>
           <view class="field-col">
             <text class="field-label">提醒</text>
@@ -623,42 +812,64 @@ onUnmounted(() => {
 
       <view class="form-section">
         <text class="field-label">重复</text>
-        <view
-          class="form-pill"
-          :class="{ 'is-empty': repeatRule === 'none' }"
-          @click="chooseRepeat"
-        >
-          <text class="pill-text">{{ repeatText() }}</text>
-          <text class="pill-arrow">›</text>
+        <view class="seg-track repeat-track">
+          <view
+            class="seg-indicator"
+            :style="{ transform: `translateX(${repeatIndex * 100}%)` }"
+          />
+          <view
+            v-for="item in repeatModes"
+            :key="item"
+            class="seg-item"
+            @click="selectRepeatMode(item)"
+          >
+            <text class="seg-label">{{ REPEAT_LABELS[item] }}</text>
+          </view>
         </view>
 
-        <view v-if="repeatRule.startsWith('custom:')" class="custom-repeat">
-          <view class="custom-repeat-row">
-            <text class="custom-label">每</text>
-            <view class="stepper">
-              <text class="step-btn" @click="adjustCustomInterval(-1)"
-                ><text class="icon-minus">−</text></text
-              >
-              <text class="step-value">{{ customInterval }}</text>
-              <text class="step-btn" @click="adjustCustomInterval(1)"
-                ><text class="icon-plus-wide">＋</text></text
-              >
-            </view>
-            <view class="unit-row">
-              <view
-                v-for="unit in customUnits"
-                :key="unit.value"
-                class="unit-chip"
-                :class="{ 'is-active': customUnit === unit.value }"
-                @click="setCustomUnit(unit.value)"
-              >
-                <text class="unit-label">{{ unit.label }}</text>
-              </view>
-            </view>
+        <view v-if="showWeekdayPicker" class="weekday-row">
+          <view
+            v-for="(label, index) in WEEKDAY_SHORT"
+            :key="label"
+            class="weekday-chip"
+            :class="{ 'is-active': repeatDays.includes(index + 1) }"
+            @click="toggleRepeatDay(index + 1)"
+          >
+            <text class="weekday-text">{{ label }}</text>
           </view>
-          <text class="form-hint">
-            每 {{ customInterval }} {{ unitLabel(customUnit) }}生成下期任务
-          </text>
+        </view>
+
+        <view v-if="showMonthDayPicker" class="monthday-grid">
+          <view
+            v-for="day in 31"
+            :key="day"
+            class="monthday-chip"
+            :class="{ 'is-active': repeatDays.includes(day) }"
+            @click="toggleRepeatDay(day)"
+          >
+            <text class="monthday-text">{{ day }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="questView.quadrantEnabled" class="form-section">
+        <view class="field-head">
+          <text class="field-label is-inline">四象限</text>
+          <text v-if="quadrant" class="field-count" @click="quadrant = null"
+            >清除</text
+          >
+        </view>
+        <view class="quadrant-grid">
+          <view
+            v-for="item in QUADRANTS"
+            :key="item.key"
+            class="quadrant-option"
+            :class="[`is-${item.key}`, { 'is-active': quadrant === item.key }]"
+            @click="quadrant = quadrant === item.key ? null : item.key"
+          >
+            <text class="quadrant-option-label">{{ item.label }}</text>
+            <text class="quadrant-option-action">{{ item.action }}</text>
+          </view>
         </view>
       </view>
 
@@ -741,12 +952,17 @@ onUnmounted(() => {
       @close="remindSheetVisible = false"
     />
 
-    <ActionSheet
-      :visible="repeatSheetVisible"
-      :items="repeatItems"
-      :selected-key="repeatSelectedKey"
-      @select="onRepeatSelect"
-      @close="repeatSheetVisible = false"
+    <uv-calendar
+      ref="calendarRef"
+      mode="range"
+      :default-date="calendarDefault"
+      :allow-same-day="true"
+      :show-mark="false"
+      start-text="开始"
+      end-text="结束"
+      confirm-text="确定"
+      :month-num="12"
+      @confirm="onRangeConfirm"
     />
   </view>
 </template>
@@ -837,8 +1053,15 @@ onUnmounted(() => {
   margin-left: 10px;
 }
 
+.pill-row {
+  display: flex;
+  align-items: center;
+}
+
 .field-picker {
   display: block;
+  flex: 1;
+  min-width: 0;
 }
 
 .form-pill {
@@ -874,11 +1097,20 @@ onUnmounted(() => {
   color: var(--ld-muted);
 }
 
-.field-clear {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-danger-text);
+.pill-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: 6px;
+  background-color: var(--ld-danger-soft);
+  border-radius: 50%;
+}
+
+.pill-clear:active {
+  opacity: 0.6;
 }
 
 .seg-track {
@@ -925,6 +1157,77 @@ onUnmounted(() => {
   margin: 0 0 0 4px;
   font-size: var(--ld-fs-micro);
   color: var(--ld-text-soft);
+}
+
+.repeat-track .seg-indicator {
+  width: calc((100% - 8px) / 5);
+}
+
+.repeat-track .seg-label {
+  font-size: var(--ld-fs-body-sm);
+  font-weight: 600;
+}
+
+.weekday-row {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.weekday-chip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.weekday-chip.is-active {
+  background-color: var(--ld-accent-soft);
+  border-color: var(--ld-accent);
+}
+
+.weekday-text {
+  font-size: var(--ld-fs-body-sm);
+  color: var(--ld-ink);
+}
+
+.weekday-chip.is-active .weekday-text {
+  font-weight: 700;
+}
+
+.monthday-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.monthday-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.monthday-chip.is-active {
+  background-color: var(--ld-accent-soft);
+  border-color: var(--ld-accent);
+}
+
+.monthday-text {
+  font-size: var(--ld-fs-note);
+  color: var(--ld-ink);
+}
+
+.monthday-chip.is-active .monthday-text {
+  font-weight: 600;
 }
 
 .tag-card {
@@ -1035,69 +1338,6 @@ onUnmounted(() => {
   color: var(--ld-accent);
 }
 
-.custom-repeat {
-  margin-top: 10px;
-  padding: 10px;
-  background-color: var(--ld-bg-alt);
-  border: var(--ld-stroke-w) solid var(--ld-line);
-  border-radius: var(--ld-radius);
-}
-
-.custom-repeat-row {
-  display: flex;
-  align-items: center;
-}
-
-.custom-label {
-  margin-right: 6px;
-  font-size: var(--ld-fs-caption);
-  color: var(--ld-text-soft);
-}
-
-.step-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  line-height: 1;
-  font-size: var(--ld-fs-section);
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.step-value {
-  min-width: 34px;
-  text-align: center;
-  font-size: var(--ld-fs-body-sm);
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.unit-row {
-  display: flex;
-  margin-left: 10px;
-}
-
-.unit-chip {
-  margin-right: 4px;
-  padding: 3px 8px;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.unit-chip.is-active {
-  background-color: var(--ld-accent-soft);
-  box-shadow: inset 0 0 0 2px var(--ld-accent);
-}
-
-.unit-label {
-  font-size: var(--ld-fs-note);
-  color: var(--ld-ink);
-}
-
 .step-row {
   display: flex;
   align-items: center;
@@ -1157,5 +1397,55 @@ onUnmounted(() => {
   margin-top: 8px;
   font-size: var(--ld-fs-note);
   color: var(--ld-danger-text);
+}
+
+.quadrant-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.quadrant-option {
+  padding: 9px 10px;
+  background-color: var(--ld-panel);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-left: 4px solid var(--q-color);
+  border-radius: var(--ld-radius);
+}
+
+.quadrant-option.is-q1 {
+  --q-color: var(--ld-q1);
+}
+
+.quadrant-option.is-q2 {
+  --q-color: var(--ld-q2);
+}
+
+.quadrant-option.is-q3 {
+  --q-color: var(--ld-q3);
+}
+
+.quadrant-option.is-q4 {
+  --q-color: var(--ld-q4);
+}
+
+.quadrant-option.is-active {
+  background-color: var(--ld-surface);
+  box-shadow: inset 0 0 0 2px var(--q-color);
+}
+
+.quadrant-option-label {
+  display: block;
+  font-size: var(--ld-fs-body-sm);
+  line-height: 1.3;
+  color: var(--ld-ink);
+}
+
+.quadrant-option-action {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--ld-fs-micro);
+  line-height: 1.3;
+  color: var(--ld-muted);
 }
 </style>

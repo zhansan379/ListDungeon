@@ -1,6 +1,8 @@
 import { levelFromTotalXP } from '../../domain/level';
-import { nextOccurrence } from '../../domain/repeat';
+import { nextOccurrence, isRepeatingRule } from '../../domain/repeat';
 import { serializeTaskTags } from '../../domain/taskMeta';
+import { isQuadrant, type Quadrant } from '../../domain/quadrant';
+import { isTaskStarted } from '../../domain/taskSchedule';
 import { localDate } from '../../domain/time';
 import type { Difficulty, LevelInfo } from '../../domain/types';
 import { xpForTask } from '../../domain/xp';
@@ -35,6 +37,8 @@ export interface CreateTaskInput {
   note?: string | null;
   difficulty?: Difficulty;
   tags?: string[];
+  /** 四象限；不传或 null 表示未分类 */
+  quadrant?: Quadrant | null;
   dueAt?: number | null;
   remindAt?: number | null;
   repeatRule?: string;
@@ -50,15 +54,16 @@ export interface TaskStepInput {
 async function insertTaskRow(tx: RawSql, row: TaskRow): Promise<void> {
   await tx.exec(
     `INSERT INTO task (
-       id, title, note, difficulty, tags, due_at, remind_at, repeat_rule,
+       id, title, note, difficulty, tags, quadrant, due_at, remind_at, repeat_rule,
        status, sort_order, created_at, updated_at, updated_by, deleted_at, rev
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       row.id,
       row.title,
       row.note,
       row.difficulty,
       row.tags,
+      row.quadrant,
       row.due_at,
       row.remind_at,
       row.repeat_rule,
@@ -210,6 +215,7 @@ export async function createTask(
     note: input.note ?? null,
     difficulty: input.difficulty ?? 'normal',
     tags: serializeTaskTags(input.tags ?? []),
+    quadrant: input.quadrant ?? null,
     due_at: input.dueAt ?? null,
     remind_at: input.remindAt ?? null,
     repeat_rule: input.repeatRule ?? 'none',
@@ -251,6 +257,8 @@ export interface UpdateTaskInput {
   note?: string | null;
   difficulty?: Difficulty;
   tags?: string[];
+  /** undefined = 保持原值，null = 清空为未分类 */
+  quadrant?: Quadrant | null;
   dueAt?: number | null;
   remindAt?: number | null;
   repeatRule?: string;
@@ -275,6 +283,8 @@ export async function updateTask(
     const difficulty = input.difficulty ?? asDifficulty(task.difficulty);
     const tags =
       input.tags !== undefined ? serializeTaskTags(input.tags) : task.tags;
+    const quadrant =
+      input.quadrant !== undefined ? input.quadrant : task.quadrant;
     const note = input.note !== undefined ? input.note : task.note;
     const dueAt = input.dueAt !== undefined ? input.dueAt : task.due_at;
     const remindAt =
@@ -283,7 +293,7 @@ export async function updateTask(
 
     await tx.exec(
       `UPDATE task
-       SET title = ?, note = ?, difficulty = ?, tags = ?, due_at = ?,
+       SET title = ?, note = ?, difficulty = ?, tags = ?, quadrant = ?, due_at = ?,
            remind_at = ?, repeat_rule = ?,
            updated_at = ?, updated_by = ?, rev = rev + 1
        WHERE id = ?`,
@@ -292,6 +302,7 @@ export async function updateTask(
         note,
         difficulty,
         tags,
+        quadrant,
         dueAt,
         remindAt,
         repeatRule,
@@ -313,6 +324,7 @@ export async function updateTask(
       note,
       difficulty,
       tags,
+      quadrant,
       due_at: dueAt,
       remind_at: remindAt,
       repeat_rule: repeatRule,
@@ -320,6 +332,34 @@ export async function updateTask(
       updated_by: ctx.deviceId,
       rev: task.rev + 1,
     };
+  });
+}
+
+/** 只改象限，避免为了移动任务把标题、标签、子任务全量重传。 */
+export async function setTaskQuadrant(
+  db: AppDatabase,
+  ctx: CommandContext,
+  taskId: string,
+  quadrant: Quadrant | null,
+): Promise<void> {
+  if (quadrant !== null && !isQuadrant(quadrant)) {
+    throw new Error('QUADRANT_INVALID');
+  }
+
+  await db.write(async (tx) => {
+    const task = await tx.get<{ id: string }>(
+      'SELECT id FROM task WHERE id = ? AND deleted_at IS NULL',
+      [taskId],
+    );
+    if (!task) throw new Error('TASK_NOT_FOUND');
+
+    await tx.exec(
+      `UPDATE task
+       SET quadrant = ?, updated_at = ?, updated_by = ?, rev = rev + 1
+       WHERE id = ?`,
+      [quadrant, ctx.now, ctx.deviceId, taskId],
+    );
+    await enqueue(tx, 'entity', `task:${taskId}`, ctx.now);
   });
 }
 
@@ -358,8 +398,9 @@ export async function completeTask(
     const beforeXP = await totalXP(tx);
     const levelBefore = levelFromTotalXP(beforeXP);
 
-    // 重复任务必须等到下一期，避免生成新实例后立刻反复完成刷经验
-    if (isRepeating && task.due_at !== null && task.due_at > ctx.now) {
+    // 日期表示「什么时候轮到你」：重复任务是本期开始日，一次性任务是可用日。
+    // 开始日按「天」判断，还没到那天就打勾会生成未来实例反复刷经验，统一拦下。
+    if (!isTaskStarted(task.due_at, ctx.now, ctx.tz)) {
       return {
         status: 'not_due' as const,
         xp: 0,
