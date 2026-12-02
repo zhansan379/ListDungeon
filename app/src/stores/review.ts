@@ -84,12 +84,9 @@ export const useReviewStore = defineStore('review', () => {
   const candidates = ref<NewCardCandidate[]>([]);
   const budget = ref<ReviewBudget>({
     newLimit: 10,
-    newAdded: 0,
     newLearned: 0,
     reviewLimit: 100,
     reviewed: 0,
-    newCountsInReview: true,
-    remainingNew: 10,
     remainingReviews: 100,
     dueCount: 0,
     newPoolCount: 0,
@@ -124,16 +121,11 @@ export const useReviewStore = defineStore('review', () => {
   const pendingNewInQueue = computed(
     () => queue.value.slice(index.value).filter((item) => item.isNew).length,
   );
-  /** 今日还能再加几张新卡：同时受新增额度和当天新学额度约束 */
+  /** 今日还能再加几张新卡：受当天新学额度约束 */
   const remainingSlots = computed(() =>
-    Math.min(
-      budget.value.remainingNew,
-      Math.max(
-        0,
-        budget.value.newLimit -
-          budget.value.newLearned -
-          pendingNewInQueue.value,
-      ),
+    Math.max(
+      0,
+      budget.value.newLimit - budget.value.newLearned - pendingNewInQueue.value,
     ),
   );
   /** 到期卡还在，但今天的复习额度已经用完 */

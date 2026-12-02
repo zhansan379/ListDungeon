@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import {
   readSettings,
   writeSettings,
+  REVIEW_PER_NEW,
   type AppSettings,
   type SettingKey,
   type SettingValue,
@@ -20,15 +21,13 @@ export const useSettingsStore = defineStore('settings', () => {
   const settings = ref<AppSettings>({
     dailyNewLimit: 10,
     reviewDailyLimit: 100,
-    newCountsInReviewLimit: true,
+    reviewLimitAuto: true,
     targetRetention: 0.9,
   });
   const loading = ref(false);
   const saving = ref(false);
   const error = ref('');
   const savedHint = ref('');
-  let loaded = false;
-  let refreshedAt = 0;
 
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -45,17 +44,12 @@ export const useSettingsStore = defineStore('settings', () => {
     return db.value;
   }
 
-  async function load(options: { skipIfFresh?: boolean } = {}): Promise<void> {
+  async function load(): Promise<void> {
     if (loading.value) return;
-    if (options.skipIfFresh && loaded && Date.now() - refreshedAt < 20_000) {
-      return;
-    }
     loading.value = true;
     error.value = '';
     try {
       settings.value = await readSettings(await ensureDb());
-      loaded = true;
-      refreshedAt = Date.now();
     } catch (errorValue) {
       error.value = messageOf(errorValue);
     } finally {
@@ -81,20 +75,36 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
+  function deriveReview(nextNew: number): number {
+    return nextNew * REVIEW_PER_NEW;
+  }
+
   function setDailyNewLimit(value: number): Promise<void> {
     const next = clamp(value, 0, 100);
-    return update({ new_card_daily_limit: next }, { dailyNewLimit: next });
+    const nextReview = settings.value.reviewLimitAuto
+      ? deriveReview(next)
+      : settings.value.reviewDailyLimit;
+    return update(
+      { new_card_daily_limit: next },
+      { dailyNewLimit: next, reviewDailyLimit: nextReview },
+    );
   }
 
   function setReviewDailyLimit(value: number): Promise<void> {
-    const next = clamp(value, 0, 500);
-    return update({ review_daily_limit: next }, { reviewDailyLimit: next });
+    const next = clamp(value, 0, 1000);
+    return update(
+      { review_daily_limit: next, review_limit_auto: false },
+      { reviewDailyLimit: next, reviewLimitAuto: false },
+    );
   }
 
-  function setNewCountsInReviewLimit(value: boolean): Promise<void> {
+  function setReviewLimitAuto(value: boolean): Promise<void> {
+    const next = value
+      ? deriveReview(settings.value.dailyNewLimit)
+      : settings.value.reviewDailyLimit;
     return update(
-      { new_card_counts_in_review_limit: value },
-      { newCountsInReviewLimit: value },
+      { review_limit_auto: value },
+      { reviewLimitAuto: value, reviewDailyLimit: next },
     );
   }
 
@@ -113,7 +123,7 @@ export const useSettingsStore = defineStore('settings', () => {
     load,
     setDailyNewLimit,
     setReviewDailyLimit,
-    setNewCountsInReviewLimit,
+    setReviewLimitAuto,
     setTargetRetention,
   };
 });

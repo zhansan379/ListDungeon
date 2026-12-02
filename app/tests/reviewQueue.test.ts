@@ -113,9 +113,9 @@ describe('getReviewQueue', () => {
     expect(nextDay.filter((item) => item.isNew)).toHaveLength(10);
   });
 
-  it('stops due cards at the daily review limit', async () => {
+  it('stops due cards at the derived review limit', async () => {
     const { db, deck } = await setupDeck();
-    const cards = await addCards(db, deck.id, 5);
+    const cards = await addCards(db, deck.id, 12);
     // 昨天首学并拖到 10 分钟后到期，今天只做复习
     const yesterday = T0 - DAY;
     for (const card of cards) {
@@ -124,36 +124,35 @@ describe('getReviewQueue', () => {
         rating: 'again',
       });
     }
-    await writeSettings(db, { review_daily_limit: 2 });
+    // 每天新学 1 张 → 复习上限自动 = 10 张
+    await writeSettings(db, { new_card_daily_limit: 1 });
 
     const queue = await getReviewQueue(db, { now: T0, today: TODAY });
 
-    expect(queue).toHaveLength(2);
+    expect(queue).toHaveLength(10);
     expect(queue.every((item) => !item.isNew)).toBe(true);
   });
 
-  it('counts new cards against the review budget only when enabled', async () => {
+  it('lets due cards use the review budget before new cards', async () => {
     const { db, deck } = await setupDeck();
-    const cards = await addCards(db, deck.id, 3);
-    for (const card of cards) {
+    const dueCards = await addCards(db, deck.id, 10);
+    const newCards = await addCards(db, deck.id, 2);
+    for (const card of newCards) {
       await setCardStudyPool(db, ctxAt(), card.id, true);
     }
-    await writeSettings(db, {
-      new_card_daily_limit: 3,
-      review_daily_limit: 1,
-      new_card_counts_in_review_limit: true,
-    });
-    await recordReview(db, ctxAt(T0), {
-      cardId: cards[0]?.id ?? '',
-      rating: 'good',
-    });
+    const yesterday = T0 - DAY;
+    for (const card of dueCards) {
+      await recordReview(db, ctxAt(yesterday), {
+        cardId: card.id,
+        rating: 'again',
+      });
+    }
+    await writeSettings(db, { new_card_daily_limit: 1 });
 
-    const enabled = await getReviewQueue(db, { now: T0, today: TODAY });
-    expect(enabled).toHaveLength(0);
+    const queue = await getReviewQueue(db, { now: T0, today: TODAY });
 
-    await writeSettings(db, { new_card_counts_in_review_limit: false });
-    const disabled = await getReviewQueue(db, { now: T0, today: TODAY });
-    expect(disabled).toHaveLength(2);
+    expect(queue.filter((item) => !item.isNew)).toHaveLength(10);
+    expect(queue.filter((item) => item.isNew)).toHaveLength(0);
   });
 
   it('filters due cards by deck', async () => {
@@ -219,7 +218,7 @@ describe('getReviewQueue', () => {
 });
 
 describe('getReviewBudget', () => {
-  it('counts pool additions, first studies and due reviews separately', async () => {
+  it('derives the review limit and counts first studies separately', async () => {
     const { db, deck } = await setupDeck();
     const [first, second] = await addCards(db, deck.id, 2);
 
@@ -227,9 +226,10 @@ describe('getReviewBudget', () => {
     await setCardStudyPool(db, ctxAt(), second?.id ?? '', true);
 
     let budget = await getReviewBudget(db, { now: T0, today: TODAY });
-    expect(budget.newAdded).toBe(2);
-    expect(budget.remainingNew).toBe(budget.newLimit - 2);
     expect(budget.newLearned).toBe(0);
+    expect(budget.newPoolCount).toBe(2);
+    // 复习上限默认跟随：新学 10 → 复习 100
+    expect(budget.reviewLimit).toBe(budget.newLimit * 10);
 
     await recordReview(db, ctxAt(T0), {
       cardId: first?.id ?? '',
@@ -243,8 +243,7 @@ describe('getReviewBudget', () => {
     budget = await getReviewBudget(db, { now: T0, today: TODAY });
     expect(budget.newLearned).toBe(2);
     expect(budget.reviewed).toBe(0);
-    // 学习不改变新增额度
-    expect(budget.remainingNew).toBe(budget.newLimit - 2);
+    expect(budget.remainingReviews).toBe(budget.reviewLimit - 2);
 
     const nextDay = T0 + DAY;
     await recordReview(db, ctxAt(nextDay), {
@@ -256,7 +255,6 @@ describe('getReviewBudget', () => {
       now: nextDay,
       today: '2026-11-30',
     });
-    expect(budget.newAdded).toBe(0);
     expect(budget.newLearned).toBe(0);
     expect(budget.reviewed).toBe(1);
   });
@@ -278,23 +276,26 @@ describe('getReviewBudget', () => {
       deckId: deck.id,
     });
     expect(budget.dueCount).toBe(1);
-    expect(budget.remainingNew).toBeGreaterThan(0);
+    expect(budget.newPoolCount).toBe(0);
   });
 });
 
 describe('getStudyQuota', () => {
-  it('counts cards added today and releases them when removed', async () => {
+  it('counts first studies, not pool additions', async () => {
     const { db, deck } = await setupDeck();
     const [first] = await addCards(db, deck.id, 1);
 
     await setCardStudyPool(db, ctxAt(), first?.id ?? '', true);
     let quota = await getStudyQuota(db, TODAY);
-    expect(quota.used).toBe(1);
+    expect(quota.used).toBe(0);
     expect(quota.limit).toBe(10);
 
-    await setCardStudyPool(db, ctxAt(), first?.id ?? '', false);
+    await recordReview(db, ctxAt(T0), {
+      cardId: first?.id ?? '',
+      rating: 'good',
+    });
     quota = await getStudyQuota(db, TODAY);
-    expect(quota.used).toBe(0);
+    expect(quota.used).toBe(1);
   });
 });
 

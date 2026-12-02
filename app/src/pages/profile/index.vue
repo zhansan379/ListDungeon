@@ -65,11 +65,9 @@ const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
 const showPlanHelp = ref(false);
 const planReady = ref(false);
 const plan = reactive({
-  newAdded: 0,
   newLearned: 0,
-  newLimit: 10,
   reviewed: 0,
-  reviewLimit: 100,
+  newPoolCount: 0,
 });
 const limitDialog = ref<'' | 'new' | 'review'>('');
 const limitDialogValue = computed(() =>
@@ -78,32 +76,29 @@ const limitDialogValue = computed(() =>
     : settings.value.dailyNewLimit,
 );
 
+const newPresets = [
+  { value: 5, label: '轻松' },
+  { value: 10, label: '标准' },
+  { value: 20, label: '冲刺' },
+];
+
 const planUsage = computed(() => {
-  const review =
-    settings.value.newCountsInReviewLimit && plan.newLearned > 0
-      ? `今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}（含新学 ${plan.newLearned}）`
-      : `今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`;
-  return [
-    `今日加池 ${plan.newAdded}/${settings.value.dailyNewLimit}`,
-    `今日新学 ${plan.newLearned}/${settings.value.dailyNewLimit}`,
-    review,
-  ].join(' · ');
+  const parts = [
+    `今日 新学 ${plan.newLearned}/${settings.value.dailyNewLimit}`,
+    `复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
+  ];
+  if (plan.newPoolCount > 0) parts.push(`排队 ${plan.newPoolCount}`);
+  return parts.join(' · ');
 });
 
 const dailyHelp = computed(
   () =>
-    `每天最多新增 ${settings.value.dailyNewLimit} 张新卡：加进学习卡池就占额度，队列每天也最多放 ${settings.value.dailyNewLimit} 张新卡出来学。前一天没学完的顺延，不会叠加。`,
+    `每天最多学 ${settings.value.dailyNewLimit} 张新卡。没学完的顺延到后面，不会因为积压翻倍；把卡加入学习不限额，只是排进待学队列。`,
 );
 
 const reviewHelp = computed(
   () =>
-    `每天最多复习 ${settings.value.reviewDailyLimit} 张到期卡。到期卡超过上限时，剩下的留到明天。`,
-);
-
-const newCountsHelp = computed(() =>
-  settings.value.newCountsInReviewLimit
-    ? '已开启：新卡也占用每日复习额度，复习额度用完当天就不再学新卡。'
-    : '已关闭：新卡和复习各用各的额度，互不影响。',
+    `每天先复习到期的卡，再学新卡。复习上限默认是 ${settings.value.dailyNewLimit} × 10 = ${settings.value.dailyNewLimit * 10}，到期多的时候新卡自动让路；可以在下面手动改。`,
 );
 
 async function refreshPlan(): Promise<void> {
@@ -114,11 +109,9 @@ async function refreshPlan(): Promise<void> {
       now,
       today: localDate(now, getTimeZone()),
     });
-    plan.newAdded = budget.newAdded;
     plan.newLearned = budget.newLearned;
-    plan.newLimit = budget.newLimit;
     plan.reviewed = budget.reviewed;
-    plan.reviewLimit = budget.reviewLimit;
+    plan.newPoolCount = budget.newPoolCount;
     planReady.value = true;
   } catch {
     // 提示行取数失败时不显示，不影响设置本身
@@ -139,10 +132,12 @@ function saveLimit(value: number): void {
   limitDialog.value = '';
 }
 
-function toggleNewInReview(): void {
-  void settingsStore.setNewCountsInReviewLimit(
-    !settings.value.newCountsInReviewLimit,
-  );
+function setDailyPreset(value: number): void {
+  void settingsStore.setDailyNewLimit(value);
+}
+
+function resetReviewLimit(): void {
+  void settingsStore.setReviewLimitAuto(true);
 }
 
 function setRetention(value: number): void {
@@ -321,33 +316,43 @@ onShow(() => {
       </view>
 
       <view class="setting-row" @click="openLimit('new')">
-        <text class="setting-label">每日新增上限（卡/天）</text>
+        <text class="setting-label">每天新学（张/天）</text>
         <view class="setting-value">
           <text class="setting-number">{{ settings.dailyNewLimit }}</text>
           <text class="setting-chevron">›</text>
         </view>
       </view>
 
-      <view class="setting-row" @click="openLimit('review')">
-        <text class="setting-label">每日复习上限（卡/天）</text>
-        <view class="setting-value">
-          <text class="setting-number">{{ settings.reviewDailyLimit }}</text>
-          <text class="setting-chevron">›</text>
-        </view>
-      </view>
-
-      <view class="setting-row">
-        <text class="setting-label">新学受复习上限影响</text>
+      <view class="retention-row preset-row">
         <view
-          class="toggle"
-          :class="{ 'is-on': settings.newCountsInReviewLimit }"
-          @click="toggleNewInReview"
+          v-for="preset in newPresets"
+          :key="preset.value"
+          class="retention-chip"
+          :class="{ 'is-active': settings.dailyNewLimit === preset.value }"
+          @click="setDailyPreset(preset.value)"
         >
-          <view class="toggle-knob" />
+          <text class="retention-label"
+            >{{ preset.label }} {{ preset.value }}</text
+          >
         </view>
       </view>
 
       <text v-if="planReady" class="plan-usage">{{ planUsage }}</text>
+
+      <view class="setting-row" @click="openLimit('review')">
+        <text class="setting-label">每日复习上限</text>
+        <view class="setting-value">
+          <text v-if="settings.reviewLimitAuto" class="setting-tag">自动</text>
+          <text class="setting-number">{{ settings.reviewDailyLimit }}</text>
+          <text class="setting-chevron">›</text>
+        </view>
+      </view>
+      <text
+        v-if="!settings.reviewLimitAuto"
+        class="setting-reset"
+        @click="resetReviewLimit"
+        >恢复自动</text
+      >
 
       <view class="setting-block">
         <text class="setting-label">目标保留率</text>
@@ -454,16 +459,12 @@ onShow(() => {
       @close="showPlanHelp = false"
     >
       <view class="plan-help-block">
-        <text class="plan-help-term">每日新增上限</text>
+        <text class="plan-help-term">每天新学</text>
         <text class="plan-help-text">{{ dailyHelp }}</text>
       </view>
       <view class="plan-help-block">
-        <text class="plan-help-term">每日复习上限</text>
+        <text class="plan-help-term">复习优先</text>
         <text class="plan-help-text">{{ reviewHelp }}</text>
-      </view>
-      <view class="plan-help-block">
-        <text class="plan-help-term">新学受复习上限影响</text>
-        <text class="plan-help-text">{{ newCountsHelp }}</text>
       </view>
     </InfoSheet>
 
@@ -471,7 +472,7 @@ onShow(() => {
       :visible="limitDialog !== ''"
       :title="limitDialog === 'review' ? '每日复习上限' : '每日新增上限'"
       :value="limitDialogValue"
-      :max="limitDialog === 'review' ? 500 : 100"
+      :max="limitDialog === 'review' ? 1000 : 100"
       unit="卡/天"
       @close="limitDialog = ''"
       @confirm="saveLimit"
@@ -571,6 +572,26 @@ onShow(() => {
   align-items: center;
 }
 
+.setting-tag {
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: var(--ld-fs-micro);
+  color: var(--ld-muted);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: 999px;
+}
+
+.setting-reset {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-accent-deep);
+}
+
+.preset-row {
+  margin-top: 8px;
+}
+
 .setting-number {
   font-size: var(--ld-fs-body);
   font-weight: 700;
@@ -582,35 +603,6 @@ onShow(() => {
   font-size: var(--ld-fs-body);
   line-height: 1;
   color: var(--ld-muted);
-}
-
-.toggle {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  background-color: var(--ld-line);
-  border-radius: 999px;
-  transition: background-color 0.18s ease;
-}
-
-.toggle.is-on {
-  background-color: var(--ld-accent);
-}
-
-.toggle-knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  background-color: var(--ld-surface);
-  border-radius: 999px;
-  box-shadow: 0 1px 2px var(--ld-shadow);
-  transition: transform 0.18s ease;
-}
-
-.toggle.is-on .toggle-knob {
-  transform: translateX(18px);
 }
 
 .setting-error {

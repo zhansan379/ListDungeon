@@ -6,7 +6,6 @@ import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
-import QuotaDialog from '@/components/pixel/QuotaDialog.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -22,14 +21,10 @@ import {
 import {
   getCardDetail,
   getDeck,
-  getStudyQuota,
   type CardDetail,
-  type StudyQuota,
 } from '@/data/services/skillService';
-import { localDate } from '@/domain/time';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
-import { getTimeZone } from '@/platform/device';
 import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
@@ -46,8 +41,6 @@ const deckName = ref('');
 const revealed = ref(false);
 const loading = ref(true);
 const error = ref('');
-const quota = ref<StudyQuota>({ limit: 10, used: 0 });
-const showOverModal = ref(false);
 const showCardMenu = ref(false);
 
 const {
@@ -103,7 +96,6 @@ async function load(): Promise<void> {
       const deck = await getDeck(db, card.card.deck_id);
       deckName.value = deck?.name ?? '';
     }
-    quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
   } catch (errorValue) {
     error.value = messageOf(errorValue);
   } finally {
@@ -111,29 +103,18 @@ async function load(): Promise<void> {
   }
 }
 
-async function addToStudy(force = false): Promise<void> {
+async function addToStudy(): Promise<void> {
   if (!detail.value || isSelected.value || adding.value) return;
 
   adding.value = true;
   try {
     const db = await getDatabase();
-    // 设置里可能刚改过，先取一次最新额度再判断
-    quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
-    if (quota.value.limit <= 0) {
-      uni.showToast({ title: '每日新增上限为 0', icon: 'none' });
-      return;
-    }
-    if (!force && quota.value.used >= quota.value.limit) {
-      showOverModal.value = true;
-      return;
-    }
     await setCardStudyPool(
       db,
       makeCommandContext(),
       detail.value.card.id,
       true,
     );
-    showOverModal.value = false;
     await load();
     uni.showToast({ title: '已加入学习', icon: 'none' });
   } catch (errorValue) {
@@ -141,12 +122,6 @@ async function addToStudy(force = false): Promise<void> {
   } finally {
     adding.value = false;
   }
-}
-
-function adjustQuota(): void {
-  showOverModal.value = false;
-  uni.setStorageSync('listdungeon.focusStudyPlan', '1');
-  uni.switchTab({ url: '/pages/profile/index' });
 }
 
 function openBuiltinExisting(): void {
@@ -336,12 +311,9 @@ onShow(() => {
         <view class="preview-mark" :class="{ 'is-selected': isSelected }">
           <text v-if="isSelected" class="preview-mark-check">✓</text>
         </view>
-        <text class="preview-quota"
-          >今日新增 {{ quota.used }}/{{ quota.limit }}</text
-        >
         <view
           class="preview-add"
-          :class="{ 'is-disabled': isSelected || adding || quota.limit <= 0 }"
+          :class="{ 'is-disabled': isSelected || adding }"
           @click="addToStudy()"
         >
           {{ isSelected ? '已加入学习' : '加入学习' }}
@@ -383,16 +355,6 @@ onShow(() => {
       :items="cardMenuItems"
       @select="onCardMenuSelect"
       @close="showCardMenu = false"
-    />
-
-    <QuotaDialog
-      :visible="showOverModal"
-      :remaining="Math.max(0, quota.limit - quota.used)"
-      :over="1"
-      :daily="quota.limit"
-      @close="showOverModal = false"
-      @confirm="addToStudy(true)"
-      @adjust="adjustQuota"
     />
   </view>
 </template>
@@ -534,6 +496,7 @@ onShow(() => {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  margin-left: auto;
   height: 38px;
   padding: 0 16px;
   font-size: var(--ld-fs-body-sm);

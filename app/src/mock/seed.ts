@@ -568,7 +568,7 @@ async function seedMockData(db: AppDatabase): Promise<void> {
     // 设置、待同步队列 -----------------------------------------------------
     await upsertMeta(tx, 'new_card_daily_limit', '12');
     await upsertMeta(tx, 'review_daily_limit', '100');
-    await upsertMeta(tx, 'new_card_counts_in_review_limit', '1');
+    await upsertMeta(tx, 'review_limit_auto', '1');
     await upsertMeta(tx, 'target_retention', '0.9');
 
     const outboxRows = [

@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -313,6 +313,17 @@ export async function migrate(raw: RawSql): Promise<void> {
     );
     await writeVersion(raw, 15);
   }
+
+  if (current < 16) {
+    // v16：复习上限改为默认跟随「每天新学」自动计算（×10），删除已废弃的开关。
+    await raw.exec(
+      `INSERT OR IGNORE INTO meta(key, value) VALUES ('review_limit_auto', '1')`,
+    );
+    await raw.exec(
+      `DELETE FROM meta WHERE key = 'new_card_counts_in_review_limit'`,
+    );
+    await writeVersion(raw, 16);
+  }
 }
 
 export async function seed(
@@ -325,7 +336,7 @@ export async function seed(
        ('app_version', ?),
        ('new_card_daily_limit', '10'),
        ('review_daily_limit', '100'),
-       ('new_card_counts_in_review_limit', '1'),
+       ('review_limit_auto', '1'),
        ('target_retention', '0.90')`,
     [options.deviceId, options.appVersion],
   );

@@ -8,31 +8,35 @@ import { openTestDb } from './helpers/testDb';
 describe('settings', () => {
   it('returns defaults for a fresh database', async () => {
     const { db } = await openTestDb();
-    const settings = await readSettings(db);
 
-    expect(settings).toEqual({
+    expect(await readSettings(db)).toEqual({
       dailyNewLimit: 10,
       reviewDailyLimit: 100,
-      newCountsInReviewLimit: true,
+      reviewLimitAuto: true,
       targetRetention: 0.9,
     });
   });
 
-  it('writes learning plan settings', async () => {
+  it('derives the review limit from new cards until overridden', async () => {
     const { db } = await openTestDb();
 
-    await writeSettings(db, {
-      new_card_daily_limit: 12,
-      review_daily_limit: 150,
-      new_card_counts_in_review_limit: false,
-      target_retention: 0.85,
+    await writeSettings(db, { new_card_daily_limit: 12 });
+    expect(await readSettings(db)).toEqual({
+      dailyNewLimit: 12,
+      reviewDailyLimit: 120,
+      reviewLimitAuto: true,
+      targetRetention: 0.9,
     });
 
+    await writeSettings(db, {
+      review_daily_limit: 150,
+      review_limit_auto: false,
+    });
     expect(await readSettings(db)).toEqual({
       dailyNewLimit: 12,
       reviewDailyLimit: 150,
-      newCountsInReviewLimit: false,
-      targetRetention: 0.85,
+      reviewLimitAuto: false,
+      targetRetention: 0.9,
     });
   });
 });

@@ -1,22 +1,25 @@
 import type { AppDatabase } from '../sqlite/appDatabase';
 
 export interface AppSettings {
-  /** 每日新增上限（卡/天） */
+  /** 每天新学上限（卡/天） */
   dailyNewLimit: number;
-  /** 每日复习上限（卡/天） */
+  /** 每日复习上限；自动模式下等于 新学 × 10 */
   reviewDailyLimit: number;
-  /** 新学是否计入每日复习上限 */
-  newCountsInReviewLimit: boolean;
+  /** 复习上限是否跟随新学自动计算 */
+  reviewLimitAuto: boolean;
   targetRetention: number;
 }
 
 export type SettingKey =
   | 'new_card_daily_limit'
   | 'review_daily_limit'
-  | 'new_card_counts_in_review_limit'
+  | 'review_limit_auto'
   | 'target_retention';
 
 export type SettingValue = number | boolean;
+
+/** 自动复习上限的倍数：参考产品建议 10 张新卡对应 100 张复习。 */
+export const REVIEW_PER_NEW = 10;
 
 /** 四个设置一次读完，避免每次 onShow 四次 SQL 往返。 */
 export async function readSettings(db: AppDatabase): Promise<AppSettings> {
@@ -26,7 +29,7 @@ export async function readSettings(db: AppDatabase): Promise<AppSettings> {
       [
         'new_card_daily_limit',
         'review_daily_limit',
-        'new_card_counts_in_review_limit',
+        'review_limit_auto',
         'target_retention',
       ],
     );
@@ -42,10 +45,15 @@ export async function readSettings(db: AppDatabase): Promise<AppSettings> {
       return value === '1' || value === 'true';
     };
 
+    const dailyNewLimit = number('new_card_daily_limit', 10);
+    const reviewLimitAuto = flag('review_limit_auto', true);
+
     return {
-      dailyNewLimit: number('new_card_daily_limit', 10),
-      reviewDailyLimit: number('review_daily_limit', 100),
-      newCountsInReviewLimit: flag('new_card_counts_in_review_limit', true),
+      dailyNewLimit,
+      reviewLimitAuto,
+      reviewDailyLimit: reviewLimitAuto
+        ? dailyNewLimit * REVIEW_PER_NEW
+        : number('review_daily_limit', 100),
       targetRetention: number('target_retention', 0.9),
     };
   });

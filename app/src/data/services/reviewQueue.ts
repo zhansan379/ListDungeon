@@ -2,6 +2,7 @@ import type { CardRow, MemoryStateRow } from '../rows';
 import type { RawSql } from '../driver';
 import type { AppDatabase } from '../sqlite/appDatabase';
 import { getMetaNumber } from '../commands/common';
+import { REVIEW_PER_NEW } from './settingsService';
 
 export interface ReviewQueueItem {
   card: CardRow;
@@ -24,20 +25,14 @@ export interface ReviewQueueOptions {
 }
 
 export interface ReviewBudget {
-  /** 每日新增上限：每天最多把多少张卡加入学习卡池 */
+  /** 每天新学上限 */
   newLimit: number;
-  /** 今日已加入学习卡池的卡数 */
-  newAdded: number;
-  /** 今日已首学的卡数，用于判断新学是否占用复习额度 */
+  /** 今日已首学的卡数 */
   newLearned: number;
-  /** 每日复习上限 */
+  /** 每日复习上限（自动模式下 = 新学 × 10） */
   reviewLimit: number;
   /** 今日已复习的到期卡数（按卡去重，不含今天首次学习的卡） */
   reviewed: number;
-  /** 新学是否计入每日复习上限 */
-  newCountsInReview: boolean;
-  /** 今日还能加入几张新卡 */
-  remainingNew: number;
   /** 今日还能复习几张到期卡 */
   remainingReviews: number;
   /** 学习卡池里已到期的卡数，不受上限截断 */
@@ -48,28 +43,19 @@ export interface ReviewBudget {
 
 /**
  * 今日额度：
- * - 新增按「今天加入学习卡池的卡」统计，加入即占额度，移出学习会释放；
+ * - 新学按「今天首次学习的卡」统计，每天最多 newLimit 张，积压不叠加；
  * - 复习按「今天复习过的到期卡」去重统计，首次学习的卡不算复习；
- * - 开启「新学受复习上限影响」时，今天首学的新卡也消耗复习额度。
+ * - 固定复习优先：新学也占用复习额度，到期多了新卡自动让路。
  */
 async function computeBudget(
   tx: RawSql,
   options: ReviewQueueOptions,
 ): Promise<ReviewBudget> {
   const newLimit = await getMetaNumber(tx, 'new_card_daily_limit', 10);
-  const reviewLimit = await getMetaNumber(tx, 'review_daily_limit', 100);
-  const newCountsInReview =
-    (await getMetaNumber(tx, 'new_card_counts_in_review_limit', 1)) !== 0;
-
-  const added = await tx.get<{ n: number }>(
-    `SELECT COUNT(*) AS n
-     FROM memory_state m
-     JOIN card c ON c.id = m.card_id
-     WHERE c.deleted_at IS NULL
-       AND m.in_study_pool = 1
-       AND m.study_added_local_date = ?`,
-    [options.today],
-  );
+  const reviewAuto = (await getMetaNumber(tx, 'review_limit_auto', 1)) !== 0;
+  const reviewLimit = reviewAuto
+    ? newLimit * REVIEW_PER_NEW
+    : await getMetaNumber(tx, 'review_daily_limit', 100);
 
   const learned = await tx.get<{ n: number }>(
     `SELECT COUNT(*) AS n
@@ -115,19 +101,15 @@ async function computeBudget(
     deckParams,
   );
 
-  const newAdded = Number(added?.n ?? 0);
   const newLearned = Number(learned?.n ?? 0);
   const reviewedToday = Number(reviewed?.n ?? 0);
-  const reviewUsed = reviewedToday + (newCountsInReview ? newLearned : 0);
+  const reviewUsed = reviewedToday + newLearned;
 
   return {
     newLimit,
-    newAdded,
     newLearned,
     reviewLimit,
     reviewed: reviewedToday,
-    newCountsInReview,
-    remainingNew: Math.max(0, newLimit - newAdded),
     remainingReviews: Math.max(0, reviewLimit - reviewUsed),
     dueCount: Number(due?.n ?? 0),
     newPoolCount: Number(poolNew?.n ?? 0),
@@ -142,10 +124,9 @@ export async function getReviewBudget(
 }
 
 /**
- * 到期卡优先，剩余额度补入已加入学习卡池的未学卡。
- * 未学卡由用户在技能系的选卡页手动加入，手动加入受每日新增上限约束；
- * 每天从池子里最多放「每日新增上限」张新卡出来学，前一天没学完的顺延，
- * 不会因为积压而在第二天翻倍；开启开关时还要再受复习额度约束。
+ * 复习优先：到期卡先取，剩余额度补入池内未学卡。
+ * 每天最多学「每天新学」张新卡，前一天没学完的顺延、不叠加；
+ * 新学也占用复习额度，到期多时新卡自动让路。
  */
 export async function getReviewQueue(
   db: AppDatabase,
@@ -154,7 +135,7 @@ export async function getReviewQueue(
   return db.read(async (tx) => {
     const budget = await computeBudget(tx, options);
     const dueTake = Math.min(budget.dueCount, budget.remainingReviews);
-    /** 今天还能学几张新卡：每天最多新增上限张，学过的算已用，积压不叠加 */
+    /** 今天还能学几张新卡：每天最多 newLimit 张，积压不叠加 */
     const newLearningRoom = Math.max(0, budget.newLimit - budget.newLearned);
     const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
     const deckParams = options.deckId ? [options.deckId] : [];
@@ -182,9 +163,7 @@ export async function getReviewQueue(
 
     const dueIds = due.map((row) => row.card_id);
     const reviewLeft = Math.max(0, budget.remainingReviews - dueIds.length);
-    const newTake = budget.newCountsInReview
-      ? Math.min(budget.newPoolCount, newLearningRoom, reviewLeft)
-      : Math.min(budget.newPoolCount, newLearningRoom);
+    const newTake = Math.min(budget.newPoolCount, newLearningRoom, reviewLeft);
 
     const fresh =
       newTake > 0
@@ -219,7 +198,7 @@ export async function getReviewQueue(
 /**
  * 选卡面板候选：未学、未到期的卡片。
  * 全局选卡时按技能系/章节分组，单技能系选卡时只返回该技能系。
- * 不限制 in_study_pool：选卡面板本身就是把新卡加入本轮学习的入口。
+ * 选卡只安排学习顺序，不设每日上限；每天真正学多少由队列决定。
  */
 export async function listNewCardCandidates(
   db: AppDatabase,
