@@ -675,6 +675,13 @@ onHide(() => {
             <view class="section-head">
               <text class="section-title">待完成</text>
               <view class="section-tail">
+                <view class="history-entry" @click="openHistory">
+                  <view class="history-entry-icon">
+                    <view class="history-entry-ring is-left" />
+                    <view class="history-entry-ring is-right" />
+                    <view class="history-entry-rule" />
+                  </view>
+                </view>
                 <view
                   v-if="quadrantEnabled"
                   class="quadrant-entry"
@@ -756,12 +763,6 @@ onHide(() => {
             <view class="section-head">
               <text class="section-title">已完成</text>
               <view class="section-tail">
-                <text
-                  v-if="olderDoneCount > 0"
-                  class="section-link"
-                  @click="openHistory"
-                  >更早 {{ olderDoneCount }} ›</text
-                >
                 <text
                   v-if="filteredRecentDone.length > 0"
                   class="section-count"
@@ -1164,9 +1165,48 @@ onHide(() => {
   margin-left: auto;
 }
 
-.section-link {
-  font-size: var(--ld-fs-note);
+/* 待完成标题栏：日历图标，进入已完成任务档案 */
+.history-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   color: var(--ld-accent);
+}
+
+.history-entry-icon {
+  position: relative;
+  width: 15px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.history-entry-ring {
+  position: absolute;
+  top: -3px;
+  width: 1.5px;
+  height: 4px;
+  background-color: currentColor;
+  border-radius: 1px;
+}
+
+.history-entry-ring.is-left {
+  left: 3px;
+}
+
+.history-entry-ring.is-right {
+  right: 3px;
+}
+
+.history-entry-rule {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background-color: currentColor;
 }
 
 /* 首页入口：2×2 四格图标，点击进入四象限页 */
