@@ -2,12 +2,9 @@
 import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
 import { onHide } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
-import ActionSheet from '@/components/pixel/ActionSheet.vue';
-import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import { useQuestStore } from '@/stores/quest';
-import { confirmModal } from '@/utils/confirm';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { vibrateShort } from '@/platform/feedback';
 import {
@@ -31,6 +28,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   showList: [];
   assign: [quadrant: Quadrant];
+  /** 任务操作交给页面根节点，避免固定在页面内被底栏盖住 */
+  menu: [task: TaskListItem];
 }>();
 
 /** 参考图顺序：上排 重要不紧急 / 重要且紧急，下排 不重要但紧急 / 不重要不紧急 */
@@ -98,12 +97,6 @@ const focusedGroup = computed(() =>
 
 function focusQuadrant(key: Quadrant): void {
   focusedQuadrant.value = focusedQuadrant.value === key ? null : key;
-}
-
-function openEdit(task: TaskListItem): void {
-  uni.navigateTo({
-    url: `/pages/quest/editor?mode=edit&id=${task.id}`,
-  });
 }
 
 function complete(task: TaskListItem): void {
@@ -355,51 +348,6 @@ function onTaskMouseDown(task: TaskListItem, event: MouseEvent): void {
 onHide(resetDrag);
 onBeforeUnmount(resetDrag);
 
-const taskSheetVisible = ref(false);
-const sheetTask = ref<TaskListItem | null>(null);
-
-const taskSheetItems = computed<ActionSheetItem[]>(() => {
-  const items: ActionSheetItem[] = QUADRANTS.map((meta) => ({
-    key: `move:${meta.key}`,
-    label: `移到 ${meta.label}`,
-  }));
-  items.push({ key: 'edit', label: '编辑任务', icon: 'edit' });
-  items.push({ key: 'delete', label: '删除任务', icon: 'trash', danger: true });
-  return items;
-});
-
-const taskSheetSelected = computed(() => {
-  const quadrant = parseQuadrant(sheetTask.value?.quadrant);
-  return quadrant ? `move:${quadrant}` : '';
-});
-
-function openTaskActions(task: TaskListItem): void {
-  sheetTask.value = task;
-  taskSheetVisible.value = true;
-}
-
-async function removeTask(task: TaskListItem): Promise<void> {
-  const confirmed = await confirmModal({
-    title: '删除任务',
-    content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
-    confirmText: '删除',
-  });
-  if (!confirmed) return;
-  await quest.removeTask(task.id);
-}
-
-function onTaskSheetSelect(key: string): void {
-  const task = sheetTask.value;
-  if (!task) return;
-  if (key.startsWith('move:')) {
-    void quest.setQuadrant(task.id, parseQuadrant(key.slice(5)));
-  } else if (key === 'edit') {
-    openEdit(task);
-  } else if (key === 'delete') {
-    void removeTask(task);
-  }
-}
-
 function openAssignSheet(quadrant: Quadrant): void {
   emit('assign', quadrant);
 }
@@ -488,7 +436,7 @@ function openAssignSheet(quadrant: Quadrant): void {
           :busy="busy"
           :show-quadrant="false"
           @click="complete(task)"
-          @menu="openTaskActions(task)"
+          @menu="emit('menu', task)"
           @step-toggle="quest.toggleStep"
         />
       </view>
@@ -503,14 +451,6 @@ function openAssignSheet(quadrant: Quadrant): void {
       <view class="quadrant-drag-check" />
       <text class="quadrant-drag-title">{{ dragTask.title }}</text>
     </view>
-
-    <ActionSheet
-      :visible="taskSheetVisible"
-      :items="taskSheetItems"
-      :selected-key="taskSheetSelected"
-      @select="onTaskSheetSelect"
-      @close="taskSheetVisible = false"
-    />
   </view>
 </template>
 

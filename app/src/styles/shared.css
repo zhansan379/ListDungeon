@@ -391,7 +391,9 @@
   animation: ld-page-in var(--ld-dur-move) var(--ld-ease-arrive) both;
 }
 
-/* 子页面（非 tab 页）从右侧轻推进入 */
+/* 子页面（非 tab 页）从右侧轻推进入。
+   不要用 fill-mode: both 保留结束帧：结束帧的 transform: none 会被动画计算成
+   matrix(1,0,0,1,0,0)，页面会成为 fixed 元素的包含块，抽屉会跑到页面底部。 */
 @keyframes ld-subpage-in {
   from {
     opacity: 0.7;
@@ -404,7 +406,7 @@
 }
 
 .ld-page:not(.has-tabbar):not(.has-fixed-bar) {
-  animation: ld-subpage-in 0.26s var(--ld-ease-arrive) both;
+  animation: ld-subpage-in 0.26s var(--ld-ease-arrive);
 }
 
 /* 有固定底栏的页面只用 opacity，避免 transform 成为 fixed 的包含块 */

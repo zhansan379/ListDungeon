@@ -667,6 +667,7 @@ onHide(() => {
           v-if="quadrantEnabled && quadrantView"
           :active-tags="activeTags"
           @assign="assignQuadrant = $event"
+          @menu="openTaskActions"
           @show-list="quadrantView = false"
         />
 
