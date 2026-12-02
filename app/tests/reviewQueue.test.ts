@@ -68,7 +68,7 @@ describe('getReviewQueue', () => {
     expect(queue[0]?.rewarded).toBe(true);
   });
 
-  it('serves every unlearned pool card when new cards are not capped', async () => {
+  it('serves pool cards within the daily new limit', async () => {
     const { db, deck } = await setupDeck();
     const cards = await addCards(db, deck.id, 5);
     for (const card of cards) {
@@ -79,6 +79,38 @@ describe('getReviewQueue', () => {
 
     expect(queue).toHaveLength(5);
     expect(queue.every((item) => item.isNew)).toBe(true);
+  });
+
+  it('issues at most the daily new limit even with a pool backlog', async () => {
+    const { db, deck } = await setupDeck();
+    const cards = await addCards(db, deck.id, 20);
+    for (const card of cards) {
+      await setCardStudyPool(db, ctxAt(), card.id, true);
+    }
+    await writeSettings(db, { new_card_daily_limit: 10 });
+
+    const firstDay = await getReviewQueue(db, { now: T0, today: TODAY });
+    expect(firstDay).toHaveLength(10);
+
+    // 当天学完这 10 张后，当天不再发放新卡
+    for (const item of firstDay) {
+      await recordReview(db, ctxAt(T0), {
+        cardId: item.card.id,
+        rating: 'good',
+      });
+    }
+    const sameDay = await getReviewQueue(db, {
+      now: T0 + 11 * MINUTE,
+      today: TODAY,
+    });
+    expect(sameDay).toHaveLength(0);
+
+    // 第二天仍只发放 10 张，积压不会叠加成 20
+    const nextDay = await getReviewQueue(db, {
+      now: T0 + DAY,
+      today: '2026-11-30',
+    });
+    expect(nextDay.filter((item) => item.isNew)).toHaveLength(10);
   });
 
   it('stops due cards at the daily review limit', async () => {

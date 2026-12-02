@@ -44,6 +44,7 @@ const {
   deckLevel,
   remainingSlots,
   limitReached,
+  newQuotaReached,
   stats,
   toast,
   levelUp,
@@ -323,13 +324,19 @@ onShow(() => {
 
     <view v-else-if="empty" class="panel">
       <text class="panel-title">{{
-        limitReached ? '今日复习已完成' : '今天没有待复习卡片'
+        limitReached
+          ? '今日复习已完成'
+          : newQuotaReached
+            ? '今日新卡已学满'
+            : '今天没有待复习卡片'
       }}</text>
       <text class="panel-text">
         {{
           limitReached
             ? '还有到期卡，明天继续；也可以到设置里调整每日复习上限。'
-            : '可以先回技能库添加几张，或者下一轮再继续。'
+            : newQuotaReached
+              ? '池里还有未学卡片，明天继续；也可以到设置里调整每日新增上限。'
+              : '可以先回技能库添加几张，或者下一轮再继续。'
         }}
       </text>
       <view class="empty-actions">

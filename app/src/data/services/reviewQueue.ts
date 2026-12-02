@@ -144,7 +144,8 @@ export async function getReviewBudget(
 /**
  * 到期卡优先，剩余额度补入已加入学习卡池的未学卡。
  * 未学卡由用户在技能系的选卡页手动加入，手动加入受每日新增上限约束；
- * 已经进池的未学卡由队列按复习额度（开启开关时）或全部放行。
+ * 每天从池子里最多放「每日新增上限」张新卡出来学，前一天没学完的顺延，
+ * 不会因为积压而在第二天翻倍；开启开关时还要再受复习额度约束。
  */
 export async function getReviewQueue(
   db: AppDatabase,
@@ -153,10 +154,14 @@ export async function getReviewQueue(
   return db.read(async (tx) => {
     const budget = await computeBudget(tx, options);
     const dueTake = Math.min(budget.dueCount, budget.remainingReviews);
+    /** 今天还能学几张新卡：每天最多新增上限张，学过的算已用，积压不叠加 */
+    const newLearningRoom = Math.max(0, budget.newLimit - budget.newLearned);
     const deckClause = options.deckId ? 'AND c.deck_id = ?' : '';
     const deckParams = options.deckId ? [options.deckId] : [];
 
-    if (dueTake <= 0 && budget.newPoolCount <= 0) return [];
+    if (dueTake <= 0 && (budget.newPoolCount <= 0 || newLearningRoom <= 0)) {
+      return [];
+    }
 
     const due =
       dueTake > 0
@@ -178,8 +183,8 @@ export async function getReviewQueue(
     const dueIds = due.map((row) => row.card_id);
     const reviewLeft = Math.max(0, budget.remainingReviews - dueIds.length);
     const newTake = budget.newCountsInReview
-      ? Math.min(budget.newPoolCount, reviewLeft)
-      : budget.newPoolCount;
+      ? Math.min(budget.newPoolCount, newLearningRoom, reviewLeft)
+      : Math.min(budget.newPoolCount, newLearningRoom);
 
     const fresh =
       newTake > 0

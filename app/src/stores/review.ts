@@ -120,11 +120,31 @@ export const useReviewStore = defineStore('review', () => {
     const item = current.value;
     return !!item && revealedCardId.value === item.card.id;
   });
-  /** 今日还能往池子里加几张新卡 */
-  const remainingSlots = computed(() => budget.value.remainingNew);
+  /** 队列里还没评分的新卡 */
+  const pendingNewInQueue = computed(
+    () => queue.value.slice(index.value).filter((item) => item.isNew).length,
+  );
+  /** 今日还能再加几张新卡：同时受新增额度和当天新学额度约束 */
+  const remainingSlots = computed(() =>
+    Math.min(
+      budget.value.remainingNew,
+      Math.max(
+        0,
+        budget.value.newLimit -
+          budget.value.newLearned -
+          pendingNewInQueue.value,
+      ),
+    ),
+  );
   /** 到期卡还在，但今天的复习额度已经用完 */
   const limitReached = computed(
     () => budget.value.dueCount > 0 && budget.value.remainingReviews <= 0,
+  );
+  /** 今天的新卡量学满了，池里还有没学的 */
+  const newQuotaReached = computed(
+    () =>
+      budget.value.newLimit - budget.value.newLearned <= 0 &&
+      budget.value.newPoolCount > 0,
   );
   const progressLabel = computed(() => {
     if (queue.value.length === 0) return '0 / 0';
@@ -411,6 +431,7 @@ export const useReviewStore = defineStore('review', () => {
     budget,
     remainingSlots,
     limitReached,
+    newQuotaReached,
     index,
     current,
     revealed,
