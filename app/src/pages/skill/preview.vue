@@ -119,6 +119,10 @@ async function addToStudy(force = false): Promise<void> {
     const db = await getDatabase();
     // 设置里可能刚改过，先取一次最新额度再判断
     quota.value = await getStudyQuota(db, localDate(Date.now(), getTimeZone()));
+    if (quota.value.limit <= 0) {
+      uni.showToast({ title: '每日新增上限为 0', icon: 'none' });
+      return;
+    }
     if (!force && quota.value.used >= quota.value.limit) {
       showOverModal.value = true;
       return;
@@ -337,7 +341,7 @@ onShow(() => {
         >
         <view
           class="preview-add"
-          :class="{ 'is-disabled': isSelected || adding }"
+          :class="{ 'is-disabled': isSelected || adding || quota.limit <= 0 }"
           @click="addToStudy()"
         >
           {{ isSelected ? '已加入学习' : '加入学习' }}
@@ -385,6 +389,7 @@ onShow(() => {
       :visible="showOverModal"
       :remaining="Math.max(0, quota.limit - quota.used)"
       :over="1"
+      :daily="quota.limit"
       @close="showOverModal = false"
       @confirm="addToStudy(true)"
       @adjust="adjustQuota"

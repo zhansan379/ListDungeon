@@ -267,6 +267,10 @@ async function fillPending(mode: 'order' | 'random'): Promise<void> {
 async function submitPending(): Promise<void> {
   if (pendingIds.value.length === 0 || busy.value) return;
   await refreshQuota();
+  if (quota.value.limit <= 0) {
+    uni.showToast({ title: '每日新增上限为 0', icon: 'none' });
+    return;
+  }
   if (overCount.value > 0) {
     showOverModal.value = true;
     return;
@@ -573,10 +577,10 @@ onShow(() => {
         }}</text>
       </view>
       <PixelButton
-        :disabled="pendingCount === 0 || busy"
+        :disabled="pendingCount === 0 || busy || quota.limit <= 0"
         block
         @click="submitPending"
-        >加入学习</PixelButton
+        >{{ quota.limit <= 0 ? '每日新增上限为 0' : '加入学习' }}</PixelButton
       >
     </view>
 
@@ -584,6 +588,7 @@ onShow(() => {
       :visible="showOverModal"
       :remaining="remaining"
       :over="overCount"
+      :daily="quota.limit"
       @close="showOverModal = false"
       @confirm="submitSelected"
       @adjust="adjustQuota"

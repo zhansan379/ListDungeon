@@ -66,6 +66,7 @@ const showPlanHelp = ref(false);
 const planReady = ref(false);
 const plan = reactive({
   newAdded: 0,
+  newLearned: 0,
   newLimit: 10,
   reviewed: 0,
   reviewLimit: 100,
@@ -77,10 +78,17 @@ const limitDialogValue = computed(() =>
     : settings.value.dailyNewLimit,
 );
 
-const planUsage = computed(
-  () =>
-    `今日新增 ${plan.newAdded}/${settings.value.dailyNewLimit} · 今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
-);
+const planUsage = computed(() => {
+  const review =
+    settings.value.newCountsInReviewLimit && plan.newLearned > 0
+      ? `今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}（含新学 ${plan.newLearned}）`
+      : `今日复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`;
+  return [
+    `今日加池 ${plan.newAdded}/${settings.value.dailyNewLimit}`,
+    `今日新学 ${plan.newLearned}/${settings.value.dailyNewLimit}`,
+    review,
+  ].join(' · ');
+});
 
 const dailyHelp = computed(
   () =>
@@ -107,6 +115,7 @@ async function refreshPlan(): Promise<void> {
       today: localDate(now, getTimeZone()),
     });
     plan.newAdded = budget.newAdded;
+    plan.newLearned = budget.newLearned;
     plan.newLimit = budget.newLimit;
     plan.reviewed = budget.reviewed;
     plan.reviewLimit = budget.reviewLimit;

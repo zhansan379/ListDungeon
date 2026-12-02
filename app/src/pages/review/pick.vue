@@ -12,7 +12,7 @@ import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 
 const theme = usePageTheme();
 const review = useReviewStore();
-const { candidates, remainingSlots, queue, deckName, deckId, error } =
+const { candidates, remainingSlots, budget, queue, deckName, deckId, error } =
   storeToRefs(review);
 
 const {
@@ -38,6 +38,8 @@ const showOverModal = ref(false);
 const overCount = computed(() =>
   Math.max(0, selectedIds.value.length - remainingSlots.value),
 );
+
+const addBlocked = computed(() => budget.value.newLimit <= 0);
 
 interface PickGroup {
   key: string;
@@ -117,6 +119,10 @@ async function joinSelected(): Promise<void> {
 
 function confirmPick(): void {
   if (submitting.value || selectedIds.value.length === 0) return;
+  if (addBlocked.value) {
+    uni.showToast({ title: '每日新增上限为 0', icon: 'none' });
+    return;
+  }
   if (overCount.value > 0) {
     showOverModal.value = true;
     return;
@@ -232,7 +238,7 @@ onLoad(() => {
         >
       </view>
       <PixelButton
-        :disabled="selectedIds.length === 0 || submitting"
+        :disabled="selectedIds.length === 0 || submitting || addBlocked"
         block
         @click="confirmPick"
         >加入本轮 · {{ selectedIds.length }} 张</PixelButton
@@ -243,6 +249,7 @@ onLoad(() => {
       :visible="showOverModal"
       :remaining="remainingSlots"
       :over="overCount"
+      :daily="budget.newLimit"
       @close="showOverModal = false"
       @confirm="joinSelected"
       @adjust="adjustQuota"

@@ -10,12 +10,15 @@ const props = withDefaults(
     remaining?: number;
     /** 本次会超出的张数 */
     over?: number;
+    /** 每天最多学几张新卡 */
+    daily?: number;
     /** 上限名称，用于标题和调整按钮 */
     label?: string;
   }>(),
   {
     remaining: 0,
     over: 0,
+    daily: 0,
     label: '每日新增',
   },
 );
@@ -26,10 +29,14 @@ const emit = defineEmits<{
   (event: 'adjust'): void;
 }>();
 
-const message = computed(
-  () =>
-    `今天还能加入 ${props.remaining} 张，本次会超出 ${props.over} 张。继续加入会让近期复习压力变大。`,
-);
+const message = computed(() => {
+  const head = `今天还能加入 ${props.remaining} 张，本次会超出 ${props.over} 张。`;
+  const tail =
+    props.daily > 0
+      ? `每天最多学 ${props.daily} 张新卡，超出的会顺延到后面。`
+      : '';
+  return `${head}${tail}`;
+});
 </script>
 
 <template>
