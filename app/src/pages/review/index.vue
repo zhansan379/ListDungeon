@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ReviewCardStack from '@/components/review/ReviewCardStack.vue';
@@ -29,6 +29,7 @@ const showDeckSwitch = ref(false);
 const showCardMenu = ref(false);
 const showRatingMenu = ref(false);
 const gestureLocked = ref(false);
+const cardStack = ref<{ cancelGesture: () => void } | null>(null);
 
 const {
   current,
@@ -260,17 +261,28 @@ function onKeydown(event: KeyboardEvent): void {
   // #endif
 }
 
-onMounted(() => {
-  // #ifdef H5
-  window.addEventListener('keydown', onKeydown);
-  // #endif
-});
+let keydownBound = false;
 
-onUnmounted(() => {
+/** H5 键盘快捷键只在本页可见时监听，避免进入卡片编辑页后仍抢空格/回车。 */
+function bindKeydown(): void {
   // #ifdef H5
-  window.removeEventListener('keydown', onKeydown);
+  if (keydownBound || typeof window === 'undefined') return;
+  window.addEventListener('keydown', onKeydown);
+  keydownBound = true;
   // #endif
-});
+}
+
+function unbindKeydown(): void {
+  // #ifdef H5
+  if (!keydownBound || typeof window === 'undefined') return;
+  window.removeEventListener('keydown', onKeydown);
+  keydownBound = false;
+  // #endif
+}
+
+onMounted(bindKeydown);
+
+onUnmounted(unbindKeydown);
 
 onLoad((options) => {
   const deckId =
@@ -284,7 +296,14 @@ onLoad((options) => {
 });
 
 onShow(() => {
+  bindKeydown();
   void refreshCurrentCard();
+});
+
+onHide(() => {
+  unbindKeydown();
+  // 页面被盖住/切后台时取消悬而未决的长按拖拽
+  cardStack.value?.cancelGesture();
 });
 </script>
 
@@ -420,6 +439,7 @@ onShow(() => {
 
       <template v-if="reviewMode === 'gesture'">
         <ReviewCardStack
+          ref="cardStack"
           :current="current"
           :next="nextCard"
           :revealed="revealed"

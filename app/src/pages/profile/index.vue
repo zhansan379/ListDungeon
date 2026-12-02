@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { onHide, onShow } from '@dcloudio/uni-app';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import InfoSheet from '@/components/pixel/InfoSheet.vue';
 import NumberDialog from '@/components/pixel/NumberDialog.vue';
@@ -269,6 +269,14 @@ async function importBackup(): Promise<void> {
 }
 
 let refreshedAt = 0;
+let focusScrollTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearFocusScrollTimer(): void {
+  if (focusScrollTimer) {
+    clearTimeout(focusScrollTimer);
+    focusScrollTimer = undefined;
+  }
+}
 
 function refreshOverview(): void {
   refreshedAt = Date.now();
@@ -291,7 +299,9 @@ onShow(() => {
   if (!fresh) refreshOverview();
   if (uni.getStorageSync('listdungeon.focusStudyPlan')) {
     uni.removeStorageSync('listdungeon.focusStudyPlan');
-    setTimeout(() => {
+    clearFocusScrollTimer();
+    focusScrollTimer = setTimeout(() => {
+      focusScrollTimer = undefined;
       uni.pageScrollTo({
         selector: '.study-plan-panel',
         duration: 260,
@@ -300,6 +310,10 @@ onShow(() => {
     }, 120);
   }
 });
+
+onHide(clearFocusScrollTimer);
+
+onUnmounted(clearFocusScrollTimer);
 </script>
 
 <template>

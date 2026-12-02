@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -68,6 +68,10 @@ const lastDragAt = ref(0);
 let dragCardRects = new Map<string, { top: number; bottom: number }>();
 let dragTimer: ReturnType<typeof setTimeout> | undefined;
 let dragStart = { x: 0, y: 0 };
+/** 页面是否可见；离开页面后禁止再进入拖拽 */
+let pageVisible = false;
+/** 每次拖拽/取消递增，用于作废还在等测高结果的启动流程 */
+let dragSession = 0;
 
 const sections = computed<EditorSection[]>(() => {
   const result: EditorSection[] = chapters.value.map((chapter) => ({
@@ -293,6 +297,24 @@ function clearDragTimer(): void {
   }
 }
 
+/**
+ * 清掉所有拖拽状态。离开页面时必须调用：
+ * 点击卡片会 navigateTo，部分 WebView 不会再派发 touchend，
+ * 残留的长按定时器会在页面隐藏后启动拖拽，返回时看到幽灵拖拽态。
+ */
+function resetDragState(): void {
+  dragSession += 1;
+  clearDragTimer();
+  removeWindowListeners();
+  draggingCard.value = null;
+  dragArmed.value = false;
+  dragTargetKey.value = '';
+  dragInsertIndex.value = 0;
+  dragInsertY.value = 0;
+  dragCardRects = new Map();
+  dragSections.value = [];
+}
+
 function measureLayout(): Promise<void> {
   return new Promise((resolve) => {
     const query = uni.createSelectorQuery();
@@ -327,12 +349,21 @@ function measureLayout(): Promise<void> {
 }
 
 async function startDrag(item: CardWithState, clientY: number): Promise<void> {
-  if (draggingCard.value) return;
+  if (draggingCard.value || !pageVisible) return;
+  const current = ++dragSession;
   draggingCard.value = item;
   dragArmed.value = true;
   dragY.value = clientY;
   vibrateShort();
   await measureLayout();
+  // 测高期间页面已离开或本次启动已作废：不要留下拖拽态
+  if (current !== dragSession || !pageVisible) {
+    if (draggingCard.value?.card.id === item.card.id) {
+      draggingCard.value = null;
+      dragArmed.value = false;
+    }
+    return;
+  }
   if (draggingCard.value?.card.id === item.card.id) {
     updateDragTarget(clientY);
   }
@@ -388,7 +419,7 @@ function updateDragTarget(clientY: number): void {
 }
 
 function scheduleDrag(item: CardWithState, event: any): void {
-  if (draggingCard.value) return;
+  if (draggingCard.value || !pageVisible) return;
   const point = pointXY(event);
   dragStart = point;
   clearDragTimer();
@@ -435,6 +466,10 @@ function removeWindowListeners(): void {
 }
 
 function onDragMove(event: any): void {
+  if (!pageVisible) {
+    clearDragTimer();
+    return;
+  }
   if (!draggingCard.value) {
     if (dragTimer) {
       const point = pointXY(event);
@@ -498,7 +533,10 @@ async function moveCard(
 }
 
 function onCardClick(item: CardWithState): void {
-  if (Date.now() - lastDragAt.value < 500) return;
+  if (draggingCard.value || Date.now() - lastDragAt.value < 500) return;
+  // 点击即离开页面，先清掉长按定时器，避免 touchend 丢失后自动进入拖拽
+  clearDragTimer();
+  removeWindowListeners();
   uni.navigateTo({ url: `/pages/skill/card-edit?id=${item.card.id}` });
 }
 
@@ -509,12 +547,18 @@ onLoad((options) => {
 });
 
 onShow(() => {
+  pageVisible = true;
   if (deckId.value) void skill.loadDeck(deckId.value);
 });
 
+onHide(() => {
+  pageVisible = false;
+  resetDragState();
+});
+
 onUnmounted(() => {
-  clearDragTimer();
-  removeWindowListeners();
+  pageVisible = false;
+  resetDragState();
   (uni as any).offKeyboardHeightChange?.(onKeyboardHeightChange);
 });
 </script>

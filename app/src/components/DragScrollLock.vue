@@ -44,6 +44,13 @@ export default {
       capture: true,
     });
   },
+  beforeUnmount() {
+    if (!this.handler) return;
+    document.removeEventListener('touchmove', this.handler, {
+      capture: true,
+    });
+    this.handler = null;
+  },
   methods: {
     onActiveChange(value) {
       this.locked = Boolean(value);

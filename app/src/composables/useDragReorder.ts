@@ -1,4 +1,5 @@
-import { computed, getCurrentInstance, ref } from 'vue';
+import { computed, getCurrentInstance, onUnmounted, ref } from 'vue';
+import { onHide, onShow } from '@dcloudio/uni-app';
 import { vibrateShort } from '@/platform/feedback';
 
 export interface DragReorderOptions {
@@ -80,12 +81,25 @@ export function useDragReorder(options: DragReorderOptions) {
   let touchTimer: ReturnType<typeof setTimeout> | undefined;
   let touchStart = { x: 0, y: 0 };
   let lastTouchAt = 0;
+  /** 页面切走后禁止再启动拖拽，避免点击跳转时 touchend 丢失留下幽灵拖拽 */
+  let pageHidden = false;
 
   function cancelTouchTimer(): void {
     if (touchTimer) {
       clearTimeout(touchTimer);
       touchTimer = undefined;
     }
+  }
+
+  /** 离开页面/卸载时清空待触发的长按与正在进行的拖拽 */
+  function cancelGesture(): void {
+    session += 1;
+    cancelTouchTimer();
+    cancelMouse();
+    armed.value = false;
+    draggingId.value = '';
+    shiftY.value = 0;
+    order.value = null;
   }
 
   function measure(): Promise<any[] | null> {
@@ -115,7 +129,7 @@ export function useDragReorder(options: DragReorderOptions) {
   }
 
   async function start(id: string, clientY: number): Promise<void> {
-    if (draggingId.value) return;
+    if (draggingId.value || pageHidden) return;
     const ids = options.ids();
     if (ids.length < 2 || !ids.includes(id)) return;
 
@@ -227,7 +241,7 @@ export function useDragReorder(options: DragReorderOptions) {
 
   function onTouchStart(id: string, event: any): void {
     lastTouchAt = Date.now();
-    if (draggingId.value || armed.value || touchTimer) return;
+    if (pageHidden || draggingId.value || armed.value || touchTimer) return;
     const point = pointXY(event);
     touchStart = point;
     // 必须原地按住超过 touchPressMs 才进入拖拽；手指移动超过抖动范围就取消，
@@ -309,7 +323,7 @@ export function useDragReorder(options: DragReorderOptions) {
 
   function onMouseDown(id: string, event: MouseEvent): void {
     // #ifdef H5
-    if (draggingId.value || typeof window === 'undefined') return;
+    if (pageHidden || draggingId.value || typeof window === 'undefined') return;
     // 触摸后浏览器合成的 mouse 事件不要再次触发长按
     if (Date.now() - lastTouchAt < 800) return;
     cancelMouse();
@@ -324,6 +338,17 @@ export function useDragReorder(options: DragReorderOptions) {
     }, options.pressMs ?? 280);
     // #endif
   }
+
+  // 点击行跳转时 WebView 可能收不到 touchend，长按定时器会在页面隐藏后触发；
+  // 页面隐藏/卸载时必须主动清掉，否则返回时列表会停在幽灵拖拽态。
+  onShow(() => {
+    pageHidden = false;
+  });
+  onHide(() => {
+    pageHidden = true;
+    cancelGesture();
+  });
+  onUnmounted(cancelGesture);
 
   return {
     draggingId,

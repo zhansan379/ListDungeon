@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { onPageScroll, onShow } from '@dcloudio/uni-app';
+import { onHide, onPageScroll, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -221,20 +221,78 @@ function onDomScroll(): void {
   applyScroll(top);
 }
 
+// #ifdef H5
+let domScrollBound = false;
+let heroVisible = false;
+let syncScrollFrame: number | null = null;
+
+function bindDomScroll(): void {
+  heroVisible = true;
+  if (!domScrollBound && typeof document !== 'undefined') {
+    document.addEventListener('scroll', onDomScroll, true);
+    domScrollBound = true;
+  }
+  // 切回本页时读一次当前文档滚动位置，等 DOM 显示完成后再对齐头图。
+  if (syncScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(syncScrollFrame);
+  }
+  if (typeof requestAnimationFrame === 'function') {
+    syncScrollFrame = requestAnimationFrame(() => {
+      syncScrollFrame = null;
+      if (heroVisible) onDomScroll();
+    });
+  } else {
+    onDomScroll();
+  }
+}
+
+function unbindDomScroll(): void {
+  heroVisible = false;
+  if (syncScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(syncScrollFrame);
+  }
+  syncScrollFrame = null;
+  if (!domScrollBound || typeof document === 'undefined') return;
+  document.removeEventListener('scroll', onDomScroll, true);
+  domScrollBound = false;
+}
+// #endif
+
 onMounted(() => {
   // #ifdef H5
-  document.addEventListener('scroll', onDomScroll, true);
+  bindDomScroll();
   // #endif
 });
 
+/** 隐藏页面时收起下拉/吸附与所有滚动定时器，避免在后台改滚动位置或回来时头图卡住。 */
+function resetHeroGesture(): void {
+  touchActive = false;
+  pulling.value = false;
+  releasing.value = false;
+  pull.value = 0;
+  snapping.value = false;
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = undefined;
+  }
+  if (releaseTimer) {
+    clearTimeout(releaseTimer);
+    releaseTimer = undefined;
+  }
+  if (snapTimer) {
+    clearTimeout(snapTimer);
+    snapTimer = undefined;
+  }
+  cancelScrollFrame();
+  rawScrollTop = scrollTop.value;
+  pendingScrollTop = rawScrollTop;
+}
+
 onUnmounted(() => {
   // #ifdef H5
-  document.removeEventListener('scroll', onDomScroll, true);
+  unbindDomScroll();
   // #endif
-  if (idleTimer) clearTimeout(idleTimer);
-  if (snapTimer) clearTimeout(snapTimer);
-  if (releaseTimer) clearTimeout(releaseTimer);
-  cancelScrollFrame();
+  resetHeroGesture();
 });
 const {
   tasks,
@@ -483,6 +541,16 @@ onShow(() => {
   const switched = tabNav.show('quest');
   rollMotto();
   void quest.init({ skipIfFresh: switched });
+  // #ifdef H5
+  bindDomScroll();
+  // #endif
+});
+
+onHide(() => {
+  resetHeroGesture();
+  // #ifdef H5
+  unbindDomScroll();
+  // #endif
 });
 </script>
 

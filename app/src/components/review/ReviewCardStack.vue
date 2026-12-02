@@ -408,6 +408,8 @@ function clearExitTimers(): void {
 }
 
 function resetAfterAdvance(): void {
+  clearPressTimer();
+  gesture = null;
   clearExitTimers();
   phase.value = 'idle';
   dragX.value = 0;
@@ -487,6 +489,29 @@ function onTouchCancel(): void {
   if (gesture?.armed) springBack();
   gesture = null;
 }
+
+/**
+ * 页面隐藏/切后台时取消尚未成立的拖拽：
+ * 长按定时器会在后台把卡片切到 drag 并锁死滚动，返回时就成了幽灵拖拽态。
+ * 已经在飞出的卡片（exit）不打断，等评分定时器照常落库。
+ */
+function cancelPendingGesture(): void {
+  clearPressTimer();
+  gesture = null;
+  if (phase.value === 'spring') clearSpringTimer();
+  if (phase.value === 'drag' || phase.value === 'spring') {
+    phase.value = 'idle';
+    dragX.value = 0;
+    dragY.value = 0;
+    locked.value = false;
+  }
+  // #ifdef H5
+  window.removeEventListener('mousemove', onWindowMouseMove);
+  window.removeEventListener('mouseup', onWindowMouseUp);
+  // #endif
+}
+
+defineExpose({ cancelGesture: cancelPendingGesture });
 
 function onMouseDown(event: MouseEvent): void {
   // #ifdef H5
