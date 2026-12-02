@@ -125,6 +125,7 @@ const MOVE_SLOP = 10;
 let cellRects: CellRect[] = [];
 let dragSession = 0;
 let lastDragAt = 0;
+let lastDragTaskId = '';
 
 let touchTimer: ReturnType<typeof setTimeout> | undefined;
 let touchStart = { x: 0, y: 0 };
@@ -216,6 +217,9 @@ async function beginDrag(
   dragPoint.value = point;
   dragOver.value = null;
   dragArmed.value = true;
+  // 从长按确认开始就标记，避免测距期间松手后合成 click。
+  lastDragAt = Date.now();
+  lastDragTaskId = task.id;
   vibrateShort();
 
   const rects = await measureCells();
@@ -249,15 +253,17 @@ function finishDrag(): void {
   const from = dragFrom.value;
   const shouldMove = Boolean(task && target && target !== from);
 
+  // 只要发生过拖拽，无论是否换象限，都抑制松手后的合成 click。
+  lastDragAt = Date.now();
   resetDrag();
   if (!shouldMove || !task || !target) return;
 
-  lastDragAt = Date.now();
   void quest.setQuadrant(task.id, target);
 }
 
 function onTaskClick(task: TaskListItem): void {
-  if (dragArmed.value || dragActive.value || Date.now() - lastDragAt < 500) {
+  if (dragArmed.value || dragActive.value) return;
+  if (Date.now() - lastDragAt < 800 && task.id === lastDragTaskId) {
     return;
   }
   complete(task);
@@ -289,13 +295,19 @@ function onTaskTouchMove(event: any): void {
   if (dx * dx + dy * dy > MOVE_SLOP * MOVE_SLOP) cancelTouchTimer();
 }
 
-function onTaskTouchEnd(): void {
+function onTaskTouchEnd(event?: any): void {
   cancelTouchTimer();
   if (dragActive.value) {
+    // 阻止触摸端在 touchend 后合成 click。
+    event?.preventDefault?.();
     finishDrag();
     return;
   }
-  if (dragArmed.value) resetDrag();
+  if (dragArmed.value) {
+    event?.preventDefault?.();
+    lastDragAt = Date.now();
+    resetDrag();
+  }
 }
 
 function onWindowMouseMove(event: MouseEvent): void {
@@ -312,6 +324,11 @@ function onWindowMouseMove(event: MouseEvent): void {
 function onWindowMouseUp(): void {
   if (dragActive.value) {
     finishDrag();
+    return;
+  }
+  if (dragArmed.value) {
+    lastDragAt = Date.now();
+    resetDrag();
     return;
   }
   cancelMouseTimer();
