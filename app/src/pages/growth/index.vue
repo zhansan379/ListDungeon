@@ -2,13 +2,13 @@
 import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
+import ActivityCalendar from '@/components/ActivityCalendar.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelProgress from '@/components/pixel/PixelProgress.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useGrowthStore } from '@/stores/growth';
 import { useTabNavStore } from '@/stores/tabNav';
-import type { DailyStat } from '@/domain/types';
 
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
@@ -56,39 +56,11 @@ const sourceRows = computed(() => {
   return rows;
 });
 
-const last7 = computed(() => data.value?.days.slice(-7) ?? []);
-
-const trendMax = computed(() =>
-  Math.max(1, ...last7.value.map((day) => Math.max(0, day.xpGained))),
-);
-
-const masteryMax = computed(() => Math.max(1, ...(data.value?.mastery ?? [0])));
-
-const masteryLabels = ['新卡', '≤3 天', '≤7 天', '≤14 天', '≤30 天', '30 天+'];
-
 const isNewUser = computed(
   () =>
     (data.value?.level.totalValidXP ?? 0) === 0 &&
     (data.value?.activeDays ?? 0) === 0,
 );
-
-function trendHeight(day: DailyStat): number {
-  return Math.max(
-    0,
-    Math.round((Math.max(0, day.xpGained) / trendMax.value) * 56),
-  );
-}
-
-function masteryPercent(count: number): number {
-  return Math.round((count / masteryMax.value) * 100);
-}
-
-function heatClass(day: DailyStat): Record<string, boolean> {
-  return {
-    'is-active': day.active,
-    'is-strong': day.xpGained >= 40,
-  };
-}
 
 function goQuest(): void {
   uni.switchTab({ url: '/pages/quest/index' });
@@ -102,9 +74,8 @@ onShow(() => {
 
 <template>
   <view class="ld-page growth-page has-tabbar" :class="theme.themeClass">
-    <text class="ld-eyebrow">GROWTH / 最近 30 天</text>
+    <text class="ld-eyebrow">GROWTH</text>
     <text class="ld-title">成长</text>
-    <text class="ld-sub">等级是积累刻度，不提供数值加成。</text>
 
     <view v-if="loading && !data" class="empty">正在读取成长记录…</view>
 
@@ -134,21 +105,6 @@ onShow(() => {
             累计 {{ data.level.totalValidXP }} XP · 连续 {{ data.streak }} 天
           </text>
           <text class="hud-meta-text">今日 {{ data.today.xpGained }} XP</text>
-        </view>
-      </view>
-
-      <view class="stat-grid">
-        <view class="stat">
-          <text class="stat-num">{{ data.activeDays }}</text>
-          <text class="stat-label">活跃天数</text>
-        </view>
-        <view class="stat">
-          <text class="stat-num">{{ data.totalUpgrades }}</text>
-          <text class="stat-label">升级次数</text>
-        </view>
-        <view class="stat">
-          <text class="stat-num">{{ data.dueToday }}</text>
-          <text class="stat-label">今日到期</text>
         </view>
       </view>
 
@@ -184,60 +140,10 @@ onShow(() => {
 
       <view class="section">
         <view class="section-head">
-          <text class="section-title">最近 30 天</text>
-          <text class="section-hint">深色 = 40+ XP</text>
+          <text class="section-title">活跃日历</text>
+          <text class="section-hint">最近 3 个月</text>
         </view>
-        <view class="heatmap">
-          <view
-            v-for="day in data.days"
-            :key="day.localDate"
-            class="heat-cell"
-            :class="heatClass(day)"
-          />
-        </view>
-        <text class="heat-caption">
-          今日到期 {{ data.dueToday }} 张 · 未来 7 天 {{ data.dueNext7 }} 张
-        </text>
-      </view>
-
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">最近 7 天 XP</text>
-          <text class="section-hint">每日净得</text>
-        </view>
-        <view class="trend">
-          <view v-for="day in last7" :key="day.localDate" class="trend-item">
-            <view class="trend-track">
-              <view
-                class="trend-bar"
-                :class="{ 'is-active': day.xpGained > 0 }"
-                :style="{ height: `${trendHeight(day)}px` }"
-              />
-            </view>
-            <text class="trend-label">{{ day.localDate.slice(5) }}</text>
-          </view>
-        </view>
-      </view>
-
-      <view class="section">
-        <view class="section-head">
-          <text class="section-title">技能掌握</text>
-          <text class="section-hint">卡片数</text>
-        </view>
-        <view
-          v-for="(count, level) in data.mastery"
-          :key="level"
-          class="mastery-row"
-        >
-          <text class="mastery-label">{{ masteryLabels[level] }}</text>
-          <view class="mastery-track">
-            <view
-              class="mastery-fill"
-              :style="{ width: `${masteryPercent(count)}%` }"
-            />
-          </view>
-          <text class="mastery-count">{{ count }}</text>
-        </view>
+        <ActivityCalendar :days="data.days" :today="data.today.localDate" />
       </view>
 
       <text class="ld-footer">做完有经验，记住有成长</text>
@@ -267,11 +173,6 @@ onShow(() => {
 .hud-meta-text {
   font-size: var(--ld-fs-note);
   color: var(--ld-text-soft);
-}
-
-.stat-grid {
-  display: flex;
-  margin-top: 14px;
 }
 
 .panel {
@@ -357,103 +258,5 @@ onShow(() => {
 
 .is-other {
   background-color: var(--ld-danger-text);
-}
-
-.heatmap {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-
-.heat-cell {
-  width: 15%;
-  height: 24px;
-  margin: 0 0.8% 5px;
-  background-color: var(--ld-track);
-  border: 1px solid var(--ld-line);
-}
-
-.heat-cell.is-active {
-  background-color: var(--ld-accent-strong);
-  border-color: var(--ld-accent);
-}
-
-.heat-cell.is-strong {
-  background-color: var(--ld-accent-dark);
-  border-color: var(--ld-accent-deep);
-}
-
-.heat-caption {
-  display: block;
-  margin-top: 4px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-muted);
-}
-
-.trend {
-  display: flex;
-  align-items: flex-end;
-  margin-top: 10px;
-}
-
-.trend-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.trend-track {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  width: 100%;
-  height: 60px;
-}
-
-.trend-bar {
-  width: 58%;
-  background-color: var(--ld-line);
-}
-
-.trend-bar.is-active {
-  background-color: var(--ld-accent);
-}
-
-.trend-label {
-  margin-top: 4px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-muted);
-}
-
-.mastery-row {
-  display: flex;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.mastery-label {
-  width: 46px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-text-soft);
-}
-
-.mastery-track {
-  flex: 1;
-  height: 10px;
-  background-color: var(--ld-track);
-  border: 1px solid var(--ld-line);
-}
-
-.mastery-fill {
-  height: 100%;
-  background-color: var(--ld-accent-2);
-}
-
-.mastery-count {
-  width: 32px;
-  text-align: right;
-  font-size: var(--ld-fs-note);
-  color: var(--ld-ink);
 }
 </style>

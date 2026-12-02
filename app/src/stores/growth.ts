@@ -35,7 +35,8 @@ export const useGrowthStore = defineStore('growth', () => {
       data.value = await readGrowth(db.value, {
         today: localDate(now, getTimeZone()),
         now,
-        days: 30,
+        // 成长页的活跃日历按月展示最近 3 个月，最多 93 天，留一点余量。
+        days: 100,
       });
       loaded = true;
       refreshedAt = Date.now();

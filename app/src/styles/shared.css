@@ -254,34 +254,6 @@
   color: var(--ld-ink);
 }
 
-.stat {
-  flex: 1;
-  margin-right: 8px;
-  padding: 10px 0;
-  text-align: center;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.stat:last-child {
-  margin-right: 0;
-}
-
-.stat-num {
-  display: block;
-  font-size: var(--ld-fs-number);
-  font-weight: 700;
-  color: var(--ld-ink);
-}
-
-.stat-label {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-text-soft);
-}
-
 .hud {
   margin-top: 16px;
   padding: 14px;

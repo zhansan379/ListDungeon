@@ -24,6 +24,13 @@ body,
   --ld-line: #d8cfc0;
   --ld-track: #e3dccd;
   --ld-bevel-dark: #d8cfc0;
+  /* 活跃日历：0=无经验，1..4 依次加深 */
+  --ld-cal-0: #e7e0d1;
+  --ld-cal-1: #cfd9c5;
+  --ld-cal-2: #a9bc9d;
+  --ld-cal-3: #7f9673;
+  --ld-cal-4: #566b4d;
+  --ld-cal-radius: 2px;
   /* 主色 */
   --ld-accent: #6b7f63;
   --ld-accent-strong: #9aae8f;
@@ -123,6 +130,13 @@ body,
   --ld-track: #eceafc;
   --ld-bevel-dark: transparent;
   --ld-bevel-light: transparent;
+  /* 活跃日历：0=无经验，1..4 依次加深 */
+  --ld-cal-0: #eceafc;
+  --ld-cal-1: #d3d9ff;
+  --ld-cal-2: #aab4fd;
+  --ld-cal-3: #7c8bff;
+  --ld-cal-4: #4357f8;
+  --ld-cal-radius: 5px;
   --ld-accent: #4357f8;
   --ld-accent-strong: #7c8bff;
   --ld-accent-dark: #2f3fd8;
@@ -204,8 +218,7 @@ body,
 .theme-adaptly.ld-page .panel,
 .theme-adaptly.ld-page .card-panel,
 .theme-adaptly.ld-page .deck-card,
-.theme-adaptly.ld-page .summary-item,
-.theme-adaptly.ld-page .stat {
+.theme-adaptly.ld-page .summary-item {
   background-image:
     radial-gradient(
       circle at 108% -12%,
@@ -438,7 +451,6 @@ body,
 }
 
 /* 晴空主题：主卡片白色，次要信息块淡紫（参考图的面积比例） */
-.theme-adaptly.ld-page .stat,
 .theme-adaptly.ld-page .summary-item,
 .theme-adaptly.ld-page .chapter-chip:not(.is-active),
 .theme-adaptly.ld-page .filter-chip:not(.is-active),
