@@ -567,10 +567,8 @@ onMounted(() => {
 
     <view class="review-card review-card-third" :style="behindSecondStyle" />
     <view class="review-card review-card-next" :style="behindStyle">
-      <view v-if="next" class="review-card-next-body">
-        <text class="review-card-next-kicker">下一张</text>
+      <view v-if="next && nextQuestionHtml" class="review-card-next-body">
         <rich-text
-          v-if="nextQuestionHtml"
           class="review-card-next-question"
           :nodes="nextQuestionHtml"
         />
@@ -615,6 +613,7 @@ onMounted(() => {
             :front="current.card.front"
             :back="current.card.back"
             :revealed="revealed"
+            hide-choice-footer
             external-viewer
             @reveal="emit('reveal')"
             @preview="onPreview"
@@ -668,19 +667,11 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.review-card-next-kicker {
-  display: block;
-  font-size: var(--ld-fs-micro);
-  letter-spacing: 1px;
-  color: var(--ld-muted);
-}
-
 .review-card-next-question {
   display: block;
-  margin-top: 9px;
   overflow: hidden;
   font-size: var(--ld-fs-section);
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.7;
   color: var(--ld-ink);
   word-break: break-word;

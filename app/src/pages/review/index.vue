@@ -430,6 +430,7 @@ onShow(() => {
             :front="current.card.front"
             :back="current.card.back"
             :revealed="revealed"
+            hide-choice-footer
             @reveal="review.reveal()"
           />
         </view>
