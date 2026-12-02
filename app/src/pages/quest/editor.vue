@@ -24,7 +24,12 @@ import {
   parseTaskTags,
 } from '@/domain/taskMeta';
 import type { Difficulty } from '@/domain/types';
-import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
+import {
+  QUADRANTS,
+  parseQuadrant,
+  quadrantMeta,
+  type Quadrant,
+} from '@/domain/quadrant';
 import {
   REPEAT_LABELS,
   dayOfMonth,
@@ -109,13 +114,28 @@ const repeatModes: RepeatMode[] = [
 
 const reminderLabels = [
   '不提醒',
-  '今日晚些时候 12:00',
+  '10 分钟后',
+  '半小时后',
+  '一小时后',
   '明天 09:00',
-  '下周 09:00',
   '选择日期和时间',
 ];
 
 const remindSheetVisible = ref(false);
+const quadrantSheetVisible = ref(false);
+
+const quadrantItems = computed<ActionSheetItem[]>(() => [
+  ...QUADRANTS.map((item) => ({ key: item.key, label: item.label })),
+  { key: 'none', label: '未分类' },
+]);
+
+const quadrantLabel = computed(
+  () => quadrantMeta(quadrant.value)?.label ?? '未分类',
+);
+
+function selectQuadrant(key: string): void {
+  quadrant.value = key === 'none' ? null : parseQuadrant(key);
+}
 
 const remindItems: ActionSheetItem[] = reminderLabels.map((label, index) => ({
   key: String(index),
@@ -182,11 +202,14 @@ function openRangePicker(): void {
   calendarRef.value?.open();
 }
 
-function onRangeConfirm(dates: string[]): void {
-  if (!Array.isArray(dates) || dates.length < 2) return;
-  const sorted = [...dates].sort();
-  rangeStart.value = sorted[0] ?? '';
-  rangeEnd.value = sorted[sorted.length - 1] ?? '';
+function onRangeConfirm(event: {
+  range?: { before?: string; after?: string };
+}): void {
+  const start = event?.range?.before ?? '';
+  const end = event?.range?.after ?? '';
+  if (!start || !end) return;
+  rangeStart.value = start <= end ? start : end;
+  rangeEnd.value = start <= end ? end : start;
   syncRepeatRule();
 }
 
@@ -194,10 +217,10 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-function todayAt(hour: number): number {
-  const date = new Date();
-  date.setHours(hour, 0, 0, 0);
-  if (date.getTime() <= Date.now()) date.setDate(date.getDate() + 1);
+/** 相对当前时间的提醒，秒级归零到下一分钟，避免出现「10 分钟后 14:23:47」这类时间。 */
+function inMinutes(minutes: number): number {
+  const date = new Date(Date.now() + minutes * 60_000);
+  date.setSeconds(0, 0);
   return date.getTime();
 }
 
@@ -287,18 +310,22 @@ function onRemindSelect(key: string): void {
       showCustomRemind.value = false;
       break;
     case 1:
-      remindAt.value = todayAt(12);
+      remindAt.value = inMinutes(10);
       showCustomRemind.value = false;
       break;
     case 2:
-      remindAt.value = dayAt(1, 9);
+      remindAt.value = inMinutes(30);
       showCustomRemind.value = false;
       break;
     case 3:
-      remindAt.value = dayAt(7, 9);
+      remindAt.value = inMinutes(60);
       showCustomRemind.value = false;
       break;
     case 4:
+      remindAt.value = dayAt(1, 9);
+      showCustomRemind.value = false;
+      break;
+    case 5:
       openCustomReminder();
       break;
     default:
@@ -639,7 +666,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <view class="ld-page editor-page" :class="theme.themeClass">
+  <view class="ld-page editor-page has-fixed-bar" :class="theme.themeClass">
     <view class="ld-appbar">
       <text class="ld-appbar-action is-quiet" @click="goBack">取消</text>
       <text class="ld-appbar-title">{{
@@ -853,23 +880,14 @@ onUnmounted(() => {
       </view>
 
       <view v-if="questView.quadrantEnabled" class="form-section">
-        <view class="field-head">
-          <text class="field-label is-inline">四象限</text>
-          <text v-if="quadrant" class="field-count" @click="quadrant = null"
-            >清除</text
-          >
-        </view>
-        <view class="quadrant-grid">
-          <view
-            v-for="item in QUADRANTS"
-            :key="item.key"
-            class="quadrant-option"
-            :class="[`is-${item.key}`, { 'is-active': quadrant === item.key }]"
-            @click="quadrant = quadrant === item.key ? null : item.key"
-          >
-            <text class="quadrant-option-label">{{ item.label }}</text>
-            <text class="quadrant-option-action">{{ item.action }}</text>
-          </view>
+        <text class="field-label">四象限</text>
+        <view
+          class="form-pill"
+          :class="{ 'is-empty': !quadrant }"
+          @click="quadrantSheetVisible = true"
+        >
+          <text class="pill-text">{{ quadrantLabel }}</text>
+          <text class="pill-arrow">›</text>
         </view>
       </view>
 
@@ -952,16 +970,23 @@ onUnmounted(() => {
       @close="remindSheetVisible = false"
     />
 
-    <uv-calendar
+    <ActionSheet
+      :visible="quadrantSheetVisible"
+      :items="quadrantItems"
+      :selected-key="quadrant ?? 'none'"
+      @select="selectQuadrant"
+      @close="quadrantSheetVisible = false"
+    />
+
+    <uv-calendars
       ref="calendarRef"
       mode="range"
-      :default-date="calendarDefault"
+      :date="calendarDefault"
+      :clear-date="false"
       :allow-same-day="true"
-      :show-mark="false"
+      :show-month="false"
       start-text="开始"
       end-text="结束"
-      confirm-text="确定"
-      :month-num="12"
       @confirm="onRangeConfirm"
     />
   </view>
@@ -1397,55 +1422,5 @@ onUnmounted(() => {
   margin-top: 8px;
   font-size: var(--ld-fs-note);
   color: var(--ld-danger-text);
-}
-
-.quadrant-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.quadrant-option {
-  padding: 9px 10px;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-left: 4px solid var(--q-color);
-  border-radius: var(--ld-radius);
-}
-
-.quadrant-option.is-q1 {
-  --q-color: var(--ld-q1);
-}
-
-.quadrant-option.is-q2 {
-  --q-color: var(--ld-q2);
-}
-
-.quadrant-option.is-q3 {
-  --q-color: var(--ld-q3);
-}
-
-.quadrant-option.is-q4 {
-  --q-color: var(--ld-q4);
-}
-
-.quadrant-option.is-active {
-  background-color: var(--ld-surface);
-  box-shadow: inset 0 0 0 2px var(--q-color);
-}
-
-.quadrant-option-label {
-  display: block;
-  font-size: var(--ld-fs-body-sm);
-  line-height: 1.3;
-  color: var(--ld-ink);
-}
-
-.quadrant-option-action {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--ld-fs-micro);
-  line-height: 1.3;
-  color: var(--ld-muted);
 }
 </style>
