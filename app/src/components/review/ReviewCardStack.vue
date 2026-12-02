@@ -14,6 +14,7 @@ import ImageViewer from '@/components/flash/ImageViewer.vue';
 import type { ReviewQueueItem } from '@/data/services/reviewQueue';
 import type { Rating } from '@/domain/types';
 import { vibrateShort } from '@/platform/feedback';
+import { parseFlashcard } from '@/utils/flashcardMarkdown';
 import {
   SWIPE_AXIS_SLOP,
   actionForSwipe,
@@ -106,6 +107,19 @@ const progress = computed(() => {
 });
 
 const rotation = computed(() => swipeRotation(dragX.value, stackWidth.value));
+
+/**
+ * 补位卡只渲染题目，不碰答案和图片。
+ * 评分落库期间 current 还没切，先让用户立刻看到下一张的问题；
+ * 等 store advance 后完整卡片会无缝盖上来。
+ */
+const nextQuestionHtml = computed(() => {
+  const front = (props.next?.card.front ?? '')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .trim();
+  if (!front) return '';
+  return parseFlashcard(front, '').questionHtml;
+});
 
 const mainStyle = computed(() => {
   if (phase.value === 'exit') {
@@ -555,6 +569,11 @@ onMounted(() => {
     <view class="review-card review-card-next" :style="behindStyle">
       <view v-if="next" class="review-card-next-body">
         <text class="review-card-next-kicker">下一张</text>
+        <rich-text
+          v-if="nextQuestionHtml"
+          class="review-card-next-question"
+          :nodes="nextQuestionHtml"
+        />
       </view>
     </view>
 
@@ -654,6 +673,18 @@ onMounted(() => {
   font-size: var(--ld-fs-micro);
   letter-spacing: 1px;
   color: var(--ld-muted);
+}
+
+.review-card-next-question {
+  display: block;
+  margin-top: 9px;
+  overflow: hidden;
+  font-size: var(--ld-fs-section);
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--ld-ink);
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .review-card-main {
