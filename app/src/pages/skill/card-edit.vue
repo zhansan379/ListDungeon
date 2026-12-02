@@ -44,6 +44,13 @@ const imageUrl = ref('');
 const pickingImage = ref(false);
 const showChoiceSheet = ref(false);
 
+/**
+ * App 端 100vh 不随软键盘重算，键盘弹起只能靠窗口高度反推。
+ * keyboardHeight 由 onKeyboardHeightChange 持续更新，页面高度 = 窗口高 - 键盘高。
+ */
+const viewportHeight = ref(0);
+const keyboardHeight = ref(0);
+
 const choiceTypeItems: ActionSheetItem[] = [
   { key: 'single', label: '单选题' },
   { key: 'multiple', label: '多选题' },
@@ -62,6 +69,30 @@ const answerText = computed(() => {
 });
 const charCount = computed(() => body.value.length);
 const canSave = computed(() => questionText.value.length > 0 && !saving.value);
+
+function readViewportHeight(): void {
+  try {
+    const info =
+      typeof (uni as any).getWindowInfo === 'function'
+        ? (uni as any).getWindowInfo()
+        : uni.getSystemInfoSync();
+    const height = Number(info?.windowHeight);
+    if (Number.isFinite(height) && height > 0) viewportHeight.value = height;
+  } catch {
+    viewportHeight.value = 0;
+  }
+}
+
+function onKeyboardHeightChange(res: { height: number }): void {
+  keyboardHeight.value = Math.max(0, Number(res?.height) || 0);
+}
+
+/** 编辑模式固定高度：顶部栏始终可见，工具栏贴键盘上沿，输入框吃剩余空间。 */
+const pageStyle = computed(() => {
+  if (mode.value !== 'edit' || viewportHeight.value <= 0) return {};
+  const height = Math.max(viewportHeight.value - keyboardHeight.value, 200);
+  return { height: `${height}px`, minHeight: `${height}px` };
+});
 
 function setMode(next: 'edit' | 'preview'): void {
   mode.value = next;
@@ -118,6 +149,15 @@ onMounted(() => {
 
 onUnmounted(() => detachSelectionSync?.());
 // #endif
+
+onMounted(() => {
+  readViewportHeight();
+  (uni as any).onKeyboardHeightChange?.(onKeyboardHeightChange);
+});
+
+onUnmounted(() => {
+  (uni as any).offKeyboardHeightChange?.(onKeyboardHeightChange);
+});
 
 function insertHighlight(): void {
   insert('==高亮==');
@@ -280,6 +320,7 @@ onLoad(async (options) => {
   <view
     class="ld-page editor-page has-fixed-bar"
     :class="[theme.themeClass, { 'is-editing': mode === 'edit' }]"
+    :style="pageStyle"
   >
     <view class="ld-appbar">
       <text class="ld-appbar-back" @click="goBack">‹</text>
@@ -337,6 +378,7 @@ onLoad(async (options) => {
         class="editor-textarea"
         placeholder="题面：支持 Markdown、==高亮==、{{挖空}}；点「答案线」在下方写答案"
         :maxlength="BODY_MAX"
+        :adjust-position="false"
         @input="trackCursor($event)"
         @blur="trackCursor($event)"
       />
@@ -424,12 +466,12 @@ onLoad(async (options) => {
   padding-bottom: 108px;
 }
 
-/* 编辑模式铺满整页：输入框吃掉剩余高度，页面本身不滚动 */
+/* 编辑模式铺满整页：高度由脚本按「窗口高度 - 键盘高度」写入（:style），
+   输入框吃剩余高度，顶部栏不被顶出，工具栏留在文档流里贴键盘上沿。 */
 .editor-page.is-editing {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: 0;
 }
 
 .mode-switch {
@@ -546,17 +588,13 @@ onLoad(async (options) => {
     inset 2px 2px 0 var(--ld-bevel-light);
 }
 
+/* 工具栏跟随页面高度，不再 fixed：键盘弹起时页面变矮，它自然落到键盘上沿 */
 .toolbar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 60;
   display: flex;
-  width: 100%;
-  max-width: 560px;
-  margin-right: auto;
-  margin-left: auto;
+  flex-shrink: 0;
+  width: auto;
+  margin-right: -16px;
+  margin-left: -16px;
   padding: 7px 6px calc(7px + env(safe-area-inset-bottom));
   background-color: var(--ld-bg);
   border-top: var(--ld-stroke-w) solid var(--ld-stroke);
