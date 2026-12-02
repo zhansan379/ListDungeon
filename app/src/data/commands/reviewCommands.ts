@@ -10,7 +10,7 @@ import type {
   ReviewRow,
 } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
-import { rebuildDailyStats } from '../services/statsService';
+import { applyEventToDailyStats } from '../services/statsService';
 import {
   enqueue,
   getMetaNumber,
@@ -193,6 +193,16 @@ export async function recordReview(
       };
       await insertEvent(tx, event);
       await enqueue(tx, 'event', event.event_id, ctx.now);
+      await applyEventToDailyStats(
+        tx,
+        {
+          type: event.type,
+          xp: event.xp,
+          localDate: event.local_date,
+          reversesEventId: event.reverses_event_id,
+        },
+        beforeXP,
+      );
     }
 
     const firstReviewedAt = isFirstReview
@@ -242,7 +252,6 @@ export async function recordReview(
     );
 
     await enqueue(tx, 'entity', `card:${card.id}`, ctx.now);
-    await rebuildDailyStats(tx);
 
     return {
       xp,

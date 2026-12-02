@@ -19,7 +19,7 @@ import {
   totalXP,
   type CommandContext,
 } from './common';
-import { rebuildDailyStats } from '../services/statsService';
+import { applyEventToDailyStats } from '../services/statsService';
 
 const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 
@@ -457,7 +457,16 @@ export async function completeTask(
 
     await enqueue(tx, 'event', eventId, ctx.now);
     await enqueue(tx, 'entity', `task:${task.id}`, ctx.now);
-    await rebuildDailyStats(tx);
+    await applyEventToDailyStats(
+      tx,
+      {
+        type: event.type,
+        xp: event.xp,
+        localDate: event.local_date,
+        reversesEventId: event.reverses_event_id,
+      },
+      beforeXP,
+    );
 
     return {
       status: 'completed' as const,
@@ -605,7 +614,16 @@ export async function undoTaskComplete(
 
     await enqueue(tx, 'event', eventId, ctx.now);
     await enqueue(tx, 'entity', `task:${completion.task_id}`, ctx.now);
-    await rebuildDailyStats(tx);
+    await applyEventToDailyStats(
+      tx,
+      {
+        type: reversal.type,
+        xp: reversal.xp,
+        localDate: reversal.local_date,
+        reversesEventId: reversal.reverses_event_id,
+      },
+      beforeXP,
+    );
 
     return {
       status: 'reversed' as const,
