@@ -138,7 +138,7 @@ function go(key: TabKey): void {
   mask-position: center;
   -webkit-mask-size: contain;
   mask-size: contain;
-  transition: transform 0.2s ease;
+  transition: transform var(--ld-dur-feedback) var(--ld-ease-feedback);
 }
 
 .tab-pixel-icon {
@@ -149,6 +149,7 @@ function go(key: TabKey): void {
   justify-content: center;
   width: 24px;
   height: 24px;
+  transition: transform var(--ld-dur-tap) var(--ld-ease-feedback);
 }
 
 .tabbar-item.is-active .tabbar-icon {

@@ -92,7 +92,7 @@ function requestClose(): void {
   border-radius: var(--ld-radius) var(--ld-radius) 0 0;
   box-shadow: 0 -8px 24px var(--ld-shadow);
   will-change: transform;
-  animation: is-slide-up 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: is-slide-up 0.3s var(--ld-ease-touch);
 }
 
 .is-sheet.is-closing {

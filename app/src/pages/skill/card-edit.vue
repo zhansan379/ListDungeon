@@ -621,7 +621,7 @@ onLoad(async (options) => {
   mask-position: center;
   -webkit-mask-size: contain;
   mask-size: contain;
-  transition: transform 0.12s ease;
+  transition: transform var(--ld-dur-tap) var(--ld-ease-feedback);
 }
 
 .tool:active .tool-icon {

@@ -17,11 +17,6 @@ export interface DragReorderOptions {
   touchPressMs?: number;
   /** 触摸端允许的手指抖动范围（像素），超过则取消长按，默认 10 */
   touchSlopPx?: number;
-  /**
-   * 行与行之间夹着其他内容时，用测量到的真实 top，
-   * 而不是累加行高。章节头这种不连续列表需要开启。
-   */
-  useRectTops?: boolean;
 }
 
 interface RowRect {
@@ -66,13 +61,35 @@ export function useDragReorder(options: DragReorderOptions) {
 
   const dragging = computed(() => draggingId.value !== '');
 
+  /** 让位中的行：先停在旧位置，下一帧再滑到新位置 */
+  const rowOffsets = ref<Record<string, number>>({});
+  /** 让位补间进行中：行上才挂 transition */
+  const offsetTweening = ref(false);
+  /** 松手后浮起的行正在落回槽位 */
+  const settling = ref(false);
+
+  /** 邻行让位补间时长，跟手指移动的速度匹配，不拖泥带水 */
+  const OFFSET_MS = 190;
+  /** 松手落位时长 */
+  const SETTLE_MS = 170;
+
   let layout = new Map<string, RowRect>();
+  /** 每行的槽位间距（含外边距），顺序变化后用它推算新的 top */
+  let pitchOf = new Map<string, number>();
+  /** 每行在拖拽开始时、它上方所有行的间距之和 */
+  let initialCumTops = new Map<string, number>();
   let listTop = 0;
   let gap = options.gap ?? 0;
   let grabOffset = 0;
   let initialOrder: string[] = [];
   let session = 0;
   let commitToken = 0;
+
+  let flipFrom: Record<string, number> = {};
+  let flipStartedAt = 0;
+  let flipTimer: ReturnType<typeof setTimeout> | undefined;
+  let flipEndTimer: ReturnType<typeof setTimeout> | undefined;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   let mouseTimer: ReturnType<typeof setTimeout> | undefined;
   let mouseStart = { x: 0, y: 0 };
@@ -96,10 +113,105 @@ export function useDragReorder(options: DragReorderOptions) {
     session += 1;
     cancelTouchTimer();
     cancelMouse();
+    clearFlipTimers();
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = undefined;
+    }
     armed.value = false;
     draggingId.value = '';
     shiftY.value = 0;
     order.value = null;
+    rowOffsets.value = {};
+    offsetTweening.value = false;
+    settling.value = false;
+    flipFrom = {};
+  }
+
+  function clearFlipTimers(): void {
+    if (flipTimer) {
+      clearTimeout(flipTimer);
+      flipTimer = undefined;
+    }
+    if (flipEndTimer) {
+      clearTimeout(flipEndTimer);
+      flipEndTimer = undefined;
+    }
+  }
+
+  function easeOutCubic(t: number): number {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  /** list 里排在 index 之前的行共占多少间距 */
+  function cumulativeTopOf(list: string[], index: number): number {
+    let top = 0;
+    for (let i = 0; i < index; i += 1) {
+      const rowId = list[i];
+      if (rowId) top += pitchOf.get(rowId) ?? 0;
+    }
+    return top;
+  }
+
+  /**
+   * 行在 list 这个顺序里的 top。
+   * 测量值只在拖拽开始时有效；顺序一变就用间距增量推算，
+   * 否则拖动的行会随着槽位搬家被弹到别处。
+   */
+  function slotTopOf(targetId: string, list: string[]): number {
+    const rect = layout.get(targetId);
+    if (!rect) return listTop;
+    const index = list.indexOf(targetId);
+    if (index < 0) return rect.top;
+    return (
+      rect.top +
+      cumulativeTopOf(list, index) -
+      (initialCumTops.get(targetId) ?? 0)
+    );
+  }
+
+  /** 行此刻的位移：补间中按进度插值，否则用已经挂上去的偏移 */
+  function currentOffset(targetId: string, now: number): number {
+    if (!offsetTweening.value) return rowOffsets.value[targetId] ?? 0;
+    const progress = Math.min(1, (now - flipStartedAt) / OFFSET_MS);
+    return (flipFrom[targetId] ?? 0) * (1 - easeOutCubic(progress));
+  }
+
+  /**
+   * 邻行让位：顺序变化的那一帧，把移动过的行留在旧位置（反向位移、不挂过渡），
+   * 下一帧再挂过渡滑回 0。拖动中连续换位时从当前插值位置接着算，不会跳。
+   */
+  function animateNeighbors(prevOrder: string[], nextOrder: string[]): void {
+    const now = Date.now();
+    const offsets: Record<string, number> = {};
+    for (const rowId of nextOrder) {
+      if (rowId === draggingId.value) continue;
+      const delta =
+        currentOffset(rowId, now) +
+        slotTopOf(rowId, prevOrder) -
+        slotTopOf(rowId, nextOrder);
+      if (Math.abs(delta) >= 0.5) offsets[rowId] = Math.round(delta);
+    }
+
+    clearFlipTimers();
+    offsetTweening.value = false;
+    flipFrom = offsets;
+    rowOffsets.value = offsets;
+
+    if (!Object.keys(offsets).length) return;
+
+    // 等这一帧真的画出来，再挂 transition 让行滑向新位置。
+    flipTimer = setTimeout(() => {
+      flipTimer = undefined;
+      flipStartedAt = Date.now();
+      offsetTweening.value = true;
+      rowOffsets.value = {};
+      flipEndTimer = setTimeout(() => {
+        flipEndTimer = undefined;
+        offsetTweening.value = false;
+        flipFrom = {};
+      }, OFFSET_MS + 24);
+    }, 16);
   }
 
   function measure(): Promise<any[] | null> {
@@ -116,16 +228,7 @@ export function useDragReorder(options: DragReorderOptions) {
   }
 
   function topOf(targetId: string): number {
-    if (options.useRectTops) {
-      return layout.get(targetId)?.top ?? listTop;
-    }
-    const list = order.value ?? [];
-    let top = listTop;
-    for (const rowId of list) {
-      if (rowId === targetId) return top;
-      top += (layout.get(rowId)?.height ?? 0) + gap;
-    }
-    return top;
+    return slotTopOf(targetId, order.value ?? []);
   }
 
   async function start(id: string, clientY: number): Promise<void> {
@@ -165,6 +268,43 @@ export function useDragReorder(options: DragReorderOptions) {
     listTop = Number(rects[0]?.top ?? own.top);
     initialOrder = ids.slice();
     commitToken += 1;
+
+    // 相邻两行测量 top 的差就是这一行的槽位间距，自动带上外边距。
+    // 最后一行没有下一行可量，用行高 + 平均间距兜底。
+    pitchOf = new Map();
+    let marginSum = 0;
+    let marginCount = 0;
+    ids.forEach((rowId, index) => {
+      const rect = nextLayout.get(rowId);
+      const nextRect = nextLayout.get(ids[index + 1] ?? '');
+      if (!rect || !nextRect) return;
+      const pitch = nextRect.top - rect.top;
+      pitchOf.set(rowId, pitch);
+      marginSum += pitch - rect.height;
+      marginCount += 1;
+    });
+    const marginGuess =
+      marginCount > 0 ? Math.max(0, marginSum / marginCount) : 0;
+    ids.forEach((rowId) => {
+      const rect = nextLayout.get(rowId);
+      if (!rect || pitchOf.has(rowId)) return;
+      pitchOf.set(rowId, rect.height + gap + marginGuess);
+    });
+    initialCumTops = new Map();
+    let initialAcc = 0;
+    ids.forEach((rowId) => {
+      initialCumTops.set(rowId, initialAcc);
+      initialAcc += pitchOf.get(rowId) ?? 0;
+    });
+
+    clearFlipTimers();
+    if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = undefined;
+    }
+    rowOffsets.value = {};
+    offsetTweening.value = false;
+    settling.value = false;
     order.value = ids.slice();
     grabOffset = clientY - own.top;
     draggingId.value = id;
@@ -193,12 +333,15 @@ export function useDragReorder(options: DragReorderOptions) {
       next.splice(from, 1);
       next.splice(target, 0, dragId);
       order.value = next;
+      animateNeighbors(list, next);
     }
 
     shiftY.value = clientY - grabOffset - topOf(dragId);
   }
 
   function end(): void {
+    // 落位动画期间再次收到 touchend/mouseup（触摸开始被忽略但结束仍会冒泡）时直接忽略
+    if (settling.value) return;
     session += 1;
     const token = ++commitToken;
     const finalOrder = order.value;
@@ -206,13 +349,28 @@ export function useDragReorder(options: DragReorderOptions) {
     if (didDrag) lastDragAt.value = Date.now();
     cancelTouchTimer();
     armed.value = false;
-    draggingId.value = '';
-    shiftY.value = 0;
 
     if (!didDrag || !finalOrder) {
+      draggingId.value = '';
+      shiftY.value = 0;
       order.value = null;
+      rowOffsets.value = {};
+      offsetTweening.value = false;
+      settling.value = false;
       return;
     }
+
+    // 松手：浮起的行落回槽位后再撤掉抬起态，避免一帧跳回。
+    settling.value = true;
+    shiftY.value = 0;
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      settleTimer = undefined;
+      settling.value = false;
+      draggingId.value = '';
+      shiftY.value = 0;
+    }, SETTLE_MS);
+
     const changed =
       finalOrder.length !== initialOrder.length ||
       finalOrder.some((id, index) => id !== initialOrder[index]);
@@ -235,8 +393,21 @@ export function useDragReorder(options: DragReorderOptions) {
   }
 
   function rowStyle(id: string): Record<string, string> {
-    if (id !== draggingId.value) return {};
-    return { transform: `translateY(${Math.round(shiftY.value)}px)` };
+    if (id === draggingId.value) {
+      return {
+        transform: `translate3d(0, ${Math.round(shiftY.value)}px, 0)`,
+        transition: settling.value
+          ? `transform ${SETTLE_MS}ms var(--ld-ease-arrive), box-shadow ${SETTLE_MS}ms var(--ld-ease-feedback)`
+          : 'transform 0s, box-shadow 160ms var(--ld-ease-feedback)',
+      };
+    }
+    if (!offsetTweening.value && rowOffsets.value[id] === undefined) return {};
+    return {
+      transform: `translate3d(0, ${Math.round(rowOffsets.value[id] ?? 0)}px, 0)`,
+      transition: offsetTweening.value
+        ? `transform ${OFFSET_MS}ms var(--ld-ease-travel)`
+        : 'none',
+    };
   }
 
   function onTouchStart(id: string, event: any): void {

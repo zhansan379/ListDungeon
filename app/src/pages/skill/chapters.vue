@@ -41,7 +41,6 @@ const {
   rowSelector: '.chapter-drag-row',
   ids: () => chapters.value.map((chapter) => chapter.id),
   gap: 0,
-  useRectTops: true,
   commit: (orderedIds) => skill.reorderChapterItems(orderedIds),
 });
 

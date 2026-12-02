@@ -95,6 +95,9 @@ const chips = computed(() => {
   align-items: flex-start;
   padding: 12px 2px;
   border-bottom: 1px dashed var(--ld-line);
+  transition:
+    box-shadow var(--ld-dur-feedback) var(--ld-ease-feedback),
+    background-color var(--ld-dur-feedback) var(--ld-ease-feedback);
 }
 
 .task-row.is-dragging {

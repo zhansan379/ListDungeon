@@ -209,6 +209,18 @@
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: var(--ld-radius);
   transform: translateX(-50%);
+  animation: ld-toast-in 0.2s var(--ld-ease-arrive) both;
+}
+
+@keyframes ld-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }
 
 .toast-text {
@@ -404,7 +416,7 @@
 }
 
 .ld-page {
-  animation: ld-page-in 0.22s ease both;
+  animation: ld-page-in var(--ld-dur-move) var(--ld-ease-arrive) both;
 }
 
 /* 子页面（非 tab 页）从右侧轻推进入 */
@@ -420,16 +432,16 @@
 }
 
 .ld-page:not(.has-tabbar):not(.has-fixed-bar) {
-  animation: ld-subpage-in 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  animation: ld-subpage-in 0.26s var(--ld-ease-arrive) both;
 }
 
 /* 有固定底栏的页面只用 opacity，避免 transform 成为 fixed 的包含块 */
 .ld-page.has-fixed-bar {
-  animation: ld-page-in 0.22s ease both;
+  animation: ld-page-in var(--ld-dur-move) var(--ld-ease-arrive) both;
 }
 
 .pixel-btn {
-  transition: transform 0.12s ease;
+  transition: transform var(--ld-dur-tap) var(--ld-ease-feedback);
 }
 
 .pixel-btn:active {
@@ -443,5 +455,9 @@
 
   .pixel-btn {
     transition: none;
+  }
+
+  .toast {
+    animation: none;
   }
 }

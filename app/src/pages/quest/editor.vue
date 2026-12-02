@@ -898,7 +898,7 @@ onUnmounted(() => {
   width: calc((100% - 8px) / 3);
   background-color: var(--ld-accent-soft);
   border-radius: var(--ld-radius);
-  transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.26s var(--ld-ease-travel);
 }
 
 .seg-item {

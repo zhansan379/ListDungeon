@@ -81,6 +81,18 @@ body,
   --ld-stroke: var(--ld-ink);
   --ld-radius: 0px;
   --ld-bevel-light: #fffdf7;
+  /* 动效：按职责选曲线，不要在页面里各处手写 ease。
+     travel  位移/让位，两头都有交代
+     arrive  从无到有、松手回位
+     touch   触摸反馈（跟手、短促）
+     feedback 状态切换（选中、打勾、描边浮现） */
+  --ld-ease-travel: cubic-bezier(0.45, 0, 0.1, 1);
+  --ld-ease-arrive: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ld-ease-touch: cubic-bezier(0.3, 0.75, 0.1, 1);
+  --ld-ease-feedback: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ld-dur-tap: 120ms;
+  --ld-dur-feedback: 160ms;
+  --ld-dur-move: 220ms;
 }
 
 /* 晴空：白底 + 淡紫卡片 + 晴空主卡 + 荧光绿小标签（参考 Adaptly） */
@@ -395,7 +407,7 @@ body,
 }
 
 .theme-adaptly.editor-page .form-section.is-visible {
-  animation: ld-form-reveal 0.34s ease both;
+  animation: ld-form-reveal 0.34s var(--ld-ease-arrive) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

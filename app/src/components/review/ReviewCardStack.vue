@@ -124,28 +124,34 @@ const nextQuestionHtml = computed(() => {
 const mainStyle = computed(() => {
   if (phase.value === 'exit') {
     return {
-      transform: `translate3d(${exitX.value}px, ${exitY.value}px, 0) rotate(${exitRotate.value}deg)`,
-      opacity: '0.35',
+      transform: `translate3d(${exitX.value}px, ${exitY.value}px, 0) rotate(${exitRotate.value}deg) scale(1.015)`,
+      opacity: '0',
       transition:
-        'transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.28s ease-out',
+        'transform 0.28s var(--ld-ease-feedback), opacity 0.28s ease-in, box-shadow 0.28s var(--ld-ease-feedback)',
     };
   }
   if (phase.value === 'drag') {
     return {
-      transform: `translate3d(${dragX.value}px, ${dragY.value}px, 0) rotate(${rotation.value}deg)`,
+      transform: `translate3d(${dragX.value}px, ${dragY.value}px, 0) rotate(${rotation.value}deg) scale(1.015)`,
       opacity: '1',
-      transition: 'none',
+      // 跟手阶段不挂 transform 过渡，只让抬起阴影淡入
+      transition: 'box-shadow 0.16s var(--ld-ease-feedback)',
     };
   }
   if (phase.value === 'spring') {
     return {
-      transform: 'translate3d(0, 0, 0) rotate(0deg)',
+      transform: 'translate3d(0, 0, 0) rotate(0deg) scale(1)',
       opacity: '1',
-      transition: 'transform 0.32s cubic-bezier(0.22, 1, 0.36, 1)',
+      transition:
+        'transform 0.32s var(--ld-ease-arrive), box-shadow 0.32s var(--ld-ease-feedback)',
     };
   }
   // 静止时不挂 transform，避免 position: fixed 的图片查看器被卡片当成包含块
-  return { transform: 'none', opacity: '1', transition: 'none' };
+  return {
+    transform: 'none',
+    opacity: '1',
+    transition: 'transform 0s, box-shadow 0.16s var(--ld-ease-feedback)',
+  };
 });
 
 const behindStyle = computed(() => ({
@@ -153,7 +159,7 @@ const behindStyle = computed(() => ({
   transition:
     phase.value === 'drag'
       ? 'none'
-      : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+      : 'transform var(--ld-dur-move) var(--ld-ease-arrive)',
 }));
 
 const behindSecondStyle = computed(() => ({
@@ -161,7 +167,7 @@ const behindSecondStyle = computed(() => ({
   transition:
     phase.value === 'drag'
       ? 'none'
-      : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+      : 'transform var(--ld-dur-move) var(--ld-ease-arrive)',
 }));
 
 const tintStyle = computed<Record<string, string>>(() => {

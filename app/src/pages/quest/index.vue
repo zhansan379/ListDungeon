@@ -353,7 +353,6 @@ const {
   // 筛选时列表是子集，按子集排序会打乱整体顺序，直接禁用拖拽
   ids: () => (filtering.value ? [] : openTasks.value.map((task) => task.id)),
   commit: (orderedIds) => quest.reorder(orderedIds),
-  useRectTops: true,
 });
 
 // 长按确认拖拽后关闭下拉回弹，避免拖动时头图被 pull 放大
@@ -796,7 +795,7 @@ onHide(() => {
 }
 
 .quest-hero.is-releasing {
-  transition: transform 0.22s ease;
+  transition: transform 0.24s var(--ld-ease-arrive);
 }
 
 .quest-hero-dim {

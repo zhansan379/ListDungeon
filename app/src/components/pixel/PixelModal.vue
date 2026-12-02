@@ -1,17 +1,51 @@
 <script setup lang="ts">
+import { onUnmounted, ref, watch } from 'vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   title: string;
 }>();
 
 const emit = defineEmits<{ close: [] }>();
+
+/** 退场动画期间保持挂载，播完再卸载 */
+const closing = ref(false);
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => props.visible,
+  (visible, wasVisible) => {
+    if (visible) {
+      closing.value = false;
+      if (closeTimer) {
+        clearTimeout(closeTimer);
+        closeTimer = undefined;
+      }
+      return;
+    }
+    if (wasVisible !== true) return;
+    closing.value = true;
+    closeTimer = setTimeout(() => {
+      closeTimer = undefined;
+      closing.value = false;
+    }, 180);
+  },
+);
+
+onUnmounted(() => {
+  if (closeTimer) clearTimeout(closeTimer);
+});
 </script>
 
 <template>
-  <view v-if="visible" class="mask" @click="emit('close')">
-    <view class="modal" @click.stop>
+  <view
+    v-if="visible || closing"
+    class="mask"
+    :class="{ 'is-closing': closing }"
+    @click="emit('close')"
+  >
+    <view class="modal" :class="{ 'is-closing': closing }" @click.stop>
       <view class="head">
         <text class="title">{{ title }}</text>
         <view class="close" @click="emit('close')">
@@ -39,6 +73,11 @@ const emit = defineEmits<{ close: [] }>();
   justify-content: center;
   padding: 24px;
   background-color: var(--ld-mask);
+  animation: ld-mask-in 0.16s ease-out both;
+}
+
+.mask.is-closing {
+  animation: ld-mask-out 0.18s ease-in both;
 }
 
 .modal {
@@ -51,6 +90,11 @@ const emit = defineEmits<{ close: [] }>();
   box-shadow:
     inset -2px -2px 0 var(--ld-bevel-dark),
     inset 2px 2px 0 var(--ld-bevel-light);
+  animation: ld-modal-in 0.22s var(--ld-ease-arrive) both;
+}
+
+.modal.is-closing {
+  animation: ld-modal-out 0.18s ease-in both;
 }
 
 .head {
@@ -97,5 +141,41 @@ const emit = defineEmits<{ close: [] }>();
 
 .body {
   padding-top: 12px;
+}
+
+@keyframes ld-mask-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ld-mask-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* 整块从上方落下，不做缩放，避免像素描边在动画里发虚 */
+@keyframes ld-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes ld-modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask,
+  .modal,
+  .mask.is-closing,
+  .modal.is-closing {
+    animation: none;
+  }
 }
 </style>
