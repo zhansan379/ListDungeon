@@ -131,11 +131,13 @@ m   = 噪声(扭曲坐标) + max(0, 0.24 - coastDist*0.018)   // 离海越近越
 
 **沙漠看干湿，不看纬度**。之前按纬度切，出来是一条横贯全图的沙带，很假。
 
-### 3.5 世界图：最远点插入
+### 3.5 世界图：Bridson 泊松盘 + 最远点挑选
 
-- 每座岛试 420 个候选，选「离已有岛和画布边缘都最远」的点 → 蓝噪声分布，随机但均匀
-- 圆之间允许 10% 交叠，所以岛能连成半岛/岛链，但不会大面积重叠
-- 放不下就加高画布；放完按包围盒重新居中、裁掉上下空白
+- **画布高度按面积反推**：`WH = Σ(160 × h) / (可用宽度 × fill) + 2 × pad`，fill 由排布档位决定（舒展 0.72 / 标准 0.9 / 紧密 1.02）
+- 用 **Bridson 泊松盘**在画布内生成点云（最小间距 `candDist ≈ k × 最小半径 / 2`），保证蓝噪声、不抱团
+- 从点云里按「离已选点最远」依次挑岛，四角和边缘先被占住；放不下就回溯换点，再不行才加高画布
+- 岛与岛约束是 `d ≥ k × (r_i + r_j)`，k 小一点（紧密）就允许轻微交叠，连成半岛
+- 放完按包围盒重新居中、裁掉多余空海，底部/右侧不再留大片空海
 - 技能系名字直接压在岛中央，**不做避让、不加引线**（用户明确要求）
 - 海面：长条波纹（密度 0.45%）+ 极少量暗涌 + 零散礁石
 
@@ -164,11 +166,12 @@ node tools/mapgen/studio.mjs
 - 桌面布局，不做移动端适配；左边画布，右边按钮
 - 视图：世界图 / 单图；主题：SNES / 纸面 / 霓虹
 - 山脉、河流、湖泊各分 无 / 少 / 标准 / 多
+- 世界图排布：舒展 / 标准 / 紧密（改泊松盘间距和画布高度）
 - 种子：换一张；同一 seed 结果固定
 - 时间滑块 0–3：黎明 → 白天 → 黄昏 → 夜晚，连续插值
 - 缩放 1×–4× / 适应，滚轮缩放、拖动平移，导出 PNG
 
-服务端 `GET /api/map?mode=&theme=&seed=&ridges=&rivers=&lakes=&chapters=`：
+服务端 `GET /api/map?mode=&theme=&seed=&ridges=&rivers=&lakes=&chapters=&pack=`：
 
 - `gen.mjs` 新增 `generateWorld()` / `generateContinent()`，返回 1x 底色 RGBA + `labels` + `lamps`
 - 结果按参数缓存 10 份；换昼夜、缩放都不重新生成
@@ -219,7 +222,7 @@ window.MAPS = {
 | 沙漠范围 | `paintTerrain` 里 `m < 0.29` |
 | 湖的大小 | `DEFAULTS.lakeDepth` / `lakeMin`（`computeWater`） |
 | 河的数量 | `DEFAULTS.riverCount`，或 `carveRivers(seed, count, maxV)` 的 count |
-| 岛的位置 | `buildWorld` 的候选数 420、交叠系数 0.9 |
+| 岛的位置 | `poissonIslands` 的 `PACKING`（k / fill）、`ISLAND_W`、`bridsonPoints` 的候选间距 |
 | 海面密度 | `paintSea` 的 `> 0.9955` / `< 0.0006` / `0.9988` |
 | 昼夜色调 | `TIMES` 表 |
 | 工作台按钮档位 | `studio.mjs` 的 `RIDGES` / `RIVERS` / `LAKES` |
