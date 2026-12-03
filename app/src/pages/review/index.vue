@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ReviewCardStack from '@/components/review/ReviewCardStack.vue';
@@ -26,6 +27,7 @@ const review = useReviewStore();
 const reviewPrefs = useReviewPrefsStore();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { decks } = storeToRefs(skill);
 const { mode: reviewMode } = storeToRefs(reviewPrefs);
 
@@ -106,21 +108,23 @@ const cardMenuItems = computed<ActionSheetItem[]>(() => {
     {
       key: 'mode',
       label:
-        reviewMode.value === 'gesture' ? '切换为按钮模式' : '切换为手势模式',
+        reviewMode.value === 'gesture'
+          ? t('review.toggleToButtons')
+          : t('review.toggleToGesture'),
     },
   ];
   if (reviewMode.value === 'gesture') {
     items.push(
       revealed.value
-        ? { key: 'rating', label: '手动评分' }
-        : { key: 'reveal', label: '查看答案' },
+        ? { key: 'rating', label: t('review.manualRating') }
+        : { key: 'reveal', label: t('review.viewAnswer') },
     );
   }
   items.push(
-    { key: 'edit', label: '编辑卡片' },
-    { key: 'known', label: '标记熟识' },
+    { key: 'edit', label: t('review.editCard') },
+    { key: 'known', label: t('review.markKnown') },
     { key: 'skip', label: ui.labels.skipCard },
-    { key: 'remove', label: '移出学习', danger: true },
+    { key: 'remove', label: t('review.removeStudy'), danger: true },
   );
   return items;
 });
@@ -183,18 +187,18 @@ function openPicker(): void {
 
 async function confirmMarkKnown(): Promise<void> {
   const ok = await confirmModal({
-    title: '标记熟识',
+    title: t('review.knownTitle'),
     content: ui.labels.knownConfirm,
-    confirmText: '标记',
+    confirmText: t('review.mark'),
   });
   if (ok) void review.markKnown();
 }
 
 async function confirmRemove(): Promise<void> {
   const ok = await confirmModal({
-    title: '移出学习',
+    title: t('review.removeTitle'),
     content: ui.labels.removeStudyMessage,
-    confirmText: '移出',
+    confirmText: t('review.remove'),
   });
   if (ok) void review.removeFromStudy();
 }
@@ -228,7 +232,10 @@ function toggleReviewMode(): void {
   if (gestureLocked.value) return;
   reviewPrefs.toggleMode();
   uni.showToast({
-    title: reviewMode.value === 'gesture' ? '手势模式' : '按钮模式',
+    title:
+      reviewMode.value === 'gesture'
+        ? t('review.gestureMode')
+        : t('review.buttonMode'),
     icon: 'none',
   });
 }
@@ -335,7 +342,7 @@ onHide(() => {
         <view class="deck-switch" @click="openDeckSwitch">
           <text class="deck-name"
             >{{ ui.showXp && deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
-            }}{{ deckName || '今日训练' }}</text
+            }}{{ deckName || t('review.todayTraining') }}</text
           >
           <view class="deck-caret" />
           <PixelIcon
@@ -356,33 +363,35 @@ onHide(() => {
       />
     </view>
 
-    <view v-if="loading" class="empty">正在准备复习队列…</view>
+    <view v-if="loading" class="empty">{{ t('review.preparing') }}</view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="review.restart()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="review.restart()">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else-if="empty" class="panel">
       <text class="panel-title">{{
         limitReached
-          ? '今日复习已完成'
+          ? t('review.reviewDone')
           : newQuotaReached
-            ? '今日新卡已学满'
-            : '今天没有待复习卡片'
+            ? t('review.newDone')
+            : t('review.noDue')
       }}</text>
       <text class="panel-text">
         {{
           limitReached
-            ? '还有到期卡，明天继续；也可以到设置里调整每日复习上限。'
+            ? t('review.dueHint')
             : newQuotaReached
-              ? '池里还有未学卡片，明天继续；也可以到设置里调整每日新增上限。'
+              ? t('review.newHint')
               : ui.labels.reviewEmptyHint
         }}
       </text>
       <view class="empty-actions">
         <PixelButton v-if="remainingSlots > 0" block @click="openPicker">
-          选择新卡
+          {{ t('review.pickNew') }}
         </PixelButton>
         <PixelButton variant="ghost" block @click="goSkillLibrary">
           {{ ui.labels.backToDeckLibrary }}
@@ -391,17 +400,19 @@ onHide(() => {
     </view>
 
     <view v-else-if="finished" class="summary">
-      <text class="ld-eyebrow">本轮完成</text>
-      <text class="summary-title">{{ stats.total }} 张</text>
+      <text class="ld-eyebrow">{{ t('review.roundDone') }}</text>
+      <text class="summary-title">{{
+        t('review.cardsCount', { count: stats.total })
+      }}</text>
 
       <view class="summary-grid">
         <view class="summary-item">
           <text class="summary-num">{{ stats.newCount }}</text>
-          <text class="summary-label">新学</text>
+          <text class="summary-label">{{ t('review.newLearned') }}</text>
         </view>
         <view class="summary-item">
           <text class="summary-num">{{ stats.reviewCount }}</text>
-          <text class="summary-label">复习</text>
+          <text class="summary-label">{{ t('review.reviewed') }}</text>
         </view>
         <view v-if="ui.showXp" class="summary-item">
           <text class="summary-num">{{ stats.xp }}</text>
@@ -410,9 +421,11 @@ onHide(() => {
       </view>
 
       <view class="rating-counts">
-        <text class="count-good">认识 {{ stats.good }}</text>
-        <text class="count-hard">模糊 {{ stats.hard }}</text>
-        <text class="count-again">忘记 {{ stats.again }}</text>
+        <text class="count-good">{{ t('review.good') }} {{ stats.good }}</text>
+        <text class="count-hard">{{ t('review.hard') }} {{ stats.hard }}</text>
+        <text class="count-again"
+          >{{ t('review.again') }} {{ stats.again }}</text
+        >
       </view>
 
       <view
@@ -422,22 +435,26 @@ onHide(() => {
         <text v-if="stats.skipped"
           >{{ ui.labels.skippedLabel }} {{ stats.skipped }}</text
         >
-        <text v-if="stats.markedKnown">标记熟识 {{ stats.markedKnown }}</text>
-        <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
+        <text v-if="stats.markedKnown">{{
+          t('review.markedKnown', { count: stats.markedKnown })
+        }}</text>
+        <text v-if="stats.removed">{{
+          t('review.removed', { count: stats.removed })
+        }}</text>
       </view>
 
       <view v-if="remainingSlots > 0" class="pick-cta">
         <text class="pick-cta-text">
-          今日还能加入 {{ remainingSlots }} 张新卡
+          {{ t('review.remainingSlots', { count: remainingSlots }) }}
         </text>
         <PixelButton variant="ghost" block @click="openPicker">
-          选择新卡继续
+          {{ t('review.continuePick') }}
         </PixelButton>
       </view>
 
       <view class="summary-actions">
         <PixelButton :disabled="busy" block @click="review.restart()">
-          再训练一轮
+          {{ t('review.trainAgain') }}
         </PixelButton>
         <PixelButton variant="ghost" block @click="goSkillLibrary">
           {{ ui.labels.backToDeckLibrary }}
@@ -455,8 +472,10 @@ onHide(() => {
         <text class="progress-tag">
           {{
             current.isNew
-              ? '新卡'
-              : `第 ${current.state.review_count + 1} 次复习`
+              ? t('review.newCardLabel')
+              : t('review.reviewOrdinal', {
+                  count: current.state.review_count + 1,
+                })
           }}
         </text>
       </view>
@@ -474,11 +493,7 @@ onHide(() => {
           @lock="gestureLocked = $event"
         />
         <text class="gesture-hint">
-          {{
-            revealed
-              ? '长按拖动：← 忘记　↑ 模糊　→ 认识　↓ 跳过'
-              : '长按拖动评分 · 双击查看答案'
-          }}
+          {{ revealed ? t('review.gestureHint') : t('review.gestureHintIdle') }}
         </text>
       </template>
 
@@ -494,7 +509,7 @@ onHide(() => {
         </view>
 
         <text v-if="revealed && current.rewarded" class="retry-note">
-          本周期已结算，本次只更新记忆状态
+          {{ t('review.settled') }}
         </text>
       </template>
     </view>
@@ -505,7 +520,9 @@ onHide(() => {
       "
       class="bottom-action"
     >
-      <PixelButton block @click="review.reveal()">查看答案</PixelButton>
+      <PixelButton block @click="review.reveal()">{{
+        t('review.viewAnswer')
+      }}</PixelButton>
     </view>
 
     <view
@@ -555,7 +572,7 @@ onHide(() => {
       :from="levelUp?.from ?? 0"
       :to="levelUp?.to ?? 0"
       :source="levelUp?.source"
-      action-text="继续训练"
+      :action-text="t('review.continueTraining')"
       :theme="theme.theme"
       @close="review.dismissLevelUp()"
     />

@@ -12,6 +12,7 @@ export interface ActionSheetItem {
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 
 const props = withDefaults(
@@ -29,7 +30,6 @@ const props = withDefaults(
     note?: string;
   }>(),
   {
-    cancelText: '取消',
     selectedKey: '',
     scroll: false,
     maxListHeight: 320,
@@ -37,6 +37,9 @@ const props = withDefaults(
     note: '',
   },
 );
+
+const { t } = useI18n();
+const cancelLabel = computed(() => props.cancelText ?? t('common.cancel'));
 
 const emit = defineEmits<{
   (event: 'close'): void;
@@ -172,8 +175,8 @@ function select(item: ActionSheetItem): void {
       </view>
     </view>
 
-    <view v-if="cancelText" class="as-cancel" @click="requestClose">
-      {{ cancelText }}
+    <view v-if="cancelText !== ''" class="as-cancel" @click="requestClose">
+      {{ cancelLabel }}
     </view>
   </view>
 </template>

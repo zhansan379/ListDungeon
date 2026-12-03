@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import type { TaskStepRow } from '@/data/rows';
 
 defineProps<{ steps: TaskStepRow[] }>();
 const emit = defineEmits<{ toggle: [stepId: string] }>();
+const { t } = useI18n();
 </script>
 
 <template>
@@ -29,7 +31,7 @@ const emit = defineEmits<{ toggle: [stepId: string] }>();
       </text>
     </view>
     <text v-if="steps.length > 3" class="step-more">
-      还有 {{ steps.length - 3 }} 步
+      {{ t('components.stepsMore', { count: steps.length - 3 }) }}
     </text>
   </view>
 </template>

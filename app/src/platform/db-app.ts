@@ -1,4 +1,5 @@
 import type { SqlDriver } from '../data/driver';
+import { t } from '@/i18n';
 
 /**
  * plus.sqlite 适配。
@@ -76,9 +77,7 @@ async function waitForPlus(
 async function requirePlus(): Promise<{ sqlite?: any }> {
   const plus = await waitForPlus();
   if (!plus?.sqlite) {
-    throw new Error(
-      'PLUS_SQLITE_UNAVAILABLE: 当前基座未包含 SQLite 模块。请在 manifest 中启用 SQLite，并使用自定义基座或云打包。',
-    );
+    throw new Error(t('platform.sqliteUnavailable'));
   }
   return plus;
 }

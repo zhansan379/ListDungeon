@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { usePageTheme } from '@/composables/usePageTheme';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import {
@@ -15,6 +16,7 @@ import { navigateBackOr } from '@/utils/navigation';
 const theme = usePageTheme();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const query = ref('');
 const activeCategory = ref('all');
 const activeSub = ref('all');
@@ -78,7 +80,7 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
   try {
     const id = await skill.addBuiltinDeck(item);
     if (!id) {
-      uni.showToast({ title: '添加失败', icon: 'none' });
+      uni.showToast({ title: t('skill.catalog.addFailed'), icon: 'none' });
       return;
     }
     addedIds.value = [...addedIds.value, item.id];
@@ -164,7 +166,9 @@ onShow(() => {
               <ThemeIcon name="star" glyph="★" :size="11" />
               <text>{{ item.stars }}</text>
             </view>
-            <text>{{ item.cards.length }} 张</text>
+            <text>{{
+              t('skill.catalog.cardsCount', { count: item.cards.length })
+            }}</text>
           </view>
         </view>
         <view

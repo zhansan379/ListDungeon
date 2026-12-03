@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import SkillManagePage from '@/components/SkillManagePage.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -11,6 +12,7 @@ import { navigateBackOr } from '@/utils/navigation';
 const theme = usePageTheme();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -65,7 +67,10 @@ function reorderEntities(orderedIds: string[]): Promise<boolean> {
 }
 
 function deleteMessage(name: string): string {
-  return `「${name}」下的卡片会回到未分组；复习历史与${ui.showXp ? '经验' : '记录'}保留。`;
+  return t('skill.chapters.deleteContent', {
+    name,
+    record: ui.showXp ? t('common.xp') : t('common.records'),
+  });
 }
 
 onLoad((options) => {
@@ -83,15 +88,15 @@ onShow(() => {
     page-class="chapters-page"
     :theme-class="theme.themeClass"
     :back-label="backLabel"
-    title="章节管理"
-    loading-text="正在加载章节…"
-    empty-text="还没有章节，先新增一个。"
-    create-text="＋ 新增章节"
-    entity-label="章节"
-    unit-label="张卡片"
-    create-title="新增章节"
-    rename-title="重命名章节"
-    placeholder="章节名称，例如：第一章"
+    :title="t('skill.chapters.title')"
+    :loading-text="t('skill.chapters.loading')"
+    :empty-text="t('skill.chapters.empty')"
+    :create-text="t('skill.chapters.create')"
+    :entity-label="t('skill.chapters.entity')"
+    :unit-label="t('skill.chapters.unit')"
+    :create-title="t('skill.chapters.createTitle')"
+    :rename-title="t('skill.chapters.renameTitle')"
+    :placeholder="t('skill.chapters.placeholder')"
     :max-length="30"
     :rows="rows"
     :loading="loading"

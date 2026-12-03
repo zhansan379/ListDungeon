@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -21,6 +22,7 @@ import { useUiModeStore } from '@/stores/uiMode';
 const theme = usePageTheme();
 const quest = useQuestStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { doneTasks, loading, busy, error } = storeToRefs(quest);
 
 const zone = getTimeZone();
@@ -41,11 +43,16 @@ function localDayOf(timestamp: number): string {
 
 function dateLabel(date: string): string {
   const today = localDate(Date.now(), zone);
-  if (date === today) return '今天';
-  if (date === shiftLocalDate(today, -1)) return '昨天';
+  if (date === today) return t('quest.history.today');
+  if (date === shiftLocalDate(today, -1)) return t('quest.history.yesterday');
   const [year, month, day] = date.split('-');
-  const label = `${Number(month)}月${Number(day)}日`;
-  return year === today.slice(0, 4) ? label : `${year}年${label}`;
+  const label = t('quest.history.monthDay', {
+    month: Number(month),
+    day: Number(day),
+  });
+  return year === today.slice(0, 4)
+    ? label
+    : t('quest.history.yearMonth', { year, label });
 }
 
 /** 最近完成在前，再按完成日期分组。 */
@@ -156,10 +163,10 @@ const {
   remove: (task) => quest.removeTask(task.id),
 });
 
-const taskSheetItems: ActionSheetItem[] = [
-  { key: 'edit', label: '编辑任务' },
-  { key: 'delete', label: '删除任务', danger: true },
-];
+const taskSheetItems = computed<ActionSheetItem[]>(() => [
+  { key: 'edit', label: t('quest.history.editTask') },
+  { key: 'delete', label: t('quest.history.deleteTask'), danger: true },
+]);
 
 function onTaskSheetSelect(key: string): void {
   selectTaskAction(key);
@@ -186,23 +193,25 @@ onShow(() => {
     </view>
 
     <view class="history-title-row">
-      <text class="ld-title">已完成档案</text>
+      <text class="ld-title">{{ t('quest.history.title') }}</text>
       <view class="history-switch">
         <text
           class="history-switch-item"
           :class="{ 'is-active': historyView === 'calendar' }"
           @click="historyView = 'calendar'"
-          >日历</text
+          >{{ t('quest.history.calendar') }}</text
         >
         <text
           class="history-switch-item"
           :class="{ 'is-active': historyView === 'list' }"
           @click="historyView = 'list'"
-          >列表</text
+          >{{ t('quest.history.list') }}</text
         >
       </view>
     </view>
-    <text class="history-total">共 {{ doneTasks.length }} 项</text>
+    <text class="history-total">{{
+      t('quest.history.total', { count: doneTasks.length })
+    }}</text>
 
     <TagFilterBar
       class="history-filter"
@@ -213,18 +222,20 @@ onShow(() => {
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="quest.loadAll()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="quest.loadAll()">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-if="loading && doneTasks.length === 0" class="empty">
-      正在打开本地数据库…
+      {{ t('common.loadingDb') }}
     </view>
 
     <view v-else-if="filteredDone.length === 0" class="empty">
       {{
         activeTags.length > 0
-          ? '没有带这些标签的完成记录。'
-          : '还没有完成记录。'
+          ? t('quest.history.noTagRecords')
+          : t('quest.history.noRecords')
       }}
     </view>
 

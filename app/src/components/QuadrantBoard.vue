@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
 import { onHide } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
@@ -10,9 +11,9 @@ import { useQuestStore } from '@/stores/quest';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { vibrateShort } from '@/platform/feedback';
 import {
-  QUADRANTS,
   groupByQuadrant,
   parseQuadrant,
+  quadrantLabel,
   type Quadrant,
 } from '@/domain/quadrant';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -34,6 +35,8 @@ const emit = defineEmits<{
   /** 任务操作交给页面根节点，避免固定在页面内被底栏盖住 */
   menu: [task: TaskListItem];
 }>();
+
+const { t } = useI18n();
 
 /** 参考图顺序：上排 重要不紧急 / 重要且紧急，下排 不重要但紧急 / 不重要不紧急 */
 const DISPLAY_ORDER: Quadrant[] = ['q2', 'q1', 'q3', 'q4'];
@@ -99,7 +102,7 @@ const quadrantGroups = computed(() => {
     const group = byKey.get(key);
     return {
       key,
-      meta: group?.meta ?? QUADRANTS.find((item) => item.key === key)!,
+      meta: { key, label: quadrantLabel(key) },
       tasks: group?.tasks ?? [],
     };
   });
@@ -389,7 +392,9 @@ function openAssignSheet(quadrant: Quadrant): void {
     <DragScrollLock :active="dragArmed || dragActive" />
 
     <view class="quadrant-head">
-      <text class="quadrant-head-title">四象限</text>
+      <text class="quadrant-head-title">{{
+        t('components.quadrantTitle')
+      }}</text>
       <view class="quadrant-head-actions">
         <view class="quadrant-history-entry" @click="emit('history')">
           <view class="history-entry-icon">

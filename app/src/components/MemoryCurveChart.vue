@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getCurrentInstance, nextTick, onMounted, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import type { MemoryCurve } from '@/domain/memoryCurve';
 import { useThemeStore } from '@/stores/theme';
 import type { ThemeId } from '@/stores/theme';
@@ -10,6 +11,7 @@ const props = defineProps<{
 
 const themeStore = useThemeStore();
 const instance = getCurrentInstance();
+const { t } = useI18n();
 
 const CANVAS_ID = 'memoryCurve';
 
@@ -47,10 +49,10 @@ function clamp01(value: number): number {
 }
 
 function dayLabel(day: number): string {
-  if (day === 0) return '今天';
-  if (day === 1) return '明天';
-  if (day === 2) return '后天';
-  return `${day}天后`;
+  if (day === 0) return t('domain.studyToday');
+  if (day === 1) return t('domain.studyTomorrow');
+  if (day === 2) return t('domain.studyDayAfter');
+  return t('domain.studyInDays', { count: day });
 }
 
 function draw(): void {
@@ -173,7 +175,7 @@ const colors = (): CurveColors => COLORS[themeStore.theme] ?? COLORS.paper;
             :style="{ backgroundColor: colors().personal }"
           />
         </view>
-        <text class="curve-legend-text">你的学习遗忘曲线</text>
+        <text class="curve-legend-text">{{ t('components.memoryMine') }}</text>
       </view>
       <view class="curve-legend-row">
         <view
@@ -185,7 +187,9 @@ const colors = (): CurveColors => COLORS[themeStore.theme] ?? COLORS.paper;
             :style="{ backgroundColor: colors().ebbinghaus }"
           />
         </view>
-        <text class="curve-legend-text">艾宾浩斯遗忘曲线</text>
+        <text class="curve-legend-text">{{
+          t('components.memoryEbbinghaus')
+        }}</text>
       </view>
     </view>
   </view>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ActivityCalendar from '@/components/ActivityCalendar.vue';
 import FocusStatsPanel from '@/components/FocusStatsPanel.vue';
@@ -21,13 +22,14 @@ const tabNav = useTabNavStore();
 const growth = useGrowthStore();
 const focusStats = useFocusStatsStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { data, loading, error } = storeToRefs(growth);
 const { data: focusData } = storeToRefs(focusStats);
 
 const sourceTabs = computed<Array<{ key: 'study' | 'focus'; label: string }>>(
   () => [
     { key: 'study', label: ui.labels.studyTab },
-    { key: 'focus', label: '专注时长' },
+    { key: 'focus', label: t('growth.focusTab') },
   ],
 );
 
@@ -52,14 +54,14 @@ const sourceRows = computed(() => {
   const rows = [
     {
       key: 'task',
-      label: '任务经验',
+      label: t('growth.sourceTask'),
       xp: source.task,
       percent: percent(source.task, total),
       className: 'is-task',
     },
     {
       key: 'review',
-      label: '复习经验',
+      label: t('growth.sourceReview'),
       xp: source.review,
       percent: percent(source.review, total),
       className: 'is-review',
@@ -69,7 +71,7 @@ const sourceRows = computed(() => {
   if (source.focus !== 0) {
     rows.push({
       key: 'focus',
-      label: '专注经验',
+      label: t('growth.sourceFocus'),
       xp: source.focus,
       percent: percent(source.focus, total),
       className: 'is-focus',
@@ -79,7 +81,7 @@ const sourceRows = computed(() => {
   if (source.other !== 0) {
     rows.push({
       key: 'other',
-      label: '其他调整',
+      label: t('growth.sourceOther'),
       xp: source.other,
       percent: percent(source.other, total),
       className: 'is-other',
@@ -92,9 +94,9 @@ const sourceRows = computed(() => {
 const focusRangeLabel = computed(() => {
   const range = focusData.value?.range;
   if (!range) return '';
-  if (range.period === 'day') return '今天';
-  if (range.period === 'week') return '本周';
-  if (range.period === 'month') return '本月';
+  if (range.period === 'day') return t('growth.today');
+  if (range.period === 'week') return t('growth.week');
+  if (range.period === 'month') return t('growth.month');
   return `${range.fromDate.slice(5)} – ${range.toDate.slice(5)}`;
 });
 
@@ -103,9 +105,7 @@ const memoryCurve = computed(() =>
 );
 
 const activeSourceHint = computed(() =>
-  activeSource.value === 'study'
-    ? '近 30 天 · 预测 7 天'
-    : focusRangeLabel.value,
+  activeSource.value === 'study' ? t('growth.last30') : focusRangeLabel.value,
 );
 
 const hasStudy = computed(() =>
@@ -135,13 +135,15 @@ onShow(() => {
 <template>
   <view class="ld-page growth-page has-tabbar" :class="theme.themeClass">
     <text class="ld-eyebrow">GROWTH</text>
-    <text class="ld-title">成长</text>
+    <text class="ld-title">{{ t('growth.title') }}</text>
 
-    <view v-if="loading && !data" class="empty">正在读取成长记录…</view>
+    <view v-if="loading && !data" class="empty">{{ t('growth.loading') }}</view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="growth.load()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="growth.load()">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <template v-else-if="data">
@@ -162,23 +164,32 @@ onShow(() => {
         />
         <view class="hud-meta">
           <text class="hud-meta-text">
-            累计 {{ data.level.totalValidXP }} XP · 连续 {{ data.streak }} 天
+            {{
+              t('growth.totalXp', {
+                xp: data.level.totalValidXP,
+                days: data.streak,
+              })
+            }}
           </text>
-          <text class="hud-meta-text">今日 {{ data.today.xpGained }} XP</text>
+          <text class="hud-meta-text">{{
+            t('growth.todayXp', { xp: data.today.xpGained })
+          }}</text>
         </view>
       </view>
 
       <view v-else class="hud hud-plain">
         <view class="hud-meta">
-          <text class="hud-meta-text">连续 {{ data.streak }} 天</text>
-          <text class="hud-meta-text"
-            >今日完成 {{ data.today.taskCount }} 项</text
-          >
+          <text class="hud-meta-text">{{
+            t('growth.streak', { days: data.streak })
+          }}</text>
+          <text class="hud-meta-text">{{
+            t('growth.todayDone', { count: data.today.taskCount })
+          }}</text>
         </view>
       </view>
 
       <view v-if="isNewUser" class="panel">
-        <text class="panel-title">还没有成长记录</text>
+        <text class="panel-title">{{ t('growth.noRecords') }}</text>
         <text class="panel-text">{{ ui.labels.firstRecord }}</text>
         <PixelButton variant="ghost" block @click="goQuest">
           {{ ui.labels.growthCta }}
@@ -187,8 +198,8 @@ onShow(() => {
 
       <view v-if="ui.showXp" class="section">
         <view class="section-head">
-          <text class="section-title">经验来源</text>
-          <text class="section-hint">有效行动</text>
+          <text class="section-title">{{ t('growth.xpSource') }}</text>
+          <text class="section-hint">{{ t('growth.validActions') }}</text>
         </view>
         <view v-for="row in sourceRows" :key="row.key" class="source-row">
           <view class="source-line">
@@ -207,8 +218,8 @@ onShow(() => {
 
       <view class="section">
         <view class="section-head">
-          <text class="section-title">活跃日历</text>
-          <text class="section-hint">最近 3 个月</text>
+          <text class="section-title">{{ t('growth.activeCalendar') }}</text>
+          <text class="section-hint">{{ t('growth.last3Months') }}</text>
         </view>
         <ActivityCalendar :days="data.days" :today="data.today.localDate" />
       </view>
@@ -231,7 +242,7 @@ onShow(() => {
           <template v-if="hasStudy || memoryCurve.points.length > 0">
             <view class="chart-block">
               <view class="chart-head">
-                <text class="chart-title">学习量</text>
+                <text class="chart-title">{{ t('growth.studyVolume') }}</text>
               </view>
               <StudyChart
                 v-if="hasStudy"
@@ -245,12 +256,16 @@ onShow(() => {
 
             <view class="chart-block">
               <view class="chart-head">
-                <text class="chart-title">遗忘曲线</text>
+                <text class="chart-title">{{
+                  t('growth.forgettingCurve')
+                }}</text>
                 <text class="chart-hint">
                   {{
                     memoryCurve.sampleCount > 0
-                      ? `基于 ${memoryCurve.sampleCount} 张已学卡片`
-                      : '暂无已学卡片'
+                      ? t('growth.basedOn', {
+                          count: memoryCurve.sampleCount,
+                        })
+                      : t('growth.noLearnedCards')
                   }}
                 </text>
               </view>
@@ -259,7 +274,7 @@ onShow(() => {
                 :curve="memoryCurve"
               />
               <view v-else class="empty-small">
-                还没有足够的复习记录，学几张卡后就能生成个人遗忘曲线。
+                {{ t('growth.curveEmpty') }}
               </view>
             </view>
           </template>

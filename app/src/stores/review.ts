@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { t } from '@/i18n';
 import {
   markCardKnown,
   recordReview,
@@ -49,11 +50,11 @@ export interface ReviewSummary {
   xp: number;
 }
 
-const RATING_LABEL: Record<Rating, string> = {
-  again: '忘记',
-  hard: '模糊',
-  good: '认识',
-};
+function ratingLabel(rating: Rating): string {
+  if (rating === 'again') return t('review.again');
+  if (rating === 'hard') return t('review.hard');
+  return t('review.good');
+}
 
 function emptySummary(): ReviewSummary {
   return {
@@ -73,9 +74,13 @@ function emptySummary(): ReviewSummary {
 function intervalText(dueAt: number, now: number): string {
   const diff = Math.max(0, dueAt - now);
   if (diff < DAY_MS) {
-    return `${Math.max(1, Math.round(diff / MINUTE_MS))} 分钟后`;
+    return t('skill.cardFormat.inMinutes', {
+      count: Math.max(1, Math.round(diff / MINUTE_MS)),
+    });
   }
-  return `${Math.max(1, Math.round(diff / DAY_MS))} 天后`;
+  return t('skill.cardFormat.inDays', {
+    count: Math.max(1, Math.round(diff / DAY_MS)),
+  });
 }
 
 export const useReviewStore = defineStore('review', () => {
@@ -172,7 +177,7 @@ export const useReviewStore = defineStore('review', () => {
       });
       return {
         rating,
-        label: RATING_LABEL[rating],
+        label: ratingLabel(rating),
         intervalText: intervalText(result.dueAt, now),
         xpText: currentUiText().previewXp(item.rewarded, xpForReview()),
       };
@@ -283,7 +288,7 @@ export const useReviewStore = defineStore('review', () => {
       const database = await ensureDb();
       await markCardKnown(database, makeCommandContext(), item.card.id);
       stats.value.markedKnown += 1;
-      showToast('已标记熟识，180 天后再见');
+      showToast(t('review.knownToast'));
       advance();
       void refreshBudget();
     } catch (errorValue) {

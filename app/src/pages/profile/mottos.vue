@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -15,6 +16,7 @@ import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const motto = useMottoStore();
+const { t } = useI18n();
 const { items, customized } = storeToRefs(motto);
 
 const sheetVisible = ref(false);
@@ -25,13 +27,13 @@ const editorMode = ref<'create' | 'edit'>('create');
 const editingId = ref('');
 const editorText = ref('');
 
-const sheetItems: ActionSheetItem[] = [
-  { key: 'edit', label: '编辑语句' },
-  { key: 'delete', label: '删除语句', danger: true },
-];
+const sheetItems = computed<ActionSheetItem[]>(() => [
+  { key: 'edit', label: t('mottos.edit') },
+  { key: 'delete', label: t('mottos.delete'), danger: true },
+]);
 
 const editorTitle = computed(() =>
-  editorMode.value === 'create' ? '添加语句' : '编辑语句',
+  editorMode.value === 'create' ? t('mottos.add') : t('mottos.edit'),
 );
 
 function back(): void {
@@ -71,16 +73,16 @@ function notify(message: string): void {
 
 async function removeItem(item: MottoItem): Promise<void> {
   if (items.value.length <= 1) {
-    notify('至少保留一句');
+    notify(t('mottos.keepOne'));
     return;
   }
   const confirmed = await confirmModal({
-    title: '删除语句',
-    content: `删除后不再随机展示「${item.text}」。`,
-    confirmText: '删除',
+    title: t('mottos.delete'),
+    content: t('mottos.deleteContent', { text: item.text }),
+    confirmText: t('common.delete'),
   });
   if (!confirmed) return;
-  if (!motto.remove(item.id)) notify('至少保留一句');
+  if (!motto.remove(item.id)) notify(t('mottos.keepOne'));
 }
 
 function submit(): void {
@@ -91,7 +93,7 @@ function submit(): void {
       ? motto.add(value)
       : motto.update(editingId.value, value);
   if (!ok) {
-    notify('这句已经在了');
+    notify(t('mottos.duplicate'));
     return;
   }
   editorVisible.value = false;
@@ -99,9 +101,9 @@ function submit(): void {
 
 async function resetDefaults(): Promise<void> {
   const confirmed = await confirmModal({
-    title: '恢复默认语句',
-    content: '当前新增和修改的语句会被清除。',
-    confirmText: '恢复',
+    title: t('mottos.restoreTitle'),
+    content: t('mottos.restoreContent'),
+    confirmText: t('mottos.restoreConfirm'),
   });
   if (confirmed) motto.reset();
 }
@@ -112,14 +114,14 @@ async function resetDefaults(): Promise<void> {
     <view class="top-line">
       <view class="back" @click="back">
         <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
-        <text class="back-text">设置</text>
+        <text class="back-text">{{ t('settings.title') }}</text>
       </view>
-      <text v-if="customized" class="motto-reset" @click="resetDefaults"
-        >恢复默认</text
-      >
+      <text v-if="customized" class="motto-reset" @click="resetDefaults">{{
+        t('mottos.restoreConfirm')
+      }}</text>
     </view>
 
-    <text class="ld-title">励志语句</text>
+    <text class="ld-title">{{ t('mottos.title') }}</text>
 
     <view class="motto-list">
       <view
@@ -143,7 +145,7 @@ async function resetDefaults(): Promise<void> {
       <PixelButton block @click="openCreate">
         <view class="add-btn-inner">
           <ThemeIcon name="plus" glyph="＋" :size="14" tone="current" />
-          <text>添加一句</text>
+          <text>{{ t('mottos.addOne') }}</text>
         </view>
       </PixelButton>
     </view>
@@ -162,17 +164,17 @@ async function resetDefaults(): Promise<void> {
     >
       <PixelInput
         v-model="editorText"
-        placeholder="写一句给自己打气的话"
+        :placeholder="t('mottos.placeholder')"
         :maxlength="60"
         @confirm="submit"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="editorVisible = false"
-          >取消</PixelButton
-        >
-        <PixelButton :disabled="!editorText.trim()" @click="submit"
-          >保存</PixelButton
-        >
+        <PixelButton variant="ghost" @click="editorVisible = false">{{
+          t('common.cancel')
+        }}</PixelButton>
+        <PixelButton :disabled="!editorText.trim()" @click="submit">{{
+          t('common.save')
+        }}</PixelButton>
       </view>
     </PixelModal>
   </view>

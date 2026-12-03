@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import {
-  CALENDAR_WEEKDAYS,
   buildActivityCalendar,
+  calendarWeekdays,
   type CalendarCell,
 } from '@/domain/activityCalendar';
 import type { DailyStat } from '@/domain/types';
@@ -23,6 +24,8 @@ const LABEL_GAP = 6;
 const PANEL_PAD = 14;
 
 const ui = useUiModeStore();
+const { t } = useI18n();
+const weekdays = computed(() => calendarWeekdays());
 
 const calendar = computed(() =>
   buildActivityCalendar(props.days, {
@@ -58,7 +61,9 @@ const info = computed(() => {
       cell.xpGained,
     );
   }
-  return `${calendar.value.activeDays} 天活跃`;
+  return t('components.calendarActive', {
+    count: calendar.value.activeDays,
+  });
 });
 
 function pick(cell: CalendarCell | null): void {
@@ -95,7 +100,7 @@ function pick(cell: CalendarCell | null): void {
           :style="{ width: `${LABEL_W}px`, gap: `${GAP}px` }"
         >
           <view
-            v-for="(label, index) in CALENDAR_WEEKDAYS"
+            v-for="(label, index) in weekdays"
             :key="label"
             class="cal-weekday"
             :style="{ height: `${cellSize}px` }"
@@ -137,14 +142,14 @@ function pick(cell: CalendarCell | null): void {
     <view class="cal-foot">
       <text class="cal-info">{{ info }}</text>
       <view class="cal-legend">
-        <text class="cal-legend-text">少</text>
+        <text class="cal-legend-text">{{ t('components.calendarLess') }}</text>
         <view
           v-for="level in 5"
           :key="level"
           class="cal-swatch"
           :class="`is-level-${level - 1}`"
         />
-        <text class="cal-legend-text">多</text>
+        <text class="cal-legend-text">{{ t('components.calendarMore') }}</text>
       </view>
     </view>
   </view>

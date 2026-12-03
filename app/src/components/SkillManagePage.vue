@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -56,6 +57,7 @@ const props = withDefaults(
 );
 
 const showEditor = ref(false);
+const { t } = useI18n();
 const editorMode = ref<'create' | 'rename'>('create');
 const editingId = ref('');
 const editorInput = ref('');
@@ -88,14 +90,23 @@ const displayRows = computed<ManageRow[]>(() => {
 });
 
 const actionItems = computed<ActionSheetItem[]>(() => [
-  { key: 'rename', label: `重命名${props.entityLabel}` },
-  { key: 'delete', label: `删除${props.entityLabel}`, danger: true },
+  {
+    key: 'rename',
+    label: t('skill.manage.rename', { entity: props.entityLabel }),
+  },
+  {
+    key: 'delete',
+    label: t('skill.manage.delete', { entity: props.entityLabel }),
+    danger: true,
+  },
 ]);
 
 const editorTitle = computed(() =>
   editorMode.value === 'create'
-    ? props.createTitle || `新建${props.entityLabel}`
-    : props.renameTitle || `重命名${props.entityLabel}`,
+    ? props.createTitle ||
+      t('skill.manage.create', { entity: props.entityLabel })
+    : props.renameTitle ||
+      t('skill.manage.renameTitle', { entity: props.entityLabel }),
 );
 
 const backText = computed(() => props.backLabel.replace(/^[‹←]\s*/, ''));
@@ -129,9 +140,9 @@ async function submit(): Promise<void> {
 
 async function remove(row: ManageRow): Promise<void> {
   const confirmed = await confirmModal({
-    title: `删除${props.entityLabel}`,
+    title: t('skill.manage.deleteTitle', { entity: props.entityLabel }),
     content: props.deleteMessage(row.name),
-    confirmText: '删除',
+    confirmText: t('common.delete'),
   });
   if (!confirmed) return;
   await props.removeEntity(row.id);
@@ -177,7 +188,9 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="retry">重试</PixelButton>
+      <PixelButton variant="ghost" @click="retry">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-if="loading && rows.length === 0" class="empty">
@@ -254,11 +267,11 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
         @confirm="submit"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showEditor = false"
-          >取消</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showEditor = false">{{
+          t('common.cancel')
+        }}</PixelButton>
         <PixelButton :disabled="!editorInput.trim() || busy" @click="submit">
-          保存
+          {{ t('common.save') }}
         </PixelButton>
       </view>
     </PixelModal>

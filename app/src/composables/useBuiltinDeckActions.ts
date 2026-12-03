@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import type { BuiltinDeck } from '@/data/builtinDecks';
 import { useSkillStore } from '@/stores/skill';
 import { useUiModeStore } from '@/stores/uiMode';
@@ -10,6 +11,7 @@ import { useUiModeStore } from '@/stores/uiMode';
 export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
   const skill = useSkillStore();
   const ui = useUiModeStore();
+  const { t } = useI18n();
   const adding = ref(false);
   const updating = ref(false);
   const existingId = ref('');
@@ -44,7 +46,10 @@ export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
         await refreshExisting();
         uni.showToast({ title: ui.labels.addedDeck, icon: 'none' });
       } else {
-        uni.showToast({ title: '添加失败', icon: 'none' });
+        uni.showToast({
+          title: t('skill.builtinActions.addFailed'),
+          icon: 'none',
+        });
       }
     } finally {
       adding.value = false;
@@ -61,7 +66,10 @@ export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
         await skill.loadDecks();
         uni.showToast({ title: ui.labels.addedCopy, icon: 'none' });
       } else {
-        uni.showToast({ title: '添加失败', icon: 'none' });
+        uni.showToast({
+          title: t('skill.builtinActions.addFailed'),
+          icon: 'none',
+        });
       }
     } finally {
       adding.value = false;
@@ -76,9 +84,15 @@ export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
       const ok = await skill.syncBuiltinDeck(existingId.value, item);
       if (ok) {
         await refreshExisting();
-        uni.showToast({ title: '已更新内置内容', icon: 'none' });
+        uni.showToast({
+          title: t('skill.builtinActions.updated'),
+          icon: 'none',
+        });
       } else {
-        uni.showToast({ title: '更新失败', icon: 'none' });
+        uni.showToast({
+          title: t('skill.builtinActions.updateFailed'),
+          icon: 'none',
+        });
       }
     } finally {
       updating.value = false;

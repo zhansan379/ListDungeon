@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import PixelButton from './PixelButton.vue';
 import PixelInput from './PixelInput.vue';
 import PixelModal from './PixelModal.vue';
@@ -25,6 +26,7 @@ const emit = defineEmits<{
   (event: 'confirm', value: number): void;
 }>();
 
+const { t } = useI18n();
 const draft = ref('');
 
 watch(
@@ -58,8 +60,10 @@ function confirm(): void {
     </view>
     <text class="nd-range">{{ min }}–{{ max }}</text>
     <view class="modal-actions nd-actions">
-      <PixelButton variant="ghost" @click="emit('close')">取消</PixelButton>
-      <PixelButton @click="confirm">确定</PixelButton>
+      <PixelButton variant="ghost" @click="emit('close')">{{
+        t('common.cancel')
+      }}</PixelButton>
+      <PixelButton @click="confirm">{{ t('common.confirm') }}</PixelButton>
     </view>
   </PixelModal>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import {
   formatFocusDuration,
@@ -11,15 +12,16 @@ import { useUiModeStore } from '@/stores/uiMode';
 
 const focusStats = useFocusStatsStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { data, period, customFrom, customTo, loading, error } =
   storeToRefs(focusStats);
 
-const PERIODS: Array<{ key: FocusPeriod; label: string }> = [
-  { key: 'day', label: '今天' },
-  { key: 'week', label: '本周' },
-  { key: 'month', label: '本月' },
-  { key: 'custom', label: '自定义' },
-];
+const PERIODS = computed<Array<{ key: FocusPeriod; label: string }>>(() => [
+  { key: 'day', label: t('focus.stats.today') },
+  { key: 'week', label: t('focus.stats.week') },
+  { key: 'month', label: t('focus.stats.month') },
+  { key: 'custom', label: t('focus.stats.custom') },
+]);
 
 const COLORS = [
   'var(--ld-accent)',
@@ -31,7 +33,13 @@ const COLORS = [
   'var(--ld-muted)',
 ];
 
-const HOUR_LABELS = ['0 时', '6 时', '12 时', '18 时', '23 时'];
+const HOUR_LABELS = computed(() => [
+  t('focus.stats.hour0'),
+  t('focus.stats.hour6'),
+  t('focus.stats.hour12'),
+  t('focus.stats.hour18'),
+  t('focus.stats.hour23'),
+]);
 
 const totalText = computed(() =>
   formatFocusDuration(data.value?.stats.totalMs ?? 0),
@@ -85,7 +93,9 @@ const hourBars = computed(() => {
 const peakText = computed(() => {
   const stats = data.value?.stats;
   if (!stats || stats.peakHour === null || stats.peakMs <= 0) return '';
-  return `最常专注 ${formatHourRange(stats.peakHour)}`;
+  return t('focus.stats.peak', {
+    range: formatHourRange(stats.peakHour),
+  });
 });
 
 function choosePeriod(value: FocusPeriod): void {
@@ -123,7 +133,7 @@ function changeTo(event: { detail: { value: string } }): void {
       >
         <view class="focus-date">{{ customFrom }}</view>
       </picker>
-      <text class="focus-custom-sep">至</text>
+      <text class="focus-custom-sep">{{ t('focus.stats.to') }}</text>
       <picker
         mode="date"
         :value="customTo"
@@ -139,18 +149,18 @@ function changeTo(event: { detail: { value: string } }): void {
     </view>
 
     <view v-else-if="loading && !data" class="empty-small">
-      正在统计专注记录…
+      {{ t('focus.stats.loading') }}
     </view>
 
     <view v-else-if="!data || data.stats.totalMs <= 0" class="empty-small">
-      这个范围还没有专注记录，去任务行尾的 ⋯ 开启一轮。
+      {{ t('focus.stats.empty') }}
     </view>
 
     <template v-else>
       <view class="focus-summary">
         <view class="focus-summary-item">
           <text class="focus-summary-value">{{ totalText }}</text>
-          <text class="focus-summary-label">专注</text>
+          <text class="focus-summary-label">{{ t('focus.stats.focus') }}</text>
         </view>
         <view v-if="hasOvertime" class="focus-summary-item">
           <text class="focus-summary-value focus-summary-flow"
@@ -160,21 +170,21 @@ function changeTo(event: { detail: { value: string } }): void {
         </view>
         <view v-if="hasBreak" class="focus-summary-item">
           <text class="focus-summary-value">{{ breakText }}</text>
-          <text class="focus-summary-label">休息</text>
+          <text class="focus-summary-label">{{ t('focus.stats.rest') }}</text>
         </view>
       </view>
 
       <view class="chart-block">
         <view class="chart-head">
-          <text class="chart-title">专注分布</text>
+          <text class="chart-title">{{ t('focus.stats.distribution') }}</text>
         </view>
         <view class="focus-chart">
           <view class="focus-donut" :style="donutStyle">
             <view class="focus-donut-hole">
               <text class="focus-donut-total">{{ totalText }}</text>
-              <text class="focus-donut-sub"
-                >{{ data.stats.sessionCount }} 轮</text
-              >
+              <text class="focus-donut-sub">{{
+                t('focus.stats.sessions', { count: data.stats.sessionCount })
+              }}</text>
             </view>
           </view>
 
@@ -193,7 +203,7 @@ function changeTo(event: { detail: { value: string } }): void {
 
       <view class="focus-hours">
         <view class="focus-hours-head">
-          <text class="focus-hours-title">专注时段</text>
+          <text class="focus-hours-title">{{ t('focus.stats.hours') }}</text>
           <text v-if="peakText" class="focus-hours-peak">{{ peakText }}</text>
         </view>
         <view class="hour-bars">

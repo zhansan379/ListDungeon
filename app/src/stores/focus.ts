@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { t } from '@/i18n';
 import {
   abandonedFocusEndAt,
   activeElapsedMs,
@@ -261,13 +262,16 @@ export const useFocusStore = defineStore('focus', () => {
     timer: ActiveFocusTimer,
     at = Date.now(),
   ): void {
-    const title = shortenTitle(timer.taskTitle || '专注', 12);
+    const title = shortenTitle(timer.taskTitle || t('focus.notify.focus'), 12);
     const elapsed = activeElapsedMs(timer, at);
 
     if (timer.segmentStart === null) {
       showFocusPaused({
-        title: `${title} 已暂停`,
-        body: `${timer.phase === 'break' ? '已休息' : '已专注'} ${formatClock(elapsed)}`,
+        title: t('focus.notify.paused', { title }),
+        body:
+          timer.phase === 'break'
+            ? t('focus.notify.pausedBreak', { time: formatClock(elapsed) })
+            : t('focus.notify.pausedFocus', { time: formatClock(elapsed) }),
         taskId: timer.taskId,
       });
       return;
@@ -275,8 +279,8 @@ export const useFocusStore = defineStore('focus', () => {
 
     if (timer.phase === 'break') {
       showFocusLive({
-        title: `${title} · 休息中`,
-        body: '休息中',
+        title: t('focus.notify.breakTitle', { title }),
+        body: t('focus.notify.breakBody'),
         mode: 'countdown',
         timestamp: at + activeRemainingMs(timer, at),
         taskId: timer.taskId,
@@ -289,7 +293,7 @@ export const useFocusStore = defineStore('focus', () => {
       const flowing = currentUiText().flowing;
       showFocusLive({
         title: `${title} · ${flowing}`,
-        body: `${flowing} · 可以继续或休息`,
+        body: t('focus.notify.flowBody', { flow: flowing }),
         mode: 'stopwatch',
         timestamp: at - overtime,
         taskId: timer.taskId,
@@ -301,9 +305,12 @@ export const useFocusStore = defineStore('focus', () => {
       timer.mode === 'countdown'
         ? at + activeRemainingMs(timer, at)
         : at - elapsed;
-    const body = timer.mode === 'countdown' ? '专注中' : '正向计时';
+    const body =
+      timer.mode === 'countdown'
+        ? t('focus.notify.focusing')
+        : t('focus.notify.stopwatch');
     showFocusLive({
-      title: `${title} 进行中`,
+      title: t('focus.notify.inProgress', { title }),
       body,
       mode: timer.mode,
       timestamp,
@@ -565,7 +572,7 @@ export const useFocusStore = defineStore('focus', () => {
         playChime('return');
         try {
           uni.vibrateLong({ fail: () => undefined });
-          uni.showToast({ title: '单轮专注已达 2 小时上限', icon: 'none' });
+          uni.showToast({ title: t('focus.notify.cap'), icon: 'none' });
         } catch {
           // 忽略
         }

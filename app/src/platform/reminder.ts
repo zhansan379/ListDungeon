@@ -1,5 +1,6 @@
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import type { RawSql } from '@/data/driver';
+import { t } from '@/i18n';
 import { currentUiText } from './uiPrefs';
 
 // #ifdef APP-PLUS
@@ -77,12 +78,10 @@ function h5NotificationSupported(): boolean {
 }
 
 export function reminderSupportText(): string {
-  if (nativeUsable)
-    return 'App 原生通知（AlarmManager / UNUserNotificationCenter）';
-  if (h5NotificationSupported()) return '浏览器通知（需页面保持打开）';
-  if (isAppRuntime())
-    return '原生提醒不可用：当前基座未包含 listdungeon-notify 插件';
-  return '当前环境不支持本地通知';
+  if (nativeUsable) return t('platform.reminderNative');
+  if (h5NotificationSupported()) return t('platform.reminderBrowser');
+  if (isAppRuntime()) return t('platform.reminderUnavailable');
+  return t('platform.reminderUnsupported');
 }
 
 /**
@@ -450,8 +449,7 @@ export async function scheduleTestReminder(): Promise<TestReminderResult> {
     if (!probeNativeReminder()) {
       return {
         ok: false,
-        message:
-          '原生提醒插件没有编进当前基座：请在 HBuilderX 重新「制作自定义调试基座」后再运行',
+        message: t('platform.reminderNotBuilt'),
       };
     }
 
@@ -464,7 +462,7 @@ export async function scheduleTestReminder(): Promise<TestReminderResult> {
         nativeNotify?.schedule({
           id: 'test-reminder',
           title: 'ListDungeon',
-          body: '本地提醒测试成功',
+          body: t('platform.reminderTestOk'),
           timestamp: Date.now() + 3000,
           taskId: '',
           success: () => resolve(true),
@@ -482,8 +480,7 @@ export async function scheduleTestReminder(): Promise<TestReminderResult> {
     if (!ok) {
       return {
         ok: false,
-        message:
-          '创建提醒失败：确认已允许通知权限，并重新制作包含原生插件的自定义基座',
+        message: t('platform.reminderCreateFailed'),
       };
     }
 
@@ -491,7 +488,7 @@ export async function scheduleTestReminder(): Promise<TestReminderResult> {
       return {
         ok: true,
         needsPermission: true,
-        message: '提醒已排入系统，但通知权限未开启：请打开通知权限后再试一次',
+        message: t('platform.reminderNoPermission'),
       };
     }
 
@@ -499,41 +496,39 @@ export async function scheduleTestReminder(): Promise<TestReminderResult> {
       return {
         ok: true,
         needsExactAlarm: true,
-        message:
-          '已安排 3 秒后提醒；未开启「闹钟和提醒」权限，到点可能延迟几分钟',
+        message: t('platform.reminderExactDelayed'),
       };
     }
 
     return {
       ok: true,
-      message: '已安排 3 秒后提醒（可退到后台，3 秒内应收到）',
+      message: t('platform.reminderScheduled'),
     };
   }
 
   if (isAppRuntime()) {
     return {
       ok: false,
-      message:
-        '当前基座没有原生提醒插件，提醒不会触发：请重新制作自定义调试基座',
+      message: t('platform.reminderMissingPlugin'),
     };
   }
 
   if (h5NotificationSupported()) {
     const granted = await ensureH5Permission();
     if (!granted) {
-      return { ok: false, message: '浏览器通知权限未开启' };
+      return { ok: false, message: t('platform.reminderBrowserDenied') };
     }
     setTimeout(() => {
       try {
-        new Notification('ListDungeon', { body: '本地提醒测试成功' });
+        new Notification('ListDungeon', { body: t('platform.reminderTestOk') });
       } catch {
         // 忽略
       }
     }, 3000);
-    return { ok: true, message: '已安排 3 秒后提醒（页面需保持打开）' };
+    return { ok: true, message: t('platform.reminderBrowserScheduled') };
   }
 
-  return { ok: false, message: '当前环境不支持本地通知' };
+  return { ok: false, message: t('platform.reminderUnsupported') };
 }
 
 export function handleReminderClick(payload: unknown): void {

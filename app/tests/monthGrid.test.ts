@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MONTH_WEEKDAYS,
   buildMonthGrid,
   monthLabel,
   monthOf,
+  monthWeekdays,
   shiftMonth,
 } from '../src/domain/monthGrid';
 
@@ -24,7 +24,7 @@ describe('monthGrid', () => {
     const grid = buildMonthGrid('2026-12');
     expect(grid.label).toBe('2026年12月');
     expect(grid.weeks).toHaveLength(5);
-    expect(MONTH_WEEKDAYS).toEqual(['日', '一', '二', '三', '四', '五', '六']);
+    expect(monthWeekdays()).toEqual(['日', '一', '二', '三', '四', '五', '六']);
 
     const flat = grid.weeks.flat();
     expect(flat[0]!.date).toBe('2026-11-29');

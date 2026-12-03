@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -25,6 +26,11 @@ import { splitAnswerLineText } from '@/utils/flashcardMarkdown';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
+const { t } = useI18n();
+const clozeToken = computed(() => `{{${t('skill.cardEdit.clozeWord')}}}`);
+const editorPlaceholder = computed(() =>
+  t('skill.cardEdit.editorPlaceholder', { cloze: clozeToken.value }),
+);
 
 const mode = ref<'edit' | 'preview'>('edit');
 const cardId = ref('');
@@ -53,11 +59,11 @@ const showChoiceSheet = ref(false);
 const viewportHeight = ref(0);
 const keyboardHeight = ref(0);
 
-const choiceTypeItems: ActionSheetItem[] = [
-  { key: 'single', label: '单选题' },
-  { key: 'multiple', label: '多选题' },
-  { key: 'judge', label: '判断题' },
-];
+const choiceTypeItems = computed<ActionSheetItem[]>(() => [
+  { key: 'single', label: t('skill.cardEdit.single') },
+  { key: 'multiple', label: t('skill.cardEdit.multiple') },
+  { key: 'judge', label: t('skill.cardEdit.judge') },
+]);
 
 const BODY_MAX = 200000;
 
@@ -115,7 +121,7 @@ function trackCursor(event: { detail?: { cursor?: number } }): void {
 
 function insert(text: string): void {
   if (body.value.length + text.length > BODY_MAX) {
-    uni.showToast({ title: '内容超出长度限制', icon: 'none' });
+    uni.showToast({ title: t('skill.cardEdit.contentTooLong'), icon: 'none' });
     return;
   }
   // 光标未知时直接追加到末尾
@@ -162,11 +168,11 @@ onUnmounted(() => {
 });
 
 function insertHighlight(): void {
-  insert('==高亮==');
+  insert(t('skill.cardEdit.highlightInsert'));
 }
 
 function insertCloze(): void {
-  insert('{{填空}}');
+  insert(clozeToken.value);
 }
 
 function insertAnswerLine(): void {
@@ -180,16 +186,14 @@ function insertChoice(): void {
 function pickChoiceType(key: string): void {
   showChoiceSheet.value = false;
   if (key === 'multiple') {
-    insert(
-      '\n\n- [x] 正确选项 A\n- [x] 正确选项 B\n- [ ] 错误选项 C\n- [ ] 错误选项 D\n',
-    );
+    insert(t('skill.cardEdit.choiceMultipleTemplate'));
     return;
   }
   if (key === 'judge') {
-    insert('\n\n- [x] 正确\n- [ ] 错误\n');
+    insert(t('skill.cardEdit.choiceJudgeTemplate'));
     return;
   }
-  insert('\n\n- [ ] 选项 A\n- [ ] 选项 B\n- [ ] 选项 C\n- [x] 正确选项\n');
+  insert(t('skill.cardEdit.choiceSingleTemplate'));
 }
 
 function insertImage(): void {
@@ -199,7 +203,7 @@ function insertImage(): void {
 
 function confirmImage(): void {
   const url = imageUrl.value.trim();
-  if (url) insert(`\n![图片](${url})\n`);
+  if (url) insert(`\n![${t('skill.cardEdit.imageAlt')}](${url})\n`);
   showImage.value = false;
 }
 
@@ -209,15 +213,15 @@ async function chooseLocalImage(): Promise<void> {
   try {
     const dataUrl = await pickImageAsDataUrl();
     if (!dataUrl) return;
-    insert(`\n![图片](${dataUrl})\n`);
+    insert(`\n![${t('skill.cardEdit.imageAlt')}](${dataUrl})\n`);
     showImage.value = false;
   } catch (errorValue) {
     const message = messageOf(errorValue);
     uni.showToast({
       title:
         message === 'IMAGE_TOO_LARGE'
-          ? '图片太大，换一张或先用链接'
-          : '图片读取失败',
+          ? t('skill.cardEdit.imageTooLarge')
+          : t('skill.cardEdit.imageReadFailed'),
       icon: 'none',
     });
   } finally {
@@ -337,13 +341,13 @@ onLoad(async (options) => {
           class="mode-item"
           :class="{ 'is-active': mode === 'edit' }"
           @click="setMode('edit')"
-          >编辑</text
+          >{{ t('common.edit') }}</text
         >
         <text
           class="mode-item"
           :class="{ 'is-active': mode === 'preview' }"
           @click="setMode('preview')"
-          >预览</text
+          >{{ t('common.preview') }}</text
         >
       </view>
       <view class="ld-appbar-actions">
@@ -351,7 +355,7 @@ onLoad(async (options) => {
           class="ld-appbar-action"
           :class="{ 'is-disabled': !canSave }"
           @click="save"
-          >{{ saving ? '保存中' : '保存' }}</text
+          >{{ saving ? t('skill.cardEdit.saving') : t('common.save') }}</text
         >
       </view>
     </view>
@@ -362,7 +366,7 @@ onLoad(async (options) => {
           class="chapter-chip"
           :class="{ 'is-active': chapterId === null }"
           @click="chapterId = null"
-          >未分组</view
+          >{{ t('skill.study.ungrouped') }}</view
         >
         <view
           v-for="chapter in chapters"
@@ -384,13 +388,15 @@ onLoad(async (options) => {
       <textarea
         v-model="body"
         class="editor-textarea"
-        placeholder="题面：支持 Markdown、==高亮==、{{挖空}}；点「答案线」在下方写答案"
+        :placeholder="editorPlaceholder"
         :maxlength="BODY_MAX"
         :adjust-position="false"
         @input="trackCursor($event)"
         @blur="trackCursor($event)"
       />
-      <text class="char-count">字符 {{ charCount }}</text>
+      <text class="char-count">{{
+        t('skill.cardEdit.charCount', { count: charCount })
+      }}</text>
     </view>
 
     <view v-else class="preview-wrap">
@@ -409,7 +415,7 @@ onLoad(async (options) => {
       <view class="tool" @click="insertHighlight">
         <view class="tool-icon icon-highlight" />
         <PixelIcon class="tool-pixel" name="highlight" :size="18" tone="soft" />
-        <text class="tool-label">高亮</text>
+        <text class="tool-label">{{ t('skill.cardEdit.toolHighlight') }}</text>
       </view>
       <view class="tool" @click="insertAnswerLine">
         <view class="tool-icon icon-answer-line" />
@@ -419,54 +425,62 @@ onLoad(async (options) => {
           :size="18"
           tone="soft"
         />
-        <text class="tool-label">答案线</text>
+        <text class="tool-label">{{ t('skill.cardEdit.toolAnswerLine') }}</text>
       </view>
       <view class="tool" @click="insertImage">
         <view class="tool-icon icon-image" />
         <PixelIcon class="tool-pixel" name="image" :size="18" tone="soft" />
-        <text class="tool-label">图片</text>
+        <text class="tool-label">{{ t('skill.cardEdit.toolImage') }}</text>
       </view>
       <view class="tool" @click="insertCloze">
         <view class="tool-icon icon-cloze" />
         <PixelIcon class="tool-pixel" name="cloze" :size="18" tone="soft" />
-        <text class="tool-label">挖空</text>
+        <text class="tool-label">{{ t('skill.cardEdit.toolCloze') }}</text>
       </view>
       <view class="tool" @click="insertChoice">
         <view class="tool-icon icon-choice" />
         <PixelIcon class="tool-pixel" name="choice" :size="18" tone="soft" />
-        <text class="tool-label">选择题</text>
+        <text class="tool-label">{{ t('skill.cardEdit.toolChoice') }}</text>
       </view>
     </view>
 
     <view v-else class="preview-bottom">
       <PixelButton block @click="previewRevealed = !previewRevealed">
-        {{ previewRevealed ? '收起答案' : '查看答案' }}
+        {{
+          previewRevealed
+            ? t('skill.cardEdit.collapseAnswer')
+            : t('skill.cardEdit.viewAnswer')
+        }}
       </PixelButton>
     </view>
 
     <PixelModal
       :visible="showImage"
-      title="插入图片"
+      :title="t('skill.cardEdit.insertImageTitle')"
       @close="showImage = false"
     >
       <PixelButton block :disabled="pickingImage" @click="chooseLocalImage"
-        >{{ pickingImage ? '处理中…' : '从相册选择' }}
+        >{{
+          pickingImage
+            ? t('skill.cardEdit.processing')
+            : t('skill.cardEdit.chooseFromAlbum')
+        }}
       </PixelButton>
       <view class="image-link">
         <PixelInput
           v-model="imageUrl"
-          placeholder="粘贴图片链接 https://..."
+          :placeholder="t('skill.cardEdit.imageUrlPlaceholder')"
           :maxlength="500"
           @confirm="confirmImage"
         />
       </view>
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showImage = false"
-          >取消</PixelButton
-        >
-        <PixelButton :disabled="!imageUrl.trim()" @click="confirmImage"
-          >插入链接</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showImage = false">{{
+          t('common.cancel')
+        }}</PixelButton>
+        <PixelButton :disabled="!imageUrl.trim()" @click="confirmImage">{{
+          t('skill.cardEdit.insertLink')
+        }}</PixelButton>
       </view>
     </PixelModal>
 

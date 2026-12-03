@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onHide, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
@@ -42,6 +43,7 @@ const mottoStore = useMottoStore();
 const questView = useQuestViewPrefsStore();
 const tabNav = useTabNavStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 
 const quadrantEnabled = computed(() => questView.quadrantEnabled);
 const quadrantView = ref(false);
@@ -87,7 +89,7 @@ const focusPillTitle = computed(() => {
   const timer = focusActive.value;
   if (!timer) return '';
   return timer.phase === 'break'
-    ? `休息中 · ${timer.taskTitle}`
+    ? t('quest.index.breakWith', { title: timer.taskTitle })
     : timer.taskTitle;
 });
 
@@ -105,8 +107,11 @@ const motto = computed(() => mottoStore.text);
 const todayChip = computed(() => {
   const today = character.value.today;
   return ui.showXp
-    ? `今日 ${today.taskCount} 项 · ${today.xpGained} XP`
-    : `今日 ${today.taskCount} 项`;
+    ? t('quest.index.todayChipXp', {
+        count: today.taskCount,
+        xp: today.xpGained,
+      })
+    : t('quest.index.todayChip', { count: today.taskCount });
 });
 
 const {
@@ -252,18 +257,18 @@ function openHistory(): void {
 }
 
 function futureLabel(task: TaskListItem): string {
-  if (task.due_at === null) return '未来';
+  if (task.due_at === null) return t('quest.index.future');
   const zone = getTimeZone();
   const date = localDate(task.due_at, zone);
   const today = localDate(Date.now(), zone);
-  if (date === today) return '今天';
-  if (date === shiftLocalDate(today, 1)) return '明天';
-  if (date === shiftLocalDate(today, 2)) return '后天';
+  if (date === today) return t('common.today');
+  if (date === shiftLocalDate(today, 1)) return t('common.tomorrow');
+  if (date === shiftLocalDate(today, 2)) return t('common.dayAfterTomorrow');
   return date.slice(5);
 }
 
 function notYet(): void {
-  uni.showToast({ title: '还没开始', icon: 'none' });
+  uni.showToast({ title: t('common.notStarted'), icon: 'none' });
 }
 
 /** 筛选时「未来」自动展开，避免结果藏在折叠区里。 */
@@ -297,21 +302,32 @@ const taskSheetItems = computed<ActionSheetItem[]>(() => {
       label: focusActive.value
         ? sameTask
           ? focusActive.value.phase === 'break'
-            ? '查看休息'
-            : '查看专注'
-          : '查看进行中的专注'
-        : '开始专注',
+            ? t('quest.index.viewBreak')
+            : t('quest.index.viewFocus')
+          : t('quest.index.viewActiveFocus')
+        : t('quest.index.startFocus'),
       icon: 'play',
     });
-    items.push({ key: 'pin', label: '置顶任务' });
+    items.push({ key: 'pin', label: t('quest.index.pinTask') });
   }
   if (isOpen && questView.quadrantEnabled) {
     for (const meta of QUADRANTS) {
-      items.push({ key: `move:${meta.key}`, label: `移到 ${meta.label}` });
+      const suffix = meta.key.toUpperCase();
+      items.push({
+        key: `move:${meta.key}`,
+        label: t('quest.index.moveTo', {
+          label: t(`domain.quadrant${suffix}`),
+        }),
+      });
     }
   }
-  items.push({ key: 'edit', label: '编辑任务', icon: 'edit' });
-  items.push({ key: 'delete', label: '删除任务', icon: 'trash', danger: true });
+  items.push({ key: 'edit', label: t('quest.index.editTask'), icon: 'edit' });
+  items.push({
+    key: 'delete',
+    label: t('quest.index.deleteTask'),
+    icon: 'trash',
+    danger: true,
+  });
   return items;
 });
 
@@ -329,7 +345,7 @@ function openFocusPage(): void {
     url: '/pages/quest/focus',
     fail: (error) => {
       console.error('[ListDungeon] 打开专注页失败', error);
-      uni.showToast({ title: '打开专注页失败', icon: 'none' });
+      uni.showToast({ title: t('quest.index.openFocusFailed'), icon: 'none' });
     },
   });
 }
@@ -444,9 +460,12 @@ onHide(() => {
     <view class="quest-hero-copy">
       <view class="hero-top">
         <text class="hero-eyebrow" :style="fadeStyle"
-          >待完成 {{ openTasks.length
-          }}{{ futureTasks.length ? ` · 未来 ${futureTasks.length}` : '' }} ·
-          已完成 {{ totalDoneCount }}</text
+          >{{ t('quest.index.statusPending', { count: openTasks.length })
+          }}{{
+            futureTasks.length
+              ? t('quest.index.statusFuture', { count: futureTasks.length })
+              : ''
+          }}{{ t('quest.index.statusDone', { count: totalDoneCount }) }}</text
         >
         <view class="quest-add" @click="openAddDialog">
           <view class="quest-add-icon"
@@ -463,9 +482,9 @@ onHide(() => {
         <text v-if="ui.showXp" class="chip hero-level"
           >Lv.{{ character.level.level }}</text
         >
-        <text v-if="character.streak > 0" class="chip"
-          >连续 {{ character.streak }} 天</text
-        >
+        <text v-if="character.streak > 0" class="chip">{{
+          t('common.streak', { count: character.streak })
+        }}</text>
         <text class="chip">{{ todayChip }}</text>
       </view>
     </view>
@@ -484,11 +503,13 @@ onHide(() => {
 
       <view v-if="error" class="error-box">
         <text class="error-text">{{ error }}</text>
-        <PixelButton variant="ghost" @click="quest.init()">重试</PixelButton>
+        <PixelButton variant="ghost" @click="quest.init()">{{
+          t('common.retry')
+        }}</PixelButton>
       </view>
 
       <view v-if="loading && tasks.length === 0" class="empty">
-        正在打开本地数据库…
+        {{ t('common.loadingDb') }}
       </view>
 
       <view v-else class="sections" :key="quadrantView ? 'quadrant' : 'list'">
@@ -504,7 +525,7 @@ onHide(() => {
         <template v-else>
           <view class="section">
             <view class="section-head">
-              <text class="section-title">待完成</text>
+              <text class="section-title">{{ t('quest.index.pending') }}</text>
               <view class="section-tail">
                 <view class="history-entry" @click="openHistory">
                   <view class="history-entry-icon">
@@ -559,7 +580,7 @@ onHide(() => {
               {{ ui.labels.emptyTasks }}
             </view>
             <view v-else-if="noTagMatches" class="empty-small">
-              没有带这些标签的任务。
+              {{ t('quest.index.noTagTasks') }}
             </view>
           </view>
 
@@ -568,9 +589,9 @@ onHide(() => {
             class="section future-section"
           >
             <view class="section-head future-head" @click="toggleFuture">
-              <text class="section-title">未来</text>
+              <text class="section-title">{{ t('quest.index.future') }}</text>
               <text v-if="!filtering" class="section-hint">{{
-                showFuture ? '收起' : '展开'
+                showFuture ? t('quest.index.collapse') : t('quest.index.expand')
               }}</text>
               <text class="section-count">{{
                 filteredFutureTasks.length
@@ -604,7 +625,7 @@ onHide(() => {
 
           <view v-if="showDoneSection" class="section">
             <view class="section-head">
-              <text class="section-title">已完成</text>
+              <text class="section-title">{{ t('quest.index.done') }}</text>
               <view class="section-tail">
                 <text
                   v-if="filteredRecentDone.length > 0"

@@ -13,6 +13,7 @@ import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ImageViewer from '@/components/flash/ImageViewer.vue';
 import type { ReviewQueueItem } from '@/data/services/reviewQueue';
 import type { Rating } from '@/domain/types';
+import { useI18n } from 'vue-i18n';
 import { vibrateShort } from '@/platform/feedback';
 import { parseFlashcard } from '@/utils/flashcardMarkdown';
 import {
@@ -43,6 +44,7 @@ const emit = defineEmits<{
 }>();
 
 const instance = getCurrentInstance();
+const { t } = useI18n();
 
 type Phase = 'idle' | 'drag' | 'spring' | 'exit';
 const phase = ref<Phase>('idle');
@@ -612,19 +614,21 @@ onMounted(() => {
       :style="mainStyle"
     >
       <view class="review-card-tint" :style="tintStyle" />
-      <text class="review-stamp stamp-good" :style="stampStyle('right')"
-        >认识</text
-      >
-      <text class="review-stamp stamp-again" :style="stampStyle('left')"
-        >忘记</text
-      >
-      <text class="review-stamp stamp-hard" :style="stampStyle('up')"
-        >模糊</text
-      >
-      <text class="review-stamp stamp-skip" :style="stampStyle('down')"
-        >跳过</text
-      >
-      <text class="review-pre-hint" :style="preHintStyle">先双击查看答案</text>
+      <text class="review-stamp stamp-good" :style="stampStyle('right')">{{
+        t('review.good')
+      }}</text>
+      <text class="review-stamp stamp-again" :style="stampStyle('left')">{{
+        t('review.again')
+      }}</text>
+      <text class="review-stamp stamp-hard" :style="stampStyle('up')">{{
+        t('review.hard')
+      }}</text>
+      <text class="review-stamp stamp-skip" :style="stampStyle('down')">{{
+        t('review.skip')
+      }}</text>
+      <text class="review-pre-hint" :style="preHintStyle">{{
+        t('review.preHint')
+      }}</text>
 
       <scroll-view
         :key="current.card.id"

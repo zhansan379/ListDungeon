@@ -8,6 +8,8 @@
  */
 export type FocusChime = 'flow' | 'break' | 'return';
 
+import { t } from '@/i18n';
+
 type TrackKind = 'work' | 'break';
 
 const WORK_SRC = '/static/audio/focus-work.mp3';
@@ -194,7 +196,10 @@ function trackFor(kind: TrackKind): AudioHandle {
   let handle = tracks.get(kind);
   if (!handle) {
     handle = createHandle(kind === 'work' ? WORK_SRC : BREAK_SRC, {
-      name: kind === 'work' ? '专注背景音' : '休息背景音',
+      name:
+        kind === 'work'
+          ? t('focus.audio.workName')
+          : t('focus.audio.breakName'),
       loop: true,
       volume: 0,
     });
@@ -207,7 +212,7 @@ function chimeFor(kind: FocusChime): AudioHandle {
   let handle = chimes.get(kind);
   if (!handle) {
     handle = createHandle(CHIME_SRC[kind], {
-      name: `提示音 ${kind}`,
+      name: t('focus.audio.chime', { kind }),
       loop: false,
       volume: CHIME_VOLUME,
     });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
@@ -16,6 +17,7 @@ import { useUiModeStore } from '@/stores/uiMode';
 
 const theme = usePageTheme();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const deckId = ref('');
 
 const deck = computed<BuiltinDeck | null>(
@@ -121,7 +123,7 @@ onShow(() => {
         deck?.name ?? ui.labels.builtinDeck
       }}</text>
       <view class="ld-appbar-actions">
-        <text class="builtin-badge">内置</text>
+        <text class="builtin-badge">{{ t('skill.builtin.builtin') }}</text>
       </view>
     </view>
 
@@ -137,15 +139,21 @@ onShow(() => {
         <view class="builtin-stats">
           <view v-if="deck.stars" class="builtin-stat">
             <text class="builtin-stat-num">{{ deck.stars }}</text>
-            <text class="builtin-stat-label">收藏数</text>
+            <text class="builtin-stat-label">{{
+              t('skill.builtin.favorites')
+            }}</text>
           </view>
           <view v-if="chapterCount > 0" class="builtin-stat">
             <text class="builtin-stat-num">{{ chapterCount }}</text>
-            <text class="builtin-stat-label">章节</text>
+            <text class="builtin-stat-label">{{
+              t('skill.builtin.chapters')
+            }}</text>
           </view>
           <view class="builtin-stat">
             <text class="builtin-stat-num">{{ deck.cards.length }}</text>
-            <text class="builtin-stat-label">卡片数</text>
+            <text class="builtin-stat-label">{{
+              t('skill.builtin.cards')
+            }}</text>
           </view>
         </view>
       </view>
@@ -160,7 +168,7 @@ onShow(() => {
             <ThemeIcon name="check" glyph="✓" :size="11" tone="on-accent" />
           </view>
           <text class="builtin-section-name">{{
-            section.name || '全部卡片'
+            section.name || t('skill.builtin.allCards')
           }}</text>
           <text class="builtin-section-count">{{ section.items.length }}</text>
         </view>
@@ -184,9 +192,13 @@ onShow(() => {
     </template>
 
     <view v-if="deck" class="bottom-bar builtin-bottom">
-      <text class="builtin-status">{{ added ? '已添加' : '未添加' }}</text>
+      <text class="builtin-status">{{
+        added ? t('skill.builtin.added') : t('skill.builtin.notAdded')
+      }}</text>
       <view v-if="added" class="builtin-button-row">
-        <PixelButton block @click="openExisting">打开</PixelButton>
+        <PixelButton block @click="openExisting">{{
+          t('skill.builtin.open')
+        }}</PixelButton>
         <PixelButton
           variant="ghost"
           block
@@ -196,13 +208,17 @@ onShow(() => {
         >
       </view>
       <PixelButton v-else :disabled="adding" block @click="addDeck">{{
-        adding ? '添加中…' : '添加'
+        adding ? t('skill.builtin.adding') : t('skill.builtin.add')
       }}</PixelButton>
       <text
         v-if="added && updateAvailable"
         class="builtin-update"
         @click="updateDeck"
-        >{{ updating ? '更新中…' : '更新内置内容' }}</text
+        >{{
+          updating
+            ? t('skill.builtin.updating')
+            : t('skill.builtin.updateBuiltin')
+        }}</text
       >
     </view>
   </view>

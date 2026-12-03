@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -33,6 +34,7 @@ import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const ui = useUiModeStore();
+const { t } = useI18n();
 
 const cardId = ref('');
 const builtinDeckId = ref('');
@@ -69,8 +71,10 @@ const builtinUpdateAvailable = computed(() => {
 });
 const isSelected = computed(() => detail.value?.state.in_study_pool === 1);
 const chapterLabel = computed(() => {
-  if (builtinMode.value) return builtinCard.value?.chapter ?? '内置卡片';
-  return detail.value?.chapter?.name || '题面';
+  if (builtinMode.value) {
+    return builtinCard.value?.chapter ?? t('skill.preview.builtinCard');
+  }
+  return detail.value?.chapter?.name || t('skill.preview.front');
 });
 
 const activeCard = computed(() => detail.value?.card ?? builtinCard.value);
@@ -119,7 +123,7 @@ async function addToStudy(): Promise<void> {
       true,
     );
     await load();
-    uni.showToast({ title: '已加入学习', icon: 'none' });
+    uni.showToast({ title: t('skill.preview.addedToStudy'), icon: 'none' });
   } catch (errorValue) {
     uni.showToast({ title: messageOf(errorValue), icon: 'none' });
   } finally {
@@ -142,15 +146,17 @@ const cardMenuItems = computed<ActionSheetItem[]>(() => {
   const items: ActionSheetItem[] = [
     {
       key: 'favorite',
-      label: detail.value?.card.is_favorite ? '取消收藏' : '收藏卡片',
+      label: detail.value?.card.is_favorite
+        ? t('skill.preview.unfavorite')
+        : t('skill.preview.favorite'),
     },
   ];
   if (isSelected.value) {
-    items.push({ key: 'remove', label: '移出学习' });
+    items.push({ key: 'remove', label: t('skill.preview.removeStudy') });
   }
   items.push(
-    { key: 'edit', label: '编辑卡片' },
-    { key: 'delete', label: '删除卡片', danger: true },
+    { key: 'edit', label: t('skill.preview.editCard') },
+    { key: 'delete', label: t('skill.preview.deleteCard'), danger: true },
   );
   return items;
 });
@@ -188,7 +194,7 @@ async function removeFromStudy(): Promise<void> {
       false,
     );
     await load();
-    uni.showToast({ title: '已移出学习', icon: 'none' });
+    uni.showToast({ title: t('skill.preview.removedStudy'), icon: 'none' });
   } catch (errorValue) {
     uni.showToast({ title: messageOf(errorValue), icon: 'none' });
   }
@@ -210,9 +216,9 @@ async function sheetDelete(): Promise<void> {
   if (!detail.value) return;
   const card = detail.value.card;
   const ok = await confirmModal({
-    title: '删除卡片',
-    content: `「${card.front}」会被删除，复习历史保留。`,
-    confirmText: '删除',
+    title: t('skill.preview.deleteTitle'),
+    content: t('skill.preview.deleteContent', { front: card.front }),
+    confirmText: t('common.delete'),
   });
   if (!ok) return;
   try {
@@ -272,7 +278,9 @@ onShow(() => {
         @click="goBack"
       />
       <view class="ld-appbar-title preview-title-wrap">
-        <text class="preview-deck">{{ deckName || '卡片预览' }}</text>
+        <text class="preview-deck">{{
+          deckName || t('skill.preview.preview')
+        }}</text>
         <ThemeIcon
           v-if="detail?.card.is_favorite"
           class="preview-star"
@@ -292,17 +300,19 @@ onShow(() => {
         @click="openCardMenu"
       />
       <view v-else class="ld-appbar-actions">
-        <text class="preview-badge">内置</text>
+        <text class="preview-badge">{{ t('skill.preview.builtin') }}</text>
       </view>
     </view>
 
     <view v-if="loading && !detail && !builtinCard" class="empty">
-      正在加载卡片…
+      {{ t('skill.preview.loading') }}
     </view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="load">重试</PixelButton>
+      <PixelButton variant="ghost" @click="load">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else-if="activeCard" class="preview-body">
@@ -321,12 +331,16 @@ onShow(() => {
       </view>
     </view>
 
-    <view v-else class="empty">卡片不存在或已被删除。</view>
+    <view v-else class="empty">{{ t('skill.preview.missing') }}</view>
 
     <view v-if="detail" class="preview-bottom">
       <view class="preview-reveal" @click="revealed = !revealed">
         <ThemeIcon class="preview-eye" name="eye" glyph="◉" :size="14" />
-        <text>{{ revealed ? '收起答案' : '查看答案' }}</text>
+        <text>{{
+          revealed
+            ? t('skill.preview.collapseAnswer')
+            : t('skill.preview.viewAnswer')
+        }}</text>
       </view>
 
       <view class="preview-select-bar">
@@ -345,7 +359,11 @@ onShow(() => {
           :class="{ 'is-disabled': isSelected || adding }"
           @click="addToStudy()"
         >
-          {{ isSelected ? '已加入学习' : '加入学习' }}
+          {{
+            isSelected
+              ? t('skill.preview.addedToStudy')
+              : t('skill.preview.addToStudy')
+          }}
         </view>
       </view>
     </view>
@@ -353,13 +371,19 @@ onShow(() => {
     <view v-if="builtinCard" class="preview-bottom">
       <view class="preview-reveal" @click="revealed = !revealed">
         <ThemeIcon class="preview-eye" name="eye" glyph="◉" :size="14" />
-        <text>{{ revealed ? '收起答案' : '查看答案' }}</text>
+        <text>{{
+          revealed
+            ? t('skill.preview.collapseAnswer')
+            : t('skill.preview.viewAnswer')
+        }}</text>
       </view>
       <text class="builtin-status">{{
-        builtinAdded ? '已添加' : '未添加'
+        builtinAdded ? t('skill.preview.added') : t('skill.preview.notAdded')
       }}</text>
       <view v-if="builtinAdded" class="builtin-button-row">
-        <PixelButton block @click="openBuiltinExisting">打开</PixelButton>
+        <PixelButton block @click="openBuiltinExisting">{{
+          t('skill.preview.open')
+        }}</PixelButton>
         <PixelButton
           variant="ghost"
           block
@@ -369,13 +393,17 @@ onShow(() => {
         >
       </view>
       <PixelButton v-else block :disabled="adding" @click="addBuiltin">{{
-        adding ? '添加中…' : '添加'
+        adding ? t('skill.preview.adding') : t('skill.preview.add')
       }}</PixelButton>
       <text
         v-if="builtinAdded && builtinUpdateAvailable"
         class="builtin-update"
         @click="updateBuiltin"
-        >{{ updating ? '更新中…' : '更新内置内容' }}</text
+        >{{
+          updating
+            ? t('skill.preview.updating')
+            : t('skill.preview.updateBuiltin')
+        }}</text
       >
     </view>
 

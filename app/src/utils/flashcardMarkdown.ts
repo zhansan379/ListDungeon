@@ -188,7 +188,13 @@ export type ChoiceKind = 'single' | 'multiple' | 'judge';
 export function choiceKind(choices: readonly ChoiceOption[]): ChoiceKind {
   if (
     choices.length === 2 &&
-    choices.every((option) => option.text === '正确' || option.text === '错误')
+    choices.every(
+      (option) =>
+        option.text === '正确' ||
+        option.text === '错误' ||
+        option.text.toLowerCase() === 'true' ||
+        option.text.toLowerCase() === 'false',
+    )
   ) {
     return 'judge';
   }

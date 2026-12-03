@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import {
   choiceKind,
   parseFlashcard,
@@ -25,13 +26,16 @@ const emit = defineEmits<{
 }>();
 
 const parsed = computed(() => parseFlashcard(props.front, props.back));
+const { t } = useI18n();
 const selected = ref<number[]>([]);
 const shuffled = computed(() => shuffleChoices(parsed.value.choices));
 const kind = computed(() => choiceKind(parsed.value.choices));
 const isMultiple = computed(() => kind.value === 'multiple');
 const choiceLabel = computed(() => {
-  if (kind.value === 'judge') return '判断题';
-  return isMultiple.value ? '多选题' : '单选题';
+  if (kind.value === 'judge') return t('components.flashJudge');
+  return isMultiple.value
+    ? t('components.flashMultiple')
+    : t('components.flashSingle');
 });
 
 type RenderSegment =
@@ -151,7 +155,9 @@ function choose(index: number): void {
         @click="!revealed && emit('reveal')"
       >
         <text class="choice-type">{{ choiceLabel }}</text>
-        <text v-if="!revealed" class="choice-action">点此显示答案</text>
+        <text v-if="!revealed" class="choice-action">{{
+          t('components.flashReveal')
+        }}</text>
       </view>
     </view>
 
@@ -179,7 +185,7 @@ function choose(index: number): void {
     </template>
 
     <view v-if="revealed && hasAnswer" class="answer-block">
-      <text class="answer-label">答案</text>
+      <text class="answer-label">{{ t('components.flashAnswer') }}</text>
       <template v-for="(segment, index) in answerSegments" :key="`a-${index}`">
         <rich-text
           v-if="segment.type === 'text'"

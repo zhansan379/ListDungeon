@@ -1,5 +1,6 @@
 import type { SqlDriver } from '../data/driver';
 import { AppDatabase } from '../data/sqlite/appDatabase';
+import { t } from '@/i18n';
 import { MOCK_DATABASE_NAME, maybeSeedMockData } from '../mock';
 import { getDeviceId } from './device';
 
@@ -23,7 +24,7 @@ async function createDriver(name: string): Promise<SqlDriver> {
   // #endif
 
   // #ifndef APP-PLUS || H5
-  throw new Error('当前平台未接入本地数据库，请使用 App 或 H5 运行');
+  throw new Error(t('platform.dbUnavailable'));
   // #endif
 }
 

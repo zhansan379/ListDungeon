@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import {
   buildStudyChart,
   formatStudyDate,
@@ -14,6 +15,7 @@ const props = defineProps<{
 const chart = computed(() =>
   buildStudyChart(props.days, { today: props.today }),
 );
+const { t } = useI18n();
 const picked = ref<string | null>(null);
 
 const pickedBar = computed(
@@ -25,10 +27,14 @@ const detailText = computed(() => {
   if (!bar) return '';
   const parts = [
     formatStudyDate(bar.localDate),
-    `新学 ${bar.newCount}`,
-    `复习 ${bar.reviewCount}`,
+    t('components.studyChartTipNew', { count: bar.newCount }),
+    t('components.studyChartTipReview', { count: bar.reviewCount }),
   ];
-  if (bar.forecastCount > 0) parts.push(`待学 ${bar.forecastCount}`);
+  if (bar.forecastCount > 0) {
+    parts.push(
+      t('components.studyChartTipForecast', { count: bar.forecastCount }),
+    );
+  }
   return parts.join(' · ');
 });
 
@@ -42,15 +48,21 @@ function pick(localDate: string): void {
     <view class="study-legend">
       <view class="study-legend-item">
         <view class="study-dot is-new" />
-        <text class="study-legend-text">新学习</text>
+        <text class="study-legend-text">{{
+          t('components.studyChartNew')
+        }}</text>
       </view>
       <view class="study-legend-item">
         <view class="study-dot is-review" />
-        <text class="study-legend-text">复习</text>
+        <text class="study-legend-text">{{
+          t('components.studyChartReview')
+        }}</text>
       </view>
       <view class="study-legend-item">
         <view class="study-dot is-forecast" />
-        <text class="study-legend-text">待学预测</text>
+        <text class="study-legend-text">{{
+          t('components.studyChartForecast')
+        }}</text>
       </view>
     </view>
 

@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 type PlusGlobal = {
   plus?: {
     io?: any;
@@ -107,7 +109,8 @@ function readAppTextFile(path: string): Promise<string> {
             const reader = new plus!.io.FileReader();
             reader.onloadend = (event: any) =>
               resolve(String(event?.target?.result ?? ''));
-            reader.onerror = () => reject(new Error('文件读取失败'));
+            reader.onerror = () =>
+              reject(new Error(t('platform.backupReadFailed')));
             reader.readAsText(file, 'utf-8');
           },
           (error: unknown) => reject(error),
@@ -129,7 +132,7 @@ function waitActivityResult(
 ): Promise<any | null> {
   const plus = currentPlus();
   const main = plus?.android?.runtimeMainActivity();
-  if (!main) return Promise.reject(new Error('无法打开系统文件选择器'));
+  if (!main) return Promise.reject(new Error(t('platform.backupNoPicker')));
 
   return new Promise((resolve, reject) => {
     const previous = main.onActivityResult;
@@ -265,7 +268,7 @@ function pickInBrowser(): Promise<PickedTextFile | null> {
   return new Promise((resolve, reject) => {
     const doc = (globalThis as { document?: Document }).document;
     if (!doc) {
-      reject(new Error('当前环境不支持选择文件'));
+      reject(new Error(t('platform.backupUnsupported')));
       return;
     }
 
@@ -313,7 +316,7 @@ function pickInBrowser(): Promise<PickedTextFile | null> {
       reader.onerror = (): void => {
         settled = true;
         cleanup();
-        reject(new Error('文件读取失败'));
+        reject(new Error(t('platform.backupReadFailed')));
       };
       reader.readAsText(file, 'utf-8');
     };
@@ -331,7 +334,7 @@ function pickInBrowser(): Promise<PickedTextFile | null> {
 
 async function pickOnAndroid(): Promise<PickedTextFile | null> {
   const plus = currentPlus();
-  if (!plus?.android) throw new Error('当前环境不支持选择文件');
+  if (!plus?.android) throw new Error(t('platform.backupUnsupported'));
   const main = plus.android.runtimeMainActivity();
 
   const result = await waitActivityResult(PICK_REQUEST_CODE, () => {
@@ -379,7 +382,7 @@ export async function pickBackupFile(): Promise<PickedTextFile | null> {
   const plus = currentPlus();
   if (!plus) return pickInBrowser();
 
-  throw new Error('当前平台暂不支持选择文件，请更新版本后重试');
+  throw new Error(t('platform.backupPlatformUnsupported'));
 }
 
 /**
@@ -419,15 +422,17 @@ export async function exportBackupFile(
       const uri = plus.android.invoke(result, 'getData');
       if (!uri) return null;
       await copyAppFileToUri(tempPath, uri);
-      return '文件已保存到你选择的位置';
+      return t('platform.backupSaved');
     } finally {
       removeAppFile(tempPath);
     }
   }
 
   if (!currentPlus()) {
-    if (downloadInBrowser(filename, text)) return '浏览器下载';
-    throw new Error('当前环境不支持文件保存');
+    if (downloadInBrowser(filename, text)) {
+      return t('platform.backupBrowserDownload');
+    }
+    throw new Error(t('platform.backupSaveUnsupported'));
   }
 
   const directories = ['_documents/', '_doc/'];
@@ -435,15 +440,15 @@ export async function exportBackupFile(
   for (const directory of directories) {
     try {
       const path = await writeWithPlus(directory, filename, text);
-      return `App 文件：${path}`;
+      return t('platform.backupAppPath', { path });
     } catch (error) {
       lastError = error;
     }
   }
   throw new Error(
-    `文件保存失败：${
-      lastError instanceof Error ? lastError.message : String(lastError)
-    }`,
+    t('platform.backupSaveFailed', {
+      error: lastError instanceof Error ? lastError.message : String(lastError),
+    }),
   );
 }
 

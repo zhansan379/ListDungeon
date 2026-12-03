@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
@@ -33,7 +34,6 @@ import {
   type Quadrant,
 } from '@/domain/quadrant';
 import {
-  REPEAT_LABELS,
   dayOfMonth,
   encodeRepeatSpec,
   firstOccurrence,
@@ -59,6 +59,7 @@ const mode = ref<'create' | 'edit'>('create');
 const theme = usePageTheme();
 const questView = useQuestViewPrefsStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const taskId = ref('');
 const loading = ref(true);
 const busy = ref(false);
@@ -83,20 +84,20 @@ const stepDraft = ref('');
 const remindDraft = ref(Date.now());
 const remindPickerRef = ref<{ open: () => void } | null>(null);
 
-const difficultyOptions: Array<{
-  value: Difficulty;
-  label: string;
-  xp: number;
-}> = [
-  { value: 'easy', label: '轻松', xp: 10 },
-  { value: 'normal', label: '标准', xp: 20 },
-  { value: 'hard', label: '困难', xp: 40 },
-];
+const difficultyOptions = computed<
+  Array<{ value: Difficulty; label: string; xp: number }>
+>(() => [
+  { value: 'easy', label: t('quest.editor.difficultyEasy'), xp: 10 },
+  { value: 'normal', label: t('quest.editor.difficultyNormal'), xp: 20 },
+  { value: 'hard', label: t('quest.editor.difficultyHard'), xp: 40 },
+]);
 
 const difficultyIndex = computed(() =>
   Math.max(
     0,
-    difficultyOptions.findIndex((option) => option.value === difficulty.value),
+    difficultyOptions.value.findIndex(
+      (option) => option.value === difficulty.value,
+    ),
   ),
 );
 
@@ -114,35 +115,58 @@ const repeatModes: RepeatMode[] = [
   'range',
 ];
 
-const reminderLabels = [
-  '不提醒',
-  '10 分钟后',
-  '半小时后',
-  '一小时后',
-  '明天 09:00',
-  '选择日期和时间',
-];
+const REPEAT_I18N: Record<RepeatMode, string> = {
+  none: 'domain.repeatNone',
+  daily: 'domain.repeatDaily',
+  weekdays: 'domain.repeatWeekdays',
+  weekly: 'domain.repeatWeekly',
+  monthly: 'domain.repeatMonthly',
+  yearly: 'domain.repeatYearly',
+  custom: 'domain.repeatCustom',
+  range: 'domain.repeatCustom',
+};
+
+function repeatLabel(mode: RepeatMode): string {
+  return t(REPEAT_I18N[mode] ?? 'domain.repeatNone');
+}
+
+const reminderLabels = computed(() => [
+  t('quest.editor.notRemind'),
+  t('quest.editor.in10Min'),
+  t('quest.editor.in30Min'),
+  t('quest.editor.in1Hour'),
+  t('quest.editor.tomorrow9'),
+  t('quest.editor.pickDateTime'),
+]);
 
 const remindSheetVisible = ref(false);
 const quadrantSheetVisible = ref(false);
 
 const quadrantItems = computed<ActionSheetItem[]>(() => [
-  ...QUADRANTS.map((item) => ({ key: item.key, label: item.label })),
-  { key: 'none', label: '未分类' },
+  ...QUADRANTS.map((item) => ({
+    key: item.key,
+    label: t(`domain.quadrant${item.key.toUpperCase()}`),
+  })),
+  { key: 'none', label: t('quest.editor.unclassified') },
 ]);
 
-const quadrantLabel = computed(
-  () => quadrantMeta(quadrant.value)?.label ?? '未分类',
-);
+const quadrantLabel = computed(() => {
+  const meta = quadrantMeta(quadrant.value);
+  return meta
+    ? t(`domain.quadrant${meta.key.toUpperCase()}`)
+    : t('quest.editor.unclassified');
+});
 
 function selectQuadrant(key: string): void {
   quadrant.value = key === 'none' ? null : parseQuadrant(key);
 }
 
-const remindItems: ActionSheetItem[] = reminderLabels.map((label, index) => ({
-  key: String(index),
-  label,
-}));
+const remindItems = computed<ActionSheetItem[]>(() =>
+  reminderLabels.value.map((label, index) => ({
+    key: String(index),
+    label,
+  })),
+);
 
 const repeatIndex = computed(() => {
   const index = repeatModes.findIndex((item) => item === repeatMode.value);
@@ -152,22 +176,39 @@ const repeatIndex = computed(() => {
 /** 日期字段的含义跟着重复状态走：有重复是周期开始日，无重复是这条待办的可用日。 */
 const isRepeating = computed(() => repeatMode.value !== 'none');
 
-const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-const WEEKDAY_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEKDAY_LABELS = computed(() => [
+  t('quest.editor.weekday0'),
+  t('quest.editor.weekday1'),
+  t('quest.editor.weekday2'),
+  t('quest.editor.weekday3'),
+  t('quest.editor.weekday4'),
+  t('quest.editor.weekday5'),
+  t('quest.editor.weekday6'),
+]);
+const WEEKDAY_SHORT = computed(() => [
+  t('quest.editor.weekdayShort0'),
+  t('quest.editor.weekdayShort1'),
+  t('quest.editor.weekdayShort2'),
+  t('quest.editor.weekdayShort3'),
+  t('quest.editor.weekdayShort4'),
+  t('quest.editor.weekdayShort5'),
+  t('quest.editor.weekdayShort6'),
+]);
 
 /** 12-05 周五；跨年时补年份。 */
 function formatShortDate(epoch: number, zone: string): string {
   const date = localDate(epoch, zone);
   const [year, month, day] = date.split('-').map(Number);
   if (!year || !month || !day) return date;
-  const weekday = WEEKDAY_LABELS[new Date(year, month - 1, day).getDay()] ?? '';
+  const weekday =
+    WEEKDAY_LABELS.value[new Date(year, month - 1, day).getDay()] ?? '';
   const today = localDate(Date.now(), zone);
   const head = date.slice(0, 4) === today.slice(0, 4) ? date.slice(5) : date;
   return weekday ? `${head} ${weekday}` : head;
 }
 
 const dueDateLabel = computed(() => {
-  if (!dueDate.value) return '今天';
+  if (!dueDate.value) return t('quest.editor.today');
   return formatShortDate(localDateToEpoch(dueDate.value, 0, 0), getTimeZone());
 });
 
@@ -185,7 +226,9 @@ const calendarDefault = computed<[string, string]>(() => [
 ]);
 
 const rangeLabel = computed(() => {
-  if (!rangeStart.value || !rangeEnd.value) return '选择日期范围';
+  if (!rangeStart.value || !rangeEnd.value) {
+    return t('quest.editor.pickRange');
+  }
   return `${shortDate(rangeStart.value)} → ${shortDate(rangeEnd.value)}`;
 });
 
@@ -346,15 +389,17 @@ function onRemindConfirm(event: { value: number | string }): void {
 }
 
 function reminderText(value: number | null): string {
-  if (value === null) return '不提醒';
+  if (value === null) return t('quest.editor.notRemind');
   const zone = getTimeZone();
   const date = localDate(value, zone);
   const today = localDate(Date.now(), zone);
   const time = `${pad(new Date(value).getHours())}:${pad(
     new Date(value).getMinutes(),
   )}`;
-  if (date === today) return `今天 ${time}`;
-  if (date === shiftLocalDate(today, 1)) return `明天 ${time}`;
+  if (date === today) return t('quest.editor.todayAt', { time });
+  if (date === shiftLocalDate(today, 1)) {
+    return t('quest.editor.tomorrowAt', { time });
+  }
   return `${date.slice(5)} ${time}`;
 }
 
@@ -363,9 +408,9 @@ function startLabel(epoch: number): string {
   const zone = getTimeZone();
   const date = localDate(epoch, zone);
   const today = localDate(Date.now(), zone);
-  if (date === today) return '今天';
-  if (date === shiftLocalDate(today, 1)) return '明天';
-  if (date === shiftLocalDate(today, 2)) return '后天';
+  if (date === today) return t('quest.editor.today');
+  if (date === shiftLocalDate(today, 1)) return t('quest.editor.tomorrow');
+  if (date === shiftLocalDate(today, 2)) return t('quest.editor.dayAfter');
   return date.slice(5);
 }
 
@@ -463,7 +508,7 @@ function toggleRepeatDay(day: number): void {
   const has = repeatDays.value.includes(day);
   // 至少保留一天；想换日子时先加新的，再取消旧的
   if (has && repeatDays.value.length === 1) {
-    uni.showToast({ title: '至少保留一天', icon: 'none' });
+    uni.showToast({ title: t('quest.editor.keepOneDay'), icon: 'none' });
     return;
   }
   repeatDays.value = has
@@ -576,7 +621,10 @@ async function submit(): Promise<void> {
     }
 
     if (dueAt !== null && dueAt > Date.now()) {
-      uni.showToast({ title: `${startLabel(dueAt)}开始`, icon: 'none' });
+      uni.showToast({
+        title: t('quest.editor.startsAt', { label: startLabel(dueAt) }),
+        icon: 'none',
+      });
     }
 
     uni.navigateBack({
@@ -657,54 +705,60 @@ onUnmounted(() => {
 <template>
   <view class="ld-page editor-page has-fixed-bar" :class="theme.themeClass">
     <view class="ld-appbar">
-      <text class="ld-appbar-action is-quiet" @click="goBack">取消</text>
+      <text class="ld-appbar-action is-quiet" @click="goBack">{{
+        t('common.cancel')
+      }}</text>
       <text class="ld-appbar-title">{{
-        mode === 'create' ? ui.labels.newTaskTitle : '编辑任务'
+        mode === 'create' ? ui.labels.newTaskTitle : t('quest.editor.editTitle')
       }}</text>
       <view class="ld-appbar-actions">
         <text
           class="ld-appbar-action"
           :class="{ 'is-disabled': !title.trim() || busy || loading }"
           @click="submit"
-          >{{ mode === 'create' ? '完成' : '保存' }}</text
+          >{{ mode === 'create' ? t('common.done') : t('common.save') }}</text
         >
       </view>
     </view>
 
-    <view v-if="loading" class="empty">正在加载任务…</view>
+    <view v-if="loading" class="empty">{{ t('quest.editor.loading') }}</view>
 
     <view v-else-if="error && mode === 'edit' && !title" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="loadTask">重试</PixelButton>
+      <PixelButton variant="ghost" @click="loadTask">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else class="form-body">
       <view class="form-section">
-        <text class="field-label">标题</text>
+        <text class="field-label">{{ t('quest.editor.fieldTitle') }}</text>
         <input
           v-model="title"
           class="form-input"
-          placeholder="要完成什么？"
+          :placeholder="t('quest.editor.titlePlaceholder')"
           :maxlength="60"
         />
       </view>
 
       <view class="form-section">
-        <text class="field-label">描述</text>
+        <text class="field-label">{{ t('quest.editor.fieldDesc') }}</text>
         <textarea
           v-model="note"
           class="form-textarea"
-          placeholder="补充目标、材料或背景（可选）"
+          :placeholder="t('quest.editor.descPlaceholder')"
           :maxlength="300"
         />
       </view>
 
       <view class="form-section section-subtasks">
         <view class="field-head">
-          <text class="field-label is-inline">子任务</text>
-          <text v-if="steps.length" class="field-count"
-            >{{ steps.length }} 步</text
-          >
+          <text class="field-label is-inline">{{
+            t('quest.editor.fieldSteps')
+          }}</text>
+          <text v-if="steps.length" class="field-count">{{
+            t('quest.editor.stepsCount', { count: steps.length })
+          }}</text>
         </view>
         <view class="form-card">
           <view
@@ -750,7 +804,7 @@ onUnmounted(() => {
             <input
               v-model="stepDraft"
               class="add-input"
-              placeholder="添加子任务"
+              :placeholder="t('quest.editor.stepPlaceholder')"
               :maxlength="60"
               confirm-type="done"
               @confirm="addStep"
@@ -764,10 +818,10 @@ onUnmounted(() => {
           <view class="field-col">
             <text class="field-label">{{
               repeatMode === 'range'
-                ? '日期范围'
+                ? t('quest.editor.dateRange')
                 : isRepeating
-                  ? '从哪天开始'
-                  : '什么时候'
+                  ? t('quest.editor.startFrom')
+                  : t('quest.editor.when')
             }}</text>
             <view class="pill-row">
               <view
@@ -814,7 +868,9 @@ onUnmounted(() => {
             </view>
           </view>
           <view class="field-col">
-            <text class="field-label">提醒</text>
+            <text class="field-label">{{
+              t('quest.editor.fieldReminder')
+            }}</text>
             <view
               class="form-pill"
               :class="{ 'is-empty': remindAt === null }"
@@ -840,7 +896,7 @@ onUnmounted(() => {
       </view>
 
       <view class="form-section">
-        <text class="field-label">重复</text>
+        <text class="field-label">{{ t('quest.editor.fieldRepeat') }}</text>
         <view class="seg-track repeat-track">
           <view
             class="seg-indicator"
@@ -852,7 +908,7 @@ onUnmounted(() => {
             class="seg-item"
             @click="selectRepeatMode(item)"
           >
-            <text class="seg-label">{{ REPEAT_LABELS[item] }}</text>
+            <text class="seg-label">{{ repeatLabel(item) }}</text>
           </view>
         </view>
 
@@ -882,7 +938,7 @@ onUnmounted(() => {
       </view>
 
       <view v-if="questView.quadrantEnabled" class="form-section">
-        <text class="field-label">四象限</text>
+        <text class="field-label">{{ t('quest.editor.fieldQuadrant') }}</text>
         <view
           class="form-pill"
           :class="{ 'is-empty': !quadrant }"
@@ -919,7 +975,7 @@ onUnmounted(() => {
       </view>
 
       <view class="form-section section-tags">
-        <text class="field-label">标签</text>
+        <text class="field-label">{{ t('quest.editor.fieldTags') }}</text>
         <view class="form-card tag-card">
           <view v-if="tags.length" class="tag-list">
             <view v-for="(tag, index) in tags" :key="tag" class="tag-chip">
@@ -947,7 +1003,7 @@ onUnmounted(() => {
             <input
               v-model="tagDraft"
               class="add-input"
-              placeholder="添加标签"
+              :placeholder="t('quest.editor.tagPlaceholder')"
               :maxlength="MAX_TASK_TAG_LENGTH"
               confirm-type="done"
               @confirm="addTag"
@@ -1002,9 +1058,9 @@ onUnmounted(() => {
       ref="remindPickerRef"
       mode="datetime"
       :value="remindDraft"
-      title="提醒时间"
-      confirm-text="确定"
-      cancel-text="取消"
+      :title="t('quest.editor.reminderTitle')"
+      :confirm-text="t('common.ok')"
+      :cancel-text="t('common.cancel')"
       :round="16"
       @confirm="onRemindConfirm"
     />
@@ -1016,8 +1072,8 @@ onUnmounted(() => {
       :clear-date="false"
       :allow-same-day="true"
       :show-month="false"
-      start-text="开始"
-      end-text="结束"
+      :start-text="t('quest.editor.rangeStart')"
+      :end-text="t('quest.editor.rangeEnd')"
       @confirm="onRangeConfirm"
     />
   </view>

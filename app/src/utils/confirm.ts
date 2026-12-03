@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 export interface ConfirmOptions {
   title: string;
   content: string;
@@ -11,8 +13,8 @@ export function confirmModal(options: ConfirmOptions): Promise<boolean> {
     uni.showModal({
       title: options.title,
       content: options.content,
-      confirmText: options.confirmText ?? '确定',
-      cancelText: options.cancelText ?? '取消',
+      confirmText: options.confirmText ?? t('common.confirm'),
+      cancelText: options.cancelText ?? t('common.cancel'),
       success: (result) => resolve(Boolean(result.confirm)),
       fail: () => resolve(false),
     });

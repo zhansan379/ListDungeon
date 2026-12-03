@@ -3,9 +3,9 @@ import { computed, ref, watch } from 'vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
 import {
-  MONTH_WEEKDAYS,
   buildMonthGrid,
   monthOf,
+  monthWeekdays,
   shiftMonth,
   type MonthCell,
 } from '@/domain/monthGrid';
@@ -19,6 +19,8 @@ const props = defineProps<{
   selectedDate: string;
   today: string;
 }>();
+
+const weekdays = computed(() => monthWeekdays());
 
 const emit = defineEmits<{
   'update:selectedDate': [value: string];
@@ -152,12 +154,9 @@ watch(
     </view>
 
     <view class="cal-weekdays">
-      <text
-        v-for="weekday in MONTH_WEEKDAYS"
-        :key="weekday"
-        class="cal-weekday"
-        >{{ weekday }}</text
-      >
+      <text v-for="weekday in weekdays" :key="weekday" class="cal-weekday">{{
+        weekday
+      }}</text>
     </view>
 
     <view v-for="(week, index) in calendarWeeks" :key="index" class="cal-week">

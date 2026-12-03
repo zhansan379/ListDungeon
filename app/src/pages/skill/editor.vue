@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -39,6 +40,7 @@ interface EditorSection {
 const theme = usePageTheme();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { deck, chapters, cards, loading, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -89,7 +91,7 @@ const sections = computed<EditorSection[]>(() => {
     result.push({
       key: '__unassigned',
       chapter: null,
-      name: '未分组',
+      name: t('skill.editor.ungrouped'),
       cards: unassigned,
     });
   }
@@ -162,12 +164,12 @@ function openChapterActions(section: EditorSection): void {
   showChapterSheet.value = true;
 }
 
-const chapterSheetItems: ActionSheetItem[] = [
-  { key: 'create', label: '新建卡片' },
-  { key: 'rename', label: '章节名修改' },
-  { key: 'delete', label: '删除章节' },
-  { key: 'below', label: '往下添加章节' },
-];
+const chapterSheetItems = computed<ActionSheetItem[]>(() => [
+  { key: 'create', label: t('skill.editor.menuCreate') },
+  { key: 'rename', label: t('skill.editor.menuRename') },
+  { key: 'delete', label: t('skill.editor.menuDelete') },
+  { key: 'below', label: t('skill.editor.menuBelow') },
+]);
 
 function onChapterSheetSelect(key: string): void {
   if (key === 'create') sheetCreateCard();
@@ -253,9 +255,12 @@ async function submitChapter(): Promise<void> {
 
 function askDeleteChapter(chapter: DeckRow): Promise<boolean> {
   return confirmModal({
-    title: '删除章节',
-    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与${ui.showXp ? '经验' : '记录'}保留。`,
-    confirmText: '删除',
+    title: t('skill.editor.deleteChapterTitle'),
+    content: t('skill.editor.deleteChapterContent', {
+      name: chapter.name,
+      record: ui.showXp ? t('common.xp') : t('common.records'),
+    }),
+    confirmText: t('common.delete'),
   });
 }
 
@@ -571,7 +576,9 @@ onUnmounted(() => {
     <DragScrollLock :active="dragArmed || Boolean(draggingCard)" />
 
     <view class="ld-appbar">
-      <text class="ld-appbar-action is-quiet" @click="goBack">退出</text>
+      <text class="ld-appbar-action is-quiet" @click="goBack">{{
+        t('skill.editor.exit')
+      }}</text>
       <view class="ld-appbar-title editor-title-wrap">
         <text class="editor-title">{{ deck?.name ?? ui.labels.deck }}</text>
         <ThemeIcon
@@ -593,7 +600,7 @@ onUnmounted(() => {
           glyph="☰"
           :size="14"
         />
-        <text>编辑章节</text>
+        <text>{{ t('skill.editor.editChapter') }}</text>
       </view>
       <view class="editor-action" @click="openCreateCard">
         <ThemeIcon
@@ -602,23 +609,21 @@ onUnmounted(() => {
           glyph="＋"
           :size="14"
         />
-        <text>新建卡片</text>
+        <text>{{ t('skill.editor.newCard') }}</text>
       </view>
     </view>
 
-    <view class="editor-note">
-      特别说明：APP 编辑只适合小修小补，强烈推荐使用电脑网页编辑
-    </view>
+    <view class="editor-note">{{ t('skill.editor.appHint') }}</view>
 
     <view v-if="loading && cards.length === 0" class="empty">
-      正在加载卡片…
+      {{ t('skill.editor.loading') }}
     </view>
 
     <view v-else-if="error || actionError" class="error-box">
       <text class="error-text">{{ error || actionError }}</text>
-      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)"
-        >重试</PixelButton
-      >
+      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else class="editor-list">
@@ -683,7 +688,7 @@ onUnmounted(() => {
             class="editor-empty"
             @click="openCreateCardForSection(section)"
           >
-            这个章节还没有卡片。
+            {{ t('skill.editor.emptyChapter') }}
           </view>
         </template>
       </view>
@@ -693,7 +698,9 @@ onUnmounted(() => {
         class="editor-empty-state"
         @click="openCreateCard"
       >
-        <text class="editor-empty-text">暂无卡片，点击新增卡片</text>
+        <text class="editor-empty-text">{{
+          t('skill.editor.emptyCards')
+        }}</text>
       </view>
     </view>
 
@@ -712,7 +719,7 @@ onUnmounted(() => {
       :visible="showChapterSheet"
       :items="chapterSheetItems"
       :title="sheetChapter?.name"
-      :note="`${sheetChapterCount} 张卡片`"
+      :note="t('skill.editor.sheetCount', { count: sheetChapterCount })"
       @select="onChapterSheetSelect"
       @close="showChapterSheet = false"
     />
@@ -728,23 +735,27 @@ onUnmounted(() => {
       :style="{ bottom: keyboardHeight + 'px' }"
     >
       <view class="chapter-modal-head">
-        <text class="chapter-modal-cancel" @click="closeChapterModal"
-          >取消</text
-        >
+        <text class="chapter-modal-cancel" @click="closeChapterModal">{{
+          t('common.cancel')
+        }}</text>
         <text class="chapter-modal-title">{{
-          chapterMode === 'rename' ? '修改章节名' : '新增章节'
+          chapterMode === 'rename'
+            ? t('skill.editor.renameChapter')
+            : t('skill.editor.newChapter')
         }}</text>
         <text
           class="chapter-modal-submit"
           :class="{ 'is-disabled': !chapterInput.trim() || saving }"
           @click="submitChapter"
-          >{{ chapterMode === 'rename' ? '保存' : '新增' }}</text
+          >{{
+            chapterMode === 'rename' ? t('common.save') : t('common.add')
+          }}</text
         >
       </view>
       <input
         v-model="chapterInput"
         class="chapter-modal-input"
-        placeholder="请输入章节名"
+        :placeholder="t('skill.editor.chapterPlaceholder')"
         :focus="showChapterModal"
         :maxlength="30"
         confirm-type="done"
@@ -754,23 +765,25 @@ onUnmounted(() => {
 
     <PixelModal
       :visible="showRenameDeck"
-      :title="`修改${ui.labels.deckTrack}名`"
+      :title="t('skill.editor.renameDeckTitle', { deck: ui.labels.deckTrack })"
       @close="showRenameDeck = false"
     >
       <PixelInput
         v-model="deckNameInput"
-        :placeholder="`${ui.labels.deckTrack}名称`"
+        :placeholder="
+          t('skill.editor.deckNamePlaceholder', { deck: ui.labels.deckTrack })
+        "
         :maxlength="30"
         @confirm="submitRenameDeck"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showRenameDeck = false"
-          >取消</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showRenameDeck = false">{{
+          t('common.cancel')
+        }}</PixelButton>
         <PixelButton
           :disabled="!deckNameInput.trim() || saving"
           @click="submitRenameDeck"
-          >保存</PixelButton
+          >{{ t('common.save') }}</PixelButton
         >
       </view>
     </PixelModal>

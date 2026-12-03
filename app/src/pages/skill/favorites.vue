@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
@@ -17,6 +18,7 @@ import { navigateBackOr } from '@/utils/navigation';
 const theme = usePageTheme();
 const favorite = useFavoriteStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { items, loading, busy, error } = storeToRefs(favorite);
 
 const {
@@ -73,19 +75,23 @@ onShow(() => {
         <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
         <text class="back-text">{{ ui.labels.deckLibrary }}</text>
       </view>
-      <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
+      <text class="ld-eyebrow">{{
+        t('skill.favorites.count', { count: items.length })
+      }}</text>
     </view>
 
-    <text class="ld-title">收藏夹</text>
+    <text class="ld-title">{{ t('skill.favorites.title') }}</text>
     <text class="ld-sub">{{ ui.labels.favoritesSub }}</text>
 
     <view v-if="loading && items.length === 0" class="empty">
-      正在加载收藏…
+      {{ t('skill.favorites.loading') }}
     </view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="favorite.load()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="favorite.load()">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else class="favorite-list">
@@ -130,14 +136,14 @@ onShow(() => {
           </view>
           <text class="favorite-level">{{
             item.state.review_count === 0
-              ? '未学习'
-              : `${item.state.review_count} 次复习`
+              ? t('skill.favorites.unlearned')
+              : t('common.reviewCount', { count: item.state.review_count })
           }}</text>
         </view>
       </view>
 
       <view v-if="items.length === 0" class="empty">
-        还没有收藏卡片。
+        {{ t('skill.favorites.empty') }}
         <text class="empty-action" @click="goBack">{{
           ui.labels.goDeckLibrary
         }}</text>

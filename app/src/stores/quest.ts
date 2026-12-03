@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { t } from '@/i18n';
 import { useToast } from '@/composables/useToast';
 import { localDate, localDateToEpoch, shiftLocalDate } from '@/domain/time';
 import { parseTaskTags } from '@/domain/taskMeta';
@@ -241,7 +242,7 @@ export const useQuestStore = defineStore('quest', () => {
             };
           }
         } else if (result.status === 'not_due') {
-          showToast('还没开始');
+          showToast(t('common.notStarted'));
         }
       }
 
@@ -290,7 +291,7 @@ export const useQuestStore = defineStore('quest', () => {
     const ordered = openTasks.value.map((task) => task.id);
     if (!ordered.includes(taskId)) return;
     if (ordered[0] === taskId) {
-      showToast('已经在最前面');
+      showToast(t('quest.index.alreadyTop'));
       return;
     }
     await reorder([taskId, ...ordered.filter((id) => id !== taskId)]);

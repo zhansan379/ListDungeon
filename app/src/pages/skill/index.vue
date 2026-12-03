@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -26,6 +27,7 @@ const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { decks, groups, loading, error, busy } = storeToRefs(skill);
 
 const query = ref('');
@@ -47,7 +49,7 @@ const searching = computed(() => query.value.trim() !== '');
 /** 分组标签：全部 + 各分组；有未分组技能系时追加「未分组」 */
 const groupTabs = computed(() => {
   const tabs = [
-    { key: 'all', label: '全部', count: decks.value.length },
+    { key: 'all', label: t('skill.index.tabAll'), count: decks.value.length },
     ...groups.value.map((group) => ({
       key: group.id,
       label: group.name,
@@ -61,7 +63,11 @@ const groupTabs = computed(() => {
       !groups.value.some((group) => group.id === item.deck.group_id),
   ).length;
   if (groups.value.length > 0 && ungrouped > 0) {
-    tabs.push({ key: '__ungrouped', label: '未分组', count: ungrouped });
+    tabs.push({
+      key: '__ungrouped',
+      label: t('skill.index.tabUngrouped'),
+      count: ungrouped,
+    });
   }
   return tabs;
 });
@@ -82,7 +88,10 @@ const pendingTotal = computed(() =>
 );
 const planText = computed(() =>
   todayPlan.value
-    ? `复习 ${todayPlan.value.due} · 新卡 ${todayPlan.value.newCards}`
+    ? t('skill.index.todayPlan', {
+        due: todayPlan.value.due,
+        newCards: todayPlan.value.newCards,
+      })
     : '',
 );
 
@@ -225,8 +234,8 @@ function openDeckActions(item: DeckSummary): void {
 }
 
 const deckActionItems = computed<ActionSheetItem[]>(() => [
-  { key: 'rename', label: '重命名' },
-  { key: 'move', label: '移动到分组' },
+  { key: 'rename', label: t('skill.index.menuRename') },
+  { key: 'move', label: t('skill.index.menuMove') },
   { key: 'delete', label: ui.labels.deleteDeck, danger: true },
 ]);
 
@@ -235,16 +244,16 @@ const moveItems = computed<ActionSheetItem[]>(() => {
     key: `group:${group.id}`,
     label: group.name,
   }));
-  items.push({ key: 'new', label: '新建分组…' });
+  items.push({ key: 'new', label: t('skill.index.menuNewGroup') });
   if (moveDeck.value?.deck.group_id) {
-    items.push({ key: 'none', label: '移出分组' });
+    items.push({ key: 'none', label: t('skill.index.menuRemoveGroup') });
   }
   return items;
 });
 
 const createItems = computed<ActionSheetItem[]>(() => [
   { key: 'empty', label: ui.labels.newDeck },
-  { key: 'catalog', label: '从内置库添加' },
+  { key: 'catalog', label: t('skill.index.menuCatalog') },
 ]);
 
 function onDeckAction(key: string): void {
@@ -323,7 +332,7 @@ async function askDelete(item: DeckSummary): Promise<void> {
   const ok = await confirmModal({
     title: ui.labels.deleteDeck,
     content: ui.labels.deleteDeckMessage(item.deck.name, item.cardCount),
-    confirmText: '删除',
+    confirmText: t('common.delete'),
   });
   if (ok) await skill.removeDeckById(item.deck.id);
 }
@@ -354,12 +363,19 @@ onShow(() => {
     <view class="train-panel">
       <view class="train-top">
         <view class="train-copy">
-          <text class="train-label">今日训练</text>
+          <text class="train-label">{{ t('skill.index.trainLabel') }}</text>
           <text v-if="planText" class="train-meta">{{ planText }}</text>
         </view>
-        <view class="train-big"> {{ pendingTotal }}<text>张待训练</text> </view>
+        <view class="train-big">
+          {{ pendingTotal
+          }}<text>{{
+            t('skill.index.pendingCount', { count: pendingTotal })
+          }}</text>
+        </view>
       </view>
-      <PixelButton block @click="startToday">开始训练</PixelButton>
+      <PixelButton block @click="startToday">{{
+        t('skill.index.startTrain')
+      }}</PixelButton>
     </view>
 
     <view class="search-row">
@@ -378,10 +394,12 @@ onShow(() => {
       <text class="list-label">{{ ui.labels.myDecks }}</text>
       <view class="head-actions">
         <view class="head-btn" @click="openGroups"
-          ><ThemeIcon name="menu" glyph="≡" :size="13" /> 分组</view
+          ><ThemeIcon name="menu" glyph="≡" :size="13" />
+          {{ t('skill.index.groups') }}</view
         >
         <view class="head-btn" @click="openFavorites"
-          ><ThemeIcon name="star" glyph="★" :size="13" /> 收藏夹</view
+          ><ThemeIcon name="star" glyph="★" :size="13" />
+          {{ t('skill.index.favorites') }}</view
         >
       </view>
     </view>
@@ -406,7 +424,9 @@ onShow(() => {
 
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="skill.loadDecks()">重试</PixelButton>
+      <PixelButton variant="ghost" @click="skill.loadDecks()">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-if="loading && decks.length === 0" class="empty">
@@ -433,11 +453,12 @@ onShow(() => {
           >
           <text class="deck-name">{{ item.deck.name }}</text>
           <text v-if="pendingCount(item) > 0" class="due"
-            >待训练 <b>{{ pendingCount(item) }}</b></text
+            >{{ t('skill.index.pending') }}
+            <b>{{ pendingCount(item) }}</b></text
           >
           <view v-else class="due is-done">
             <ThemeIcon name="check" glyph="✓" :size="12" tone="current" />
-            今日已清
+            {{ t('skill.index.cleared') }}
           </view>
           <ThemeIcon
             class="dots"
@@ -457,7 +478,7 @@ onShow(() => {
             <i :style="{ width: `${masteryPercent(item)}%` }"></i>
           </view>
           <text class="deck-num"
-            >掌握 <b>{{ item.masteredCount }}</b
+            >{{ t('skill.index.mastered') }} <b>{{ item.masteredCount }}</b
             >/{{ item.cardCount }}</text
           >
         </view>
@@ -466,7 +487,7 @@ onShow(() => {
       <view v-if="visibleItems.length === 0" class="empty-small">
         {{
           decks.length === 0
-            ? `还没有${ui.labels.deck}，先建一个。`
+            ? t('skill.index.emptyDecks', { deck: ui.labels.deck })
             : searching
               ? ui.labels.noDeckMatch
               : ui.labels.noDeckInGroup
@@ -486,13 +507,13 @@ onShow(() => {
         @confirm="submitRename"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showRename = false"
-          >取消</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showRename = false">{{
+          t('common.cancel')
+        }}</PixelButton>
         <PixelButton
           :disabled="!renameName.trim() || busy"
           @click="submitRename"
-          >保存</PixelButton
+          >{{ t('common.save') }}</PixelButton
         >
       </view>
     </PixelModal>
@@ -513,23 +534,23 @@ onShow(() => {
 
     <PixelModal
       :visible="showGroupCreate"
-      title="新建分组"
+      :title="t('skill.index.newGroupTitle')"
       @close="showGroupCreate = false"
     >
       <PixelInput
         v-model="groupNameInput"
-        placeholder="分组名称，例如：Java"
+        :placeholder="t('skill.index.groupPlaceholder')"
         :maxlength="20"
         @confirm="submitGroupCreate"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showGroupCreate = false"
-          >取消</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showGroupCreate = false">{{
+          t('common.cancel')
+        }}</PixelButton>
         <PixelButton
           :disabled="!groupNameInput.trim() || busy"
           @click="submitGroupCreate"
-          >保存</PixelButton
+          >{{ t('common.save') }}</PixelButton
         >
       </view>
     </PixelModal>

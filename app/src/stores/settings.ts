@@ -1,5 +1,6 @@
 import { ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
+import { t } from '@/i18n';
 import {
   readSettings,
   writeSettings,
@@ -32,7 +33,7 @@ export const useSettingsStore = defineStore('settings', () => {
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
   function showSaved(): void {
-    savedHint.value = '已保存';
+    savedHint.value = t('settings.saved');
     if (hintTimer) clearTimeout(hintTimer);
     hintTimer = setTimeout(() => {
       savedHint.value = '';

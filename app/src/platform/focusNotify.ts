@@ -7,6 +7,7 @@ import {
 // #endif
 
 import { shortenTitle } from '@/domain/focus';
+import { t } from '@/i18n';
 
 interface ScheduledNotification {
   at: number;
@@ -156,8 +157,10 @@ export function scheduleRestReminder(
     'rest',
     timerId,
     at,
-    '可以休息了',
-    `《${shortenTitle(taskTitle, 14)}》已经专注了一段时间，继续或休息都可以`,
+    t('focus.notify.canRest'),
+    t('focus.notify.restBody', {
+      title: shortenTitle(taskTitle, 14),
+    }),
   );
 }
 
@@ -175,8 +178,10 @@ export function scheduleBreakEnd(
     'break',
     timerId,
     at,
-    '休息结束',
-    `《${shortenTitle(taskTitle, 14)}》休息结束了，回来继续吧`,
+    t('focus.notify.restEnded'),
+    t('focus.notify.restEndedBody', {
+      title: shortenTitle(taskTitle, 14),
+    }),
   );
 }
 

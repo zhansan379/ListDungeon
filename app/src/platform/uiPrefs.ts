@@ -1,4 +1,5 @@
 import { textFor, type UiText } from '@/domain/uiText';
+import { currentAppLocale } from '@/i18n';
 
 const ADVENTURE_KEY = 'listdungeon.adventureMode';
 
@@ -26,5 +27,8 @@ export function writeAdventureMode(value: boolean): void {
 
 /** 给非组件代码（store / 通知）直接取当前文案。 */
 export function currentUiText(): UiText {
-  return textFor(readAdventureMode() ? 'adventure' : 'plain');
+  return textFor(
+    readAdventureMode() ? 'adventure' : 'plain',
+    currentAppLocale(),
+  );
 }

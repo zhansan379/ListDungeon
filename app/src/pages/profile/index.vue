@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onHide, onShow } from '@dcloudio/uni-app';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import InfoSheet from '@/components/pixel/InfoSheet.vue';
 import NumberDialog from '@/components/pixel/NumberDialog.vue';
@@ -15,6 +16,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
 import { useUiModeStore } from '@/stores/uiMode';
+import { LOCALE_OPTIONS, setAppLocale, type AppLocale } from '@/i18n';
 import { getReviewBudget } from '@/data/services/reviewQueue';
 import { QUADRANTS } from '@/domain/quadrant';
 import { localDate } from '@/domain/time';
@@ -52,29 +54,50 @@ const motto = useMottoStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const ui = useUiModeStore();
-const themeOptions = THEME_OPTIONS;
+const { t, locale } = useI18n();
+const localeOptions = LOCALE_OPTIONS;
+const themeOptions = computed(() =>
+  THEME_OPTIONS.map((item) => ({
+    ...item,
+    name:
+      item.id === 'paper'
+        ? t('components.themePaper')
+        : t('components.themeAdaptly'),
+  })),
+);
 const {
   settings,
   error: settingsError,
   savedHint,
 } = storeToRefs(settingsStore);
 
-const retentionOptions = [
-  { value: 0.85, label: '0.85 轻松' },
-  { value: 0.9, label: '0.90 均衡' },
-  { value: 0.95, label: '0.95 稳固' },
-];
+const retentionOptions = computed(() => [
+  { value: 0.85, label: t('settings.retentionRelaxed') },
+  { value: 0.9, label: t('settings.retentionBalanced') },
+  { value: 0.95, label: t('settings.retentionSolid') },
+]);
 
-const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
-  { id: 'buttons', name: '按钮评分' },
-  { id: 'gesture', name: '手势滑卡' },
-];
+const reviewModeOptions = computed<
+  Array<{ id: 'buttons' | 'gesture'; name: string }>
+>(() => [
+  { id: 'buttons', name: t('settings.reviewModeButtons') },
+  { id: 'gesture', name: t('settings.reviewModeGesture') },
+]);
 
 const showPlanHelp = ref(false);
 const showQuadrantHelp = ref(false);
 const showReviewHelp = ref(false);
 const quadrantNumerals = ['I', 'II', 'III', 'IV'];
-const quadrantHelpItems = QUADRANTS;
+const quadrantHelpItems = computed(() =>
+  QUADRANTS.map((item) => {
+    const suffix = item.key.toUpperCase();
+    return {
+      ...item,
+      label: t(`domain.quadrant${suffix}`),
+      action: t(`domain.quadrant${suffix}Action`),
+    };
+  }),
+);
 const planReady = ref(false);
 const plan = reactive({
   newLearned: 0,
@@ -88,29 +111,38 @@ const limitDialogValue = computed(() =>
     : settings.value.dailyNewLimit,
 );
 
-const newPresets = [
-  { value: 5, label: '轻松' },
-  { value: 10, label: '标准' },
-  { value: 20, label: '冲刺' },
-];
+const newPresets = computed(() => [
+  { value: 5, label: t('settings.presetRelaxed') },
+  { value: 10, label: t('settings.presetStandard') },
+  { value: 20, label: t('settings.presetSprint') },
+]);
 
 const planUsage = computed(() => {
   const parts = [
-    `今日 新学 ${plan.newLearned}/${settings.value.dailyNewLimit}`,
-    `复习 ${plan.reviewed}/${settings.value.reviewDailyLimit}`,
+    t('settings.planTodayNew', {
+      learned: plan.newLearned,
+      limit: settings.value.dailyNewLimit,
+    }),
+    t('settings.planReview', {
+      reviewed: plan.reviewed,
+      limit: settings.value.reviewDailyLimit,
+    }),
   ];
-  if (plan.newPoolCount > 0) parts.push(`排队 ${plan.newPoolCount}`);
+  if (plan.newPoolCount > 0) {
+    parts.push(t('settings.planQueue', { count: plan.newPoolCount }));
+  }
   return parts.join(' · ');
 });
 
-const dailyHelp = computed(
-  () =>
-    `每天最多学 ${settings.value.dailyNewLimit} 张新卡。没学完的顺延到后面，不会因为积压翻倍；把卡加入学习不限额，只是排进待学队列。`,
+const dailyHelp = computed(() =>
+  t('settings.dailyHelp', { limit: settings.value.dailyNewLimit }),
 );
 
-const reviewHelp = computed(
-  () =>
-    `每天先复习到期的卡，再学新卡。复习上限默认是 ${settings.value.dailyNewLimit} × 10 = ${settings.value.dailyNewLimit * 10}，到期多的时候新卡自动让路；可以在下面手动改。`,
+const reviewHelp = computed(() =>
+  t('settings.reviewHelp', {
+    limit: settings.value.dailyNewLimit,
+    total: settings.value.dailyNewLimit * 10,
+  }),
 );
 
 async function refreshPlan(): Promise<void> {
@@ -172,7 +204,13 @@ function formatBytes(bytes: number): string {
 function formatCount(value: number): string {
   if (value < 10000) return String(value);
   const unit = value / 10000;
-  return `${unit >= 10 ? Math.round(unit) : unit.toFixed(1)} 万`;
+  if (locale.value === 'en-US') {
+    const thousands = value / 1000;
+    return `${thousands >= 10 ? Math.round(thousands) : thousands.toFixed(1)}k`;
+  }
+  return t('settings.sizeUnitWan', {
+    value: unit >= 10 ? Math.round(unit) : unit.toFixed(1),
+  });
 }
 
 function formatTime(epoch: number): string {
@@ -185,23 +223,27 @@ function formatTime(epoch: number): string {
 
 function refreshBackupTime(): void {
   const last = readLastBackupAt();
-  lastBackupText.value = last ? formatTime(last) : '从未备份';
+  lastBackupText.value = last ? formatTime(last) : t('settings.neverBackedUp');
 }
 
 function importErrorText(error: unknown): string {
-  if (error instanceof SyntaxError) return '文件不是有效的 JSON';
+  if (error instanceof SyntaxError) return t('settings.errNotJson');
   const message = messageOf(error);
   if (message === 'IMPORT_FORMAT_INVALID') {
-    return '这不是 ListDungeon 备份文件';
+    return t('settings.errNotBackup');
   }
-  if (message === 'IMPORT_DATA_MISSING') return '备份文件缺少数据';
+  if (message === 'IMPORT_DATA_MISSING') return t('settings.errMissingData');
   if (message.startsWith('IMPORT_DATA_INVALID')) {
-    return '备份文件的数据格式不正确';
+    return t('settings.errInvalidData');
   }
   if (message.startsWith('IMPORT_SCHEMA_UNSUPPORTED')) {
-    return '备份来自更新的版本，请先升级 App';
+    return t('settings.errNewerVersion');
   }
   return message;
+}
+
+function changeLocale(next: AppLocale): void {
+  setAppLocale(next);
 }
 
 async function refreshData(): Promise<void> {
@@ -230,7 +272,7 @@ async function refreshData(): Promise<void> {
 async function exportBackup(): Promise<void> {
   if (busy.value) return;
   busy.value = 'export';
-  dataMessage.value = '正在生成备份…';
+  dataMessage.value = t('settings.generatingBackup');
 
   try {
     const db = await getDatabase();
@@ -239,15 +281,22 @@ async function exportBackup(): Promise<void> {
     const location = await exportBackupFile(makeBackupFilename(), json);
 
     if (!location) {
-      dataMessage.value = '已取消导出';
+      dataMessage.value = t('settings.exportCanceled');
       return;
     }
 
     markBackupExported();
     refreshBackupTime();
-    dataMessage.value = `已导出 ${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡、${bundle.data.actionEvent.length} 条记录 · ${formatBytes(json.length)}`;
+    dataMessage.value = t('settings.exportDone', {
+      tasks: bundle.data.task.length,
+      cards: bundle.data.card.length,
+      events: bundle.data.actionEvent.length,
+      size: formatBytes(json.length),
+    });
   } catch (error) {
-    dataMessage.value = `导出失败：${messageOf(error)}`;
+    dataMessage.value = t('settings.exportFailed', {
+      error: messageOf(error),
+    });
   } finally {
     busy.value = '';
   }
@@ -256,34 +305,40 @@ async function exportBackup(): Promise<void> {
 async function importBackup(): Promise<void> {
   if (busy.value) return;
   busy.value = 'import';
-  dataMessage.value = '选择备份文件…';
+  dataMessage.value = t('settings.choosingFile');
 
   try {
     const picked = await pickBackupFile();
     if (!picked) {
-      dataMessage.value = '已取消导入';
+      dataMessage.value = t('settings.importCanceled');
       return;
     }
 
     const bundle = parseBundle(picked.text);
     const confirmed = await confirmModal({
-      title: '导入数据',
+      title: t('settings.importTitle'),
       content: ui.labels.mergeNote(
         bundle.data.task.length,
         bundle.data.card.length,
       ),
     });
     if (!confirmed) {
-      dataMessage.value = '已取消导入';
+      dataMessage.value = t('settings.importCanceled');
       return;
     }
 
     const db = await getDatabase();
     const summary = await importBundle(db, bundle, 'merge');
-    dataMessage.value = `导入完成：新记录 ${summary.eventsAdded} 条，复习 ${summary.reviewsAdded} 条，更新 ${summary.entitiesUpdated} 项`;
+    dataMessage.value = t('settings.importDone', {
+      events: summary.eventsAdded,
+      reviews: summary.reviewsAdded,
+      entities: summary.entitiesUpdated,
+    });
     await refreshData();
   } catch (error) {
-    dataMessage.value = `导入失败：${importErrorText(error)}`;
+    dataMessage.value = t('settings.importFailed', {
+      error: importErrorText(error),
+    });
   } finally {
     busy.value = '';
   }
@@ -339,19 +394,19 @@ onUnmounted(clearFocusScrollTimer);
 
 <template>
   <view class="ld-page has-tabbar settings-page" :class="theme.themeClass">
-    <text class="ld-title">设置</text>
+    <text class="ld-title">{{ t('settings.title') }}</text>
 
     <view class="ld-panel study-plan-panel">
       <view class="panel-head">
         <view class="panel-head-main" @click="showPlanHelp = true">
-          <text class="ld-panel-title">学习计划</text>
+          <text class="ld-panel-title">{{ t('settings.studyPlan') }}</text>
           <text class="help-dot">?</text>
         </view>
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
       </view>
 
       <view class="setting-row" @click="openLimit('new')">
-        <text class="setting-label">每天新学（张/天）</text>
+        <text class="setting-label">{{ t('settings.newPerDay') }}</text>
         <view class="setting-value">
           <text class="setting-number">{{ settings.dailyNewLimit }}</text>
           <ThemeIcon
@@ -381,9 +436,11 @@ onUnmounted(clearFocusScrollTimer);
       <text v-if="planReady" class="plan-usage">{{ planUsage }}</text>
 
       <view class="setting-row" @click="openLimit('review')">
-        <text class="setting-label">每日复习上限</text>
+        <text class="setting-label">{{ t('settings.reviewLimit') }}</text>
         <view class="setting-value">
-          <text v-if="settings.reviewLimitAuto" class="setting-tag">自动</text>
+          <text v-if="settings.reviewLimitAuto" class="setting-tag">{{
+            t('settings.auto')
+          }}</text>
           <text class="setting-number">{{ settings.reviewDailyLimit }}</text>
           <ThemeIcon
             class="setting-chevron"
@@ -398,11 +455,11 @@ onUnmounted(clearFocusScrollTimer);
         v-if="!settings.reviewLimitAuto"
         class="setting-reset"
         @click="resetReviewLimit"
-        >恢复自动</text
+        >{{ t('settings.restoreAuto') }}</text
       >
 
       <view class="setting-block">
-        <text class="setting-label">目标保留率</text>
+        <text class="setting-label">{{ t('settings.targetRetention') }}</text>
         <view class="retention-row">
           <view
             v-for="option in retentionOptions"
@@ -424,9 +481,11 @@ onUnmounted(clearFocusScrollTimer);
     <view class="ld-panel">
       <text class="ld-panel-title">{{ ui.labels.taskSection }}</text>
       <view class="setting-row" @click="openMottos">
-        <text class="setting-label">励志语句</text>
+        <text class="setting-label">{{ t('settings.mottos') }}</text>
         <view class="setting-value">
-          <text class="setting-number">{{ mottoCount }} 句</text>
+          <text class="setting-number">{{
+            t('settings.mottosCount', { count: mottoCount })
+          }}</text>
           <ThemeIcon
             class="setting-chevron"
             name="chevron-right"
@@ -441,7 +500,7 @@ onUnmounted(clearFocusScrollTimer);
         @click="questView.setQuadrantEnabled(!questView.quadrantEnabled)"
       >
         <view class="setting-label-group">
-          <text class="setting-label">四象限</text>
+          <text class="setting-label">{{ t('settings.quadrant') }}</text>
           <text class="help-dot" @click.stop="showQuadrantHelp = true">?</text>
         </view>
         <view
@@ -455,7 +514,7 @@ onUnmounted(clearFocusScrollTimer);
 
     <view class="ld-panel">
       <view class="panel-head-main">
-        <text class="ld-panel-title">复习</text>
+        <text class="ld-panel-title">{{ t('settings.reviewSection') }}</text>
         <text class="help-dot" @click="showReviewHelp = true">?</text>
       </view>
       <view class="option-list">
@@ -473,16 +532,14 @@ onUnmounted(clearFocusScrollTimer);
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">外观</text>
+      <text class="ld-panel-title">{{ t('settings.appearance') }}</text>
       <view class="setting-row" @click="ui.setAdventure(!ui.isAdventure)">
-        <text class="setting-label">冒险模式</text>
+        <text class="setting-label">{{ t('settings.adventureMode') }}</text>
         <view class="setting-switch" :class="{ 'is-on': ui.isAdventure }">
           <view class="setting-switch-knob" />
         </view>
       </view>
-      <text class="option-hint"
-        >开启后使用冒险主题文案，并显示经验与等级。</text
-      >
+      <text class="option-hint">{{ t('settings.adventureHint') }}</text>
       <view class="option-list">
         <view
           v-for="item in themeOptions"
@@ -495,32 +552,48 @@ onUnmounted(clearFocusScrollTimer);
           <view class="option-radio" />
         </view>
       </view>
+      <view class="setting-block">
+        <text class="setting-label">{{ t('settings.language') }}</text>
+        <text class="option-hint">{{ t('settings.languageHint') }}</text>
+        <view class="option-list">
+          <view
+            v-for="item in localeOptions"
+            :key="item.value"
+            class="option-row"
+            :class="{ 'is-active': locale === item.value }"
+            @click="changeLocale(item.value)"
+          >
+            <text class="option-label">{{ item.label }}</text>
+            <view class="option-radio" />
+          </view>
+        </view>
+      </view>
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">数据</text>
+      <text class="ld-panel-title">{{ t('settings.data') }}</text>
 
       <view class="data-stats">
         <view class="data-stat">
           <text class="data-num">{{ formatCount(stats.task) }}</text>
-          <text class="data-label">任务</text>
+          <text class="data-label">{{ t('settings.statTasks') }}</text>
         </view>
         <view class="data-stat">
           <text class="data-num">{{ formatCount(stats.card) }}</text>
-          <text class="data-label">卡片</text>
+          <text class="data-label">{{ t('settings.statCards') }}</text>
         </view>
         <view class="data-stat">
           <text class="data-num">{{ formatCount(stats.review) }}</text>
-          <text class="data-label">复习记录</text>
+          <text class="data-label">{{ t('settings.statReviews') }}</text>
         </view>
       </view>
 
       <view class="data-row">
-        <text class="data-row-label">占用</text>
+        <text class="data-row-label">{{ t('settings.storage') }}</text>
         <text class="data-row-value">{{ sizeText }}</text>
       </view>
       <view class="data-row">
-        <text class="data-row-label">上次备份</text>
+        <text class="data-row-label">{{ t('settings.lastBackup') }}</text>
         <text class="data-row-value">{{ lastBackupText }}</text>
       </view>
 
@@ -528,7 +601,11 @@ onUnmounted(clearFocusScrollTimer);
 
       <view class="data-actions">
         <PixelButton :disabled="busy !== ''" block @click="exportBackup">
-          {{ busy === 'export' ? '导出中…' : '导出为文件' }}
+          {{
+            busy === 'export'
+              ? t('settings.exporting')
+              : t('settings.exportFile')
+          }}
         </PixelButton>
         <PixelButton
           variant="ghost"
@@ -536,7 +613,11 @@ onUnmounted(clearFocusScrollTimer);
           :disabled="busy !== ''"
           @click="importBackup"
         >
-          {{ busy === 'import' ? '导入中…' : '从文件导入' }}
+          {{
+            busy === 'import'
+              ? t('settings.importing')
+              : t('settings.importFile')
+          }}
         </PixelButton>
       </view>
 
@@ -545,27 +626,27 @@ onUnmounted(clearFocusScrollTimer);
 
     <InfoSheet
       :visible="showPlanHelp"
-      title="学习计划"
+      :title="t('settings.planHelpTitle')"
       @close="showPlanHelp = false"
     >
       <view class="plan-help-block">
-        <text class="plan-help-term">每天新学</text>
+        <text class="plan-help-term">{{ t('settings.planHelpNew') }}</text>
         <text class="plan-help-text">{{ dailyHelp }}</text>
       </view>
       <view class="plan-help-block">
-        <text class="plan-help-term">复习优先</text>
+        <text class="plan-help-term">{{ t('settings.planHelpReview') }}</text>
         <text class="plan-help-text">{{ reviewHelp }}</text>
       </view>
     </InfoSheet>
 
     <InfoSheet
       :visible="showQuadrantHelp"
-      title="四象限工作法"
+      :title="t('settings.quadrantHelpTitle')"
       @close="showQuadrantHelp = false"
     >
-      <text class="quadrant-help-desc"
-        >把任务按「重要 × 紧急」分成四类，先做真正重要的事</text
-      >
+      <text class="quadrant-help-desc">{{
+        t('settings.quadrantHelpDesc')
+      }}</text>
       <view class="quadrant-help-list">
         <view
           v-for="(item, index) in quadrantHelpItems"
@@ -588,36 +669,46 @@ onUnmounted(clearFocusScrollTimer);
           class="quadrant-help-cell"
           :class="`is-${item.key}`"
         />
-        <text class="quadrant-help-chip">任务</text>
+        <text class="quadrant-help-chip">{{
+          t('settings.quadrantHelpChip')
+        }}</text>
       </view>
-      <text class="quadrant-help-tip">长按任务，拖到其他象限</text>
+      <text class="quadrant-help-tip">{{ t('settings.quadrantHelpTip') }}</text>
     </InfoSheet>
 
     <InfoSheet
       :visible="showReviewHelp"
-      title="复习模式"
+      :title="t('settings.reviewHelpTitle')"
       @close="showReviewHelp = false"
     >
       <view class="plan-help-block">
-        <text class="plan-help-term">按钮评分</text>
-        <text class="plan-help-text"
-          >先揭晓答案，再点「忘记 / 模糊 / 认识」按钮。</text
-        >
+        <text class="plan-help-term">{{
+          t('settings.reviewHelpButtons')
+        }}</text>
+        <text class="plan-help-text">{{
+          t('settings.reviewHelpButtonsDesc')
+        }}</text>
       </view>
       <view class="plan-help-block">
-        <text class="plan-help-term">手势滑卡</text>
-        <text class="plan-help-text"
-          >双击揭晓答案；长按卡片后滑动：← 忘记，↑ 模糊，→ 认识，↓ 跳过。</text
-        >
+        <text class="plan-help-term">{{
+          t('settings.reviewHelpGesture')
+        }}</text>
+        <text class="plan-help-text">{{
+          t('settings.reviewHelpGestureDesc')
+        }}</text>
       </view>
     </InfoSheet>
 
     <NumberDialog
       :visible="limitDialog !== ''"
-      :title="limitDialog === 'review' ? '每日复习上限' : '每日新增上限'"
+      :title="
+        limitDialog === 'review'
+          ? t('settings.limitReviewTitle')
+          : t('settings.limitNewTitle')
+      "
       :value="limitDialogValue"
       :max="limitDialog === 'review' ? 1000 : 100"
-      unit="卡/天"
+      :unit="t('settings.limitUnit')"
       @close="limitDialog = ''"
       @confirm="saveLimit"
     />

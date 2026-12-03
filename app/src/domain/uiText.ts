@@ -1,11 +1,13 @@
 /**
- * 界面文案的两套说法：
+ * 界面文案的两套说法 × 两种语言：
  * - plain：普通待办，默认；不出现冒险/委托/经验/等级等游戏化用语
  * - adventure：冒险模式；保留原来的西幻叙事与经验等级
+ * - zh-CN / en-US：中文与英文
  *
  * 只影响展示，经验、等级、统计等数据照常记录。
  */
 export type UiMode = 'plain' | 'adventure';
+export type UiLocale = 'zh-CN' | 'en-US';
 
 export interface UiText {
   /** 是否显示经验与等级 */
@@ -98,7 +100,7 @@ export interface UiText {
   ) => string;
 }
 
-const PLAIN: UiText = {
+const PLAIN_ZH: UiText = {
   xpEnabled: false,
 
   appTitle: '待办任务Todo',
@@ -181,7 +183,96 @@ const PLAIN: UiText = {
     `${date} · ${taskCount + reviewCount} 项`,
 };
 
-const ADVENTURE: UiText = {
+const PLAIN_EN: UiText = {
+  xpEnabled: false,
+
+  appTitle: 'Todo',
+  appName: 'Todo',
+  taskSection: 'Tasks',
+  addTask: 'New task',
+  newTaskTitle: 'New task',
+  continueAction: 'Continue',
+  backToTasks: 'Back to tasks',
+  reminderTitle: 'Task reminder',
+  emptyTasks:
+    'No tasks yet. Tap “+ New task” below and write down the first one.',
+  difficultyLabel: 'Difficulty',
+  mergeNote: (taskCount, cardCount) =>
+    `Will merge ${taskCount} tasks and ${cardCount} cards. Duplicate records are not counted twice.`,
+
+  deck: 'Deck',
+  deckLibrary: 'Deck library',
+  myDecks: 'My decks',
+  builtinDeck: 'Built-in decks',
+  newDeck: 'New deck',
+  renameDeck: 'Rename deck',
+  deleteDeck: 'Delete deck',
+  deckName: 'Deck name',
+  deckTrack: 'Deck',
+  deckUnit: 'decks',
+  groupBack: '← Decks',
+  unnamedDeck: 'Untitled deck',
+  newCopy: 'New deck',
+  addedDeck: 'Deck added',
+  addedCopy: 'Deck added',
+  copyName: (name) => name,
+  flashcard: 'Card',
+  skipCard: 'Skip this card',
+  skippedLabel: 'Skipped',
+  skippedToast: 'Skipped — it will appear again next round',
+  removedToast: 'Removed from study; the card stays in its deck',
+  allDecks: 'All decks',
+  noDecks: 'No decks yet',
+  noDeckMatch: 'No matching decks.',
+  noDeckInGroup: 'This group has no decks yet.',
+  loadingDecks: 'Loading decks…',
+  searchDecks: 'Search decks',
+  searchBuiltinDecks: 'Search built-in decks',
+  ungroupedNote: (count) => `${count} ungrouped decks are hidden here`,
+  groupDeleteMessage: (name) =>
+    `Decks in “${name}” will return to Ungrouped; cards, review history and records are kept.`,
+  deleteDeckMessage: (name, cardCount) =>
+    `Will delete “${name}” and ${cardCount} cards; review history and records are kept.`,
+  deckMissing: 'This built-in deck was not found.',
+  emptyDeck: 'This deck has no cards yet.',
+  allCardsInStudy: 'All cards in this deck are already in study.',
+  favoritesSub: 'Key cards picked from different decks.',
+  goDeckLibrary: 'Pick some from the deck library',
+  backToDeckLibrary: 'Back to deck library',
+  reviewEmptyHint:
+    'Add a few from the deck library, or continue in the next round.',
+  removeStudyMessage:
+    'The card stays in its deck and can be added to the study pool again later.',
+  noBuiltinMatch: 'No matching built-in decks.',
+
+  studyTab: 'Card study',
+  emptyStudyRecords:
+    'No card study records yet. Start your first round in the deck library.',
+  growthCta: 'Add a task',
+  growthFooter: 'Finish tasks, remember what matters',
+  firstRecord:
+    'Complete your first task or review your first card, and records will start here.',
+
+  flow: 'Extended focus',
+  flowShort: 'Extend',
+  flowing: 'Extending',
+  flowMode: 'Extended focus',
+  flowEntered: 'You are past the planned time — continue or take a break',
+  flow60: '60 minutes past the plan — remember to rest',
+  flowResult: (time) => `incl. extension +${time}`,
+
+  doneToast: () => 'Done',
+  undoToast: () => 'Marked as not done',
+  reviewedToast: () => 'Recorded',
+  alreadyRecorded: 'Already recorded this round',
+  previewXp: (rewarded) => (rewarded ? 'Recorded this cycle' : 'Recorded'),
+  knownConfirm:
+    'This card will be scheduled 180 days out and won’t appear again this round. This action is not counted in this round’s record.',
+  calendarInfo: (date, taskCount, reviewCount) =>
+    `${date} · ${taskCount + reviewCount} items`,
+};
+
+const ADVENTURE_ZH: UiText = {
   xpEnabled: true,
 
   appTitle: '冒险任务Todo',
@@ -263,11 +354,99 @@ const ADVENTURE: UiText = {
   calendarInfo: (date, _taskCount, _reviewCount, xp) => `${date} · ${xp} XP`,
 };
 
-export const UI_TEXT: Record<UiMode, UiText> = {
-  plain: PLAIN,
-  adventure: ADVENTURE,
+const ADVENTURE_EN: UiText = {
+  xpEnabled: true,
+
+  appTitle: 'Quest Log',
+  appName: 'Quests',
+  taskSection: 'Quests',
+  addTask: 'Accept quest',
+  newTaskTitle: 'New quest',
+  continueAction: 'Continue quest',
+  backToTasks: 'Back to quests',
+  reminderTitle: 'Quest reminder',
+  emptyTasks:
+    'No quests yet. Tap “+ Accept quest” below and begin your first one.',
+  difficultyLabel: 'Difficulty & XP',
+  mergeNote: (taskCount, cardCount) =>
+    `Will merge ${taskCount} quests and ${cardCount} cards. Duplicate records won’t grant XP twice.`,
+
+  deck: 'Skill deck',
+  deckLibrary: 'Skill library',
+  myDecks: 'My skill decks',
+  builtinDeck: 'Built-in skill decks',
+  newDeck: 'New skill deck',
+  renameDeck: 'Rename skill deck',
+  deleteDeck: 'Delete skill deck',
+  deckName: 'Skill deck name',
+  deckTrack: 'Deck',
+  deckUnit: 'skill decks',
+  groupBack: '← Skill decks',
+  unnamedDeck: 'Untitled skill deck',
+  newCopy: 'New copy',
+  addedDeck: 'Skill deck added',
+  addedCopy: 'Copy added',
+  copyName: (name) => `${name} copy`,
+  flashcard: 'Flashcard',
+  skipCard: 'Skip flashcard',
+  skippedLabel: 'Skipped',
+  skippedToast: 'Flashcard skipped — it will appear again next round',
+  removedToast: 'Removed from study; the card stays in its skill deck',
+  allDecks: 'All skill decks',
+  noDecks: 'No skill decks yet',
+  noDeckMatch: 'No matching skill decks.',
+  noDeckInGroup: 'This group has no skill decks yet.',
+  loadingDecks: 'Loading skill library…',
+  searchDecks: 'Search skill decks',
+  searchBuiltinDecks: 'Search built-in skill decks',
+  ungroupedNote: (count) => `${count} ungrouped skill decks are hidden here`,
+  groupDeleteMessage: (name) =>
+    `Skill decks in “${name}” will return to Ungrouped; cards, review history and XP are kept.`,
+  deleteDeckMessage: (name, cardCount) =>
+    `Will delete “${name}” and ${cardCount} cards; review history and XP are kept.`,
+  deckMissing: 'This built-in skill deck was not found.',
+  emptyDeck: 'This skill deck has no cards yet.',
+  allCardsInStudy: 'All cards in this skill deck are already in study.',
+  favoritesSub: 'Key cards picked from different skill decks.',
+  goDeckLibrary: 'Pick some from the skill library',
+  backToDeckLibrary: 'Back to skill library',
+  reviewEmptyHint:
+    'Add a few from the skill library, or continue in the next round.',
+  removeStudyMessage:
+    'The card stays in its skill deck and can be added to the study pool again later.',
+  noBuiltinMatch: 'No matching built-in skill decks.',
+
+  studyTab: 'Flashcard study',
+  emptyStudyRecords:
+    'No flashcard study records yet. Start your first round on the Skills page.',
+  growthCta: 'Go on a quest',
+  growthFooter: 'Quests grant XP, memory builds growth',
+  firstRecord:
+    'Complete your first quest or review your first skill card, and records will start here.',
+
+  flow: 'Flow',
+  flowShort: 'Flow',
+  flowing: 'In flow',
+  flowMode: 'Flow mode',
+  flowEntered: 'You’re in flow — continue or take a break',
+  flow60: 'Flow has passed 60 minutes — remember to rest',
+  flowResult: (time) => `incl. flow +${time}`,
+
+  doneToast: (xp) => `+${xp} XP`,
+  undoToast: (xp) => `XP reverted ${xp}`,
+  reviewedToast: (xp) => `+${xp} XP`,
+  alreadyRecorded: 'Already settled this cycle; XP is not counted twice',
+  previewXp: (rewarded, xp) => (rewarded ? 'Settled this cycle' : `+${xp} XP`),
+  knownConfirm:
+    'This card will be scheduled 180 days out and won’t appear again this round. This action grants no XP.',
+  calendarInfo: (date, _taskCount, _reviewCount, xp) => `${date} · ${xp} XP`,
 };
 
-export function textFor(mode: UiMode): UiText {
-  return UI_TEXT[mode] ?? PLAIN;
+export const UI_TEXT: Record<UiMode, Record<UiLocale, UiText>> = {
+  plain: { 'zh-CN': PLAIN_ZH, 'en-US': PLAIN_EN },
+  adventure: { 'zh-CN': ADVENTURE_ZH, 'en-US': ADVENTURE_EN },
+};
+
+export function textFor(mode: UiMode, locale: UiLocale = 'zh-CN'): UiText {
+  return UI_TEXT[mode]?.[locale] ?? PLAIN_ZH;
 }

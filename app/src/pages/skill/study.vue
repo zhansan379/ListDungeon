@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
@@ -41,6 +42,7 @@ interface StudyGroup {
 const theme = usePageTheme();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -72,11 +74,19 @@ const tabs = computed<Array<{ key: StudyTab; label: string; value: string }>>(
   () => [
     {
       key: 'unselected',
-      label: '未选',
+      label: t('skill.study.tabUnselected'),
       value: String(unselectedCards.value.length),
     },
-    { key: 'selected', label: '已选', value: selectedPercent.value },
-    { key: 'all', label: '全部', value: String(cards.value.length) },
+    {
+      key: 'selected',
+      label: t('skill.study.tabSelected'),
+      value: selectedPercent.value,
+    },
+    {
+      key: 'all',
+      label: t('skill.study.tabAll'),
+      value: String(cards.value.length),
+    },
   ],
 );
 
@@ -84,9 +94,12 @@ const remaining = computed(() =>
   Math.max(0, quota.value.limit - quota.value.used),
 );
 
-const quotaLabel = computed(
-  () =>
-    `已选 ${pendingCount.value} · 今日新学 ${quota.value.used}/${quota.value.limit}`,
+const quotaLabel = computed(() =>
+  t('skill.study.summary', {
+    count: pendingCount.value,
+    used: quota.value.used,
+    limit: quota.value.limit,
+  }),
 );
 
 const filtering = computed(() => search.value.trim() !== '');
@@ -119,7 +132,8 @@ const {
   enabled: () => !busy.value,
   // 允许先超过每日上限，提交时再提示复习压力
   allowOverLimit: true,
-  onEmpty: () => uni.showToast({ title: '没有未选卡片', icon: 'none' }),
+  onEmpty: () =>
+    uni.showToast({ title: t('skill.study.noUnselected'), icon: 'none' }),
 });
 
 function isSelected(item: CardWithState): boolean {
@@ -155,7 +169,7 @@ const visibleGroups = computed<StudyGroup[]>(() => {
   }
   add(
     '__unassigned',
-    '未分组',
+    t('skill.study.ungrouped'),
     list.filter((item) => !item.card.chapter_id),
   );
 
@@ -269,7 +283,10 @@ async function submitPending(): Promise<void> {
     clearSelection();
     activeTab.value = 'selected';
     uni.showToast({
-      title: `已加入 ${ids.length} 张，按每天 ${quota.value.limit} 张学习`,
+      title: t('skill.study.added', {
+        count: ids.length,
+        limit: quota.value.limit,
+      }),
       icon: 'none',
     });
   }
@@ -310,11 +327,15 @@ function openDeckActions(): void {
 }
 
 const deckSheetItems = computed<ActionSheetItem[]>(() => [
-  { key: 'edit', label: '编辑内容' },
-  { key: 'create', label: '新建卡片' },
-  { key: 'rename', label: '重命名' },
-  { key: 'chapters', label: '管理章节' },
-  { key: 'delete', label: `删除${ui.labels.deckTrack}`, danger: true },
+  { key: 'edit', label: t('skill.study.menuEdit') },
+  { key: 'create', label: t('skill.study.menuCreate') },
+  { key: 'rename', label: t('skill.study.menuRename') },
+  { key: 'chapters', label: t('skill.study.menuChapters') },
+  {
+    key: 'delete',
+    label: t('skill.study.menuDelete', { deck: ui.labels.deckTrack }),
+    danger: true,
+  },
 ]);
 
 function onDeckSheetSelect(key: string): void {
@@ -354,12 +375,12 @@ function openChapters(): void {
 
 function askDeleteDeck(): Promise<boolean> {
   return confirmModal({
-    title: `删除${ui.labels.deckTrack}`,
+    title: t('skill.study.deleteTitle', { deck: ui.labels.deckTrack }),
     content: ui.labels.deleteDeckMessage(
       deck.value?.name ?? '',
       cards.value.length,
     ),
-    confirmText: '删除',
+    confirmText: t('common.delete'),
   });
 }
 
@@ -445,7 +466,7 @@ onShow(() => {
       <input
         v-model="search"
         class="search-field"
-        placeholder="搜索题面或答案"
+        :placeholder="t('skill.study.searchPlaceholder')"
         :focus="searching"
         :maxlength="60"
         confirm-type="search"
@@ -461,14 +482,14 @@ onShow(() => {
     </view>
 
     <view v-if="loading && cards.length === 0" class="empty">
-      正在加载卡片…
+      {{ t('skill.study.loading') }}
     </view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)"
-        >重试</PixelButton
-      >
+      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <template v-else>
@@ -487,15 +508,17 @@ onShow(() => {
       <template v-if="!searching || search.trim()">
         <view v-if="visibleGroups.length === 0" class="empty">
           <text v-if="cards.length === 0">{{ ui.labels.emptyDeck }}</text>
-          <text v-else-if="filtering">没有匹配的卡片。</text>
-          <text v-else-if="activeTab === 'selected'">还没有已选卡片。</text>
+          <text v-else-if="filtering">{{ t('skill.study.noMatch') }}</text>
+          <text v-else-if="activeTab === 'selected'">{{
+            t('skill.study.noSelected')
+          }}</text>
           <text v-else-if="activeTab === 'unselected'">{{
             ui.labels.allCardsInStudy
           }}</text>
           <text v-else>{{ ui.labels.emptyDeck }}</text>
-          <text v-if="filtering" class="clear-filter" @click="resetFilters"
-            >清除筛选</text
-          >
+          <text v-if="filtering" class="clear-filter" @click="resetFilters">{{
+            t('skill.study.clearFilter')
+          }}</text>
         </view>
 
         <view v-else class="study-list">
@@ -579,7 +602,7 @@ onShow(() => {
                   <text class="card-meta" :class="dueClass(item)">
                     {{
                       item.state.in_study_pool === 0
-                        ? '未加入学习'
+                        ? t('skill.study.notInStudy')
                         : formatDueLabel(item.state, now)
                     }}
                   </text>
@@ -601,15 +624,19 @@ onShow(() => {
 
     <view v-if="canPick" class="bottom-bar study-bottom">
       <view class="study-tools">
-        <text class="study-tool" @click="fillPending('order')">顺选</text>
-        <text class="study-tool" @click="fillPending('random')">随机</text>
+        <text class="study-tool" @click="fillPending('order')">{{
+          t('skill.study.order')
+        }}</text>
+        <text class="study-tool" @click="fillPending('random')">{{
+          t('skill.study.random')
+        }}</text>
         <text class="study-quota-text">{{ quotaLabel }}</text>
       </view>
       <PixelButton
         :disabled="pendingCount === 0 || busy"
         block
         @click="submitPending"
-        >加入学习</PixelButton
+        >{{ t('skill.study.addToStudy') }}</PixelButton
       >
     </view>
 
@@ -622,23 +649,25 @@ onShow(() => {
 
     <PixelModal
       :visible="showRename"
-      :title="`编辑${ui.labels.deckTrack}名称`"
+      :title="t('skill.study.renameTitle', { deck: ui.labels.deckTrack })"
       @close="showRename = false"
     >
       <PixelInput
         v-model="deckNameInput"
-        :placeholder="`${ui.labels.deckTrack}名称`"
+        :placeholder="
+          t('skill.study.renamePlaceholder', { deck: ui.labels.deckTrack })
+        "
         :maxlength="30"
         @confirm="submitRename"
       />
       <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showRename = false"
-          >取消</PixelButton
-        >
+        <PixelButton variant="ghost" @click="showRename = false">{{
+          t('common.cancel')
+        }}</PixelButton>
         <PixelButton
           :disabled="!deckNameInput.trim() || busy"
           @click="submitRename"
-          >保存</PixelButton
+          >{{ t('common.save') }}</PixelButton
         >
       </view>
     </PixelModal>
@@ -646,29 +675,29 @@ onShow(() => {
     <view v-if="showPieHelp" class="sheet-mask" @click="showPieHelp = false" />
     <view v-if="showPieHelp" class="pie-sheet">
       <view class="pie-handle" />
-      <text class="pie-title">复习倒计时饼状图</text>
-      <text class="pie-desc">
-        复习倒计时饼状图的面积代表这张卡片距离下次复习的剩余时间。
-      </text>
+      <text class="pie-title">{{ t('skill.study.pieTitle') }}</text>
+      <text class="pie-desc">{{ t('skill.study.pieDesc') }}</text>
       <view class="pie-legend">
         <view class="pie-legend-row">
           <view class="pie-sample is-new" />
-          <text>圆点，表示已加入学习、还没开始学的新卡；</text>
+          <text>{{ t('skill.study.pieDot') }}</text>
         </view>
         <view class="pie-legend-row">
           <view class="pie-sample is-far" />
-          <text>面积大，表示离下次复习还早；</text>
+          <text>{{ t('skill.study.pieBig') }}</text>
         </view>
         <view class="pie-legend-row">
           <view class="pie-sample is-soon" />
-          <text>面积小，表示马上就要复习了；</text>
+          <text>{{ t('skill.study.pieSmall') }}</text>
         </view>
         <view class="pie-legend-row">
           <view class="pie-sample is-due" />
-          <text>红色空心，表示已经到期、现在就该复习。</text>
+          <text>{{ t('skill.study.pieDue') }}</text>
         </view>
       </view>
-      <PixelButton block @click="showPieHelp = false">好</PixelButton>
+      <PixelButton block @click="showPieHelp = false">{{
+        t('skill.study.gotIt')
+      }}</PixelButton>
     </view>
   </view>
 </template>

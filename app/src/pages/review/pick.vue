@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
@@ -14,6 +15,7 @@ import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 const theme = usePageTheme();
 const review = useReviewStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { candidates, remainingSlots, queue, deckName, deckId, error } =
   storeToRefs(review);
 
@@ -30,8 +32,8 @@ const {
   limit: () => remainingSlots.value,
   allowOverLimit: false,
   onOverLimit: () =>
-    uni.showToast({ title: '今天的新卡已排满，明天再学', icon: 'none' }),
-  onEmpty: () => uni.showToast({ title: '没有更多未学卡片', icon: 'none' }),
+    uni.showToast({ title: t('review.pickFull'), icon: 'none' }),
+  onEmpty: () => uni.showToast({ title: t('review.pickNoMore'), icon: 'none' }),
 });
 
 const fillMode = ref<'order' | 'random'>('order');
@@ -47,7 +49,7 @@ interface PickGroup {
 const groups = computed<PickGroup[]>(() => {
   const map = new Map<string, PickGroup>();
   for (const item of candidates.value) {
-    const chapter = item.chapterName ?? '未分组';
+    const chapter = item.chapterName ?? t('skill.study.ungrouped');
     const label = deckId.value ? chapter : `${item.deckName} / ${chapter}`;
     const group = map.get(label);
     if (group) group.items.push(item);
@@ -64,12 +66,15 @@ const dueCount = computed(
 
 const subtitle = computed(() => {
   if (dueCount.value > 0) {
-    return `${deckLabel.value} · 到期 ${dueCount.value} 张已优先加入本轮`;
+    return t('review.pickDueSubtitle', {
+      deck: deckLabel.value,
+      count: dueCount.value,
+    });
   }
-  return `${deckLabel.value} · 从今天开始学几张新卡`;
+  return t('review.pickNewSubtitle', { deck: deckLabel.value });
 });
 
-const backLabel = computed(() => deckName.value || '复习');
+const backLabel = computed(() => deckName.value || t('review.pickBack'));
 
 function groupAllSelected(group: PickGroup): boolean {
   return group.items.every((item) => selectedSet.value.has(item.card.id));
@@ -103,7 +108,10 @@ async function joinSelected(): Promise<void> {
     if (added > 0) {
       uni.navigateBack({
         complete: () => {
-          uni.showToast({ title: `加入 ${added} 张新卡`, icon: 'none' });
+          uni.showToast({
+            title: t('review.pickAdded', { count: added }),
+            icon: 'none',
+          });
         },
       });
     }
@@ -137,33 +145,35 @@ onLoad(() => {
       </view>
     </view>
 
-    <text class="ld-title">选择新卡</text>
+    <text class="ld-title">{{ t('review.pickTitle') }}</text>
     <text class="pick-sub">{{ subtitle }}</text>
 
     <view class="pick-summary">
       <view class="pick-stat">
         <text class="pick-num">{{ candidates.length }}</text>
-        <text class="pick-label">未学</text>
+        <text class="pick-label">{{ t('review.pickUnlearned') }}</text>
       </view>
       <view class="pick-stat is-picked">
         <text class="pick-num">{{ selectedIds.length }}</text>
-        <text class="pick-label">已选</text>
+        <text class="pick-label">{{ t('review.pickSelected') }}</text>
       </view>
       <view class="pick-stat is-slots">
         <text class="pick-num">{{ remainingSlots }}</text>
-        <text class="pick-label">今日可加</text>
+        <text class="pick-label">{{ t('review.pickSlots') }}</text>
       </view>
     </view>
 
-    <view v-if="loading" class="empty">正在加载未学卡片…</view>
+    <view v-if="loading" class="empty">{{ t('common.loading') }}</view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="loadCandidates">重试</PixelButton>
+      <PixelButton variant="ghost" @click="loadCandidates">{{
+        t('common.retry')
+      }}</PixelButton>
     </view>
 
     <view v-else-if="candidates.length === 0" class="empty">
-      这个范围里没有未学卡片。
+      {{ t('review.pickEmpty') }}
     </view>
 
     <view v-else class="pick-list">
@@ -179,7 +189,11 @@ onLoad(() => {
           <text class="pick-chapter-name">{{ group.label }}</text>
           <text class="pick-count">{{ group.items.length }}</text>
           <text class="select-all" @click.stop="toggleGroupAll(group)">
-            {{ groupAllSelected(group) ? '取消' : '全选' }}
+            {{
+              groupAllSelected(group)
+                ? t('components.cancelAll')
+                : t('components.selectAll')
+            }}
           </text>
         </view>
 
@@ -213,29 +227,31 @@ onLoad(() => {
 
     <view class="bottom-bar pick-bottom">
       <view class="pick-tools">
-        <text class="pick-tool-label">补满空位</text>
+        <text class="pick-tool-label">{{ t('review.pickFillSlots') }}</text>
         <view
           class="pick-chip"
           :class="{ 'is-active': fillMode === 'order' }"
           @click="fillSlots('order')"
-          >顺选</view
+          >{{ t('review.pickOrder') }}</view
         >
         <view
           class="pick-chip"
           :class="{ 'is-active': fillMode === 'random' }"
           @click="fillSlots('random')"
-          >随机</view
+          >{{ t('review.pickRandom') }}</view
         >
-        <text class="pick-tally"
-          >已选 <text class="pick-tally-num">{{ selectedIds.length }}</text> /
-          计划 {{ remainingSlots }}</text
-        >
+        <text class="pick-tally">{{
+          t('review.pickTally', {
+            selected: selectedIds.length,
+            limit: remainingSlots,
+          })
+        }}</text>
       </view>
       <PixelButton
         :disabled="selectedIds.length === 0 || submitting"
         block
         @click="confirmPick"
-        >加入本轮 · {{ selectedIds.length }} 张</PixelButton
+        >{{ t('review.pickJoin', { count: selectedIds.length }) }}</PixelButton
       >
     </view>
   </view>

@@ -2,6 +2,7 @@
  * 四象限法则（艾森豪威尔矩阵）。
  * 象限只是任务的整理维度，不参与经验、统计或复习调度。
  */
+import { t } from '@/i18n';
 
 export type Quadrant = 'q1' | 'q2' | 'q3' | 'q4';
 
@@ -19,6 +20,14 @@ export const QUADRANTS: readonly QuadrantMeta[] = [
   { key: 'q3', label: '不重要但紧急', action: '快速处理' },
   { key: 'q4', label: '不重要不紧急', action: '有空再做' },
 ];
+
+export function quadrantLabel(key: Quadrant): string {
+  return t(`domain.quadrant${key.toUpperCase()}`);
+}
+
+export function quadrantAction(key: Quadrant): string {
+  return t(`domain.quadrant${key.toUpperCase()}Action`);
+}
 
 const QUADRANT_KEYS = new Set<string>(QUADRANTS.map((item) => item.key));
 

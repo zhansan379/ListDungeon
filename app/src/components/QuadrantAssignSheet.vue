@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import { useQuestStore } from '@/stores/quest';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { parseTaskTags } from '@/domain/taskMeta';
-import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
+import { parseQuadrant, quadrantLabel, type Quadrant } from '@/domain/quadrant';
 import type { TaskListItem } from '@/data/services/taskService';
 
 const props = withDefaults(
@@ -54,8 +55,11 @@ const unclassifiedTasks = computed(() =>
     .sort(compareDue),
 );
 
-const assignMeta = computed(
-  () => QUADRANTS.find((item) => item.key === props.quadrant) ?? null,
+const { t } = useI18n();
+const assignMeta = computed(() =>
+  props.quadrant
+    ? { key: props.quadrant, label: quadrantLabel(props.quadrant) }
+    : null,
 );
 
 const selectedSet = computed(() => new Set(selectedIds.value));
@@ -93,7 +97,10 @@ async function confirmAssign(): Promise<void> {
 
   const count = await quest.assignTasksToQuadrant(ids, quadrant);
   if (count === 0) return;
-  uni.showToast({ title: `已移入 ${count} 项`, icon: 'none' });
+  uni.showToast({
+    title: t('components.assignMoved', { count }),
+    icon: 'none',
+  });
   close();
 }
 </script>
@@ -109,8 +116,12 @@ async function confirmAssign(): Promise<void> {
     <view class="assign-grip" />
     <view class="assign-head">
       <view class="assign-head-main">
-        <text class="assign-title">移入 {{ assignMeta?.label }}</text>
-        <text class="assign-sub">未分类 {{ unclassifiedTasks.length }} 项</text>
+        <text class="assign-title">{{
+          t('components.assignTitle', { label: assignMeta?.label })
+        }}</text>
+        <text class="assign-sub">{{
+          t('components.assignSub', { count: unclassifiedTasks.length })
+        }}</text>
       </view>
       <ThemeIcon
         class="assign-close"
@@ -153,20 +164,25 @@ async function confirmAssign(): Promise<void> {
       </view>
 
       <view v-if="unclassifiedTasks.length === 0" class="assign-empty">
-        没有未分类任务
+        {{ t('components.assignEmpty') }}
       </view>
     </view>
 
     <view class="assign-foot">
       <text class="assign-select-all" @click="toggleSelectAll">{{
-        allSelected ? '取消全选' : '全选'
+        allSelected ? t('components.cancelAll') : t('components.selectAll')
       }}</text>
       <view
         class="assign-confirm"
         :class="{ 'is-disabled': selectedIds.length === 0 }"
         @click="confirmAssign"
       >
-        加入 {{ assignMeta?.label }}（{{ selectedIds.length }}）
+        {{
+          t('components.assignAction', {
+            label: assignMeta?.label,
+            count: selectedIds.length,
+          })
+        }}
       </view>
     </view>
   </view>

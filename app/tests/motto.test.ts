@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { MOTTOS, useMottoStore } from '../src/stores/motto';
+import { defaultMottos, useMottoStore } from '../src/stores/motto';
 
 const STORAGE_KEY = 'listdungeon.mottos';
 let storage: Map<string, string>;
@@ -27,19 +27,19 @@ describe('motto store', () => {
   it('starts from the built-in statements', () => {
     const store = useMottoStore();
 
-    expect(store.items.map((item) => item.text)).toEqual(MOTTOS);
+    expect(store.items.map((item) => item.text)).toEqual(defaultMottos());
     expect(store.customized).toBe(false);
-    expect(MOTTOS).toContain(store.text);
+    expect(defaultMottos()).toContain(store.text);
   });
 
   it('adds, updates and removes statements with persistence', () => {
     const store = useMottoStore();
 
     expect(store.add('  今天也要继续。  ')).toBe(true);
-    expect(store.items).toHaveLength(MOTTOS.length + 1);
+    expect(store.items).toHaveLength(defaultMottos().length + 1);
     expect(store.items.at(-1)?.text).toBe('今天也要继续。');
     expect(JSON.parse(storage.get(STORAGE_KEY) ?? '[]')).toHaveLength(
-      MOTTOS.length + 1,
+      defaultMottos().length + 1,
     );
 
     const added = store.items.at(-1)!;
@@ -47,7 +47,7 @@ describe('motto store', () => {
     expect(store.items.at(-1)?.text).toBe('今天继续做一件小事。');
 
     expect(store.remove(added.id)).toBe(true);
-    expect(store.items).toHaveLength(MOTTOS.length);
+    expect(store.items).toHaveLength(defaultMottos().length);
     expect(store.customized).toBe(true);
   });
 
@@ -55,7 +55,7 @@ describe('motto store', () => {
     const store = useMottoStore();
 
     expect(store.add('   ')).toBe(false);
-    expect(store.add(MOTTOS[0] as string)).toBe(false);
+    expect(store.add(defaultMottos()[0] as string)).toBe(false);
 
     const first = store.items[0]!;
     const second = store.items[1]!;
@@ -105,12 +105,12 @@ describe('motto store', () => {
   it('falls back to defaults when stored data is unusable', () => {
     storage.set(STORAGE_KEY, '{not json');
     const store = useMottoStore();
-    expect(store.items.map((item) => item.text)).toEqual(MOTTOS);
+    expect(store.items.map((item) => item.text)).toEqual(defaultMottos());
 
     storage.set(STORAGE_KEY, JSON.stringify([{ id: '', text: '  ' }]));
     setActivePinia(createPinia());
     const next = useMottoStore();
-    expect(next.items.map((item) => item.text)).toEqual(MOTTOS);
+    expect(next.items.map((item) => item.text)).toEqual(defaultMottos());
     expect(next.customized).toBe(false);
   });
 
@@ -119,7 +119,7 @@ describe('motto store', () => {
     store.add('额外一句');
     store.reset();
 
-    expect(store.items.map((item) => item.text)).toEqual(MOTTOS);
+    expect(store.items.map((item) => item.text)).toEqual(defaultMottos());
     expect(store.customized).toBe(false);
     expect(storage.has(STORAGE_KEY)).toBe(false);
   });

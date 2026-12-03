@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import NumberDialog from '@/components/pixel/NumberDialog.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import type { FocusMode } from '@/domain/focus';
@@ -14,6 +15,7 @@ const emit = defineEmits<{
 }>();
 
 const PRESET_MINUTES = [25, 35, 45];
+const { t } = useI18n();
 
 const mode = ref<FocusMode>('countdown');
 const minutes = ref(25);
@@ -23,7 +25,7 @@ const customDialog = ref(false);
 const closing = ref(false);
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
-const hint = computed(() => `${minutes.value} 分钟后提醒你结束本轮`);
+const hint = computed(() => t('focus.setup.hint', { minutes: minutes.value }));
 
 watch(
   () => props.visible,
@@ -79,28 +81,28 @@ function start(): void {
     @click="requestClose"
   />
   <view v-if="visible" class="fss-sheet" :class="{ 'is-closing': closing }">
-    <text class="fss-label">计时方式</text>
+    <text class="fss-label">{{ t('focus.setup.method') }}</text>
     <view class="fss-options">
       <view
         class="fss-option"
         :class="{ 'is-active': mode === 'countdown' }"
         @click="mode = 'countdown'"
       >
-        <text class="fss-option-title">倒计时</text>
-        <text class="fss-option-sub">番茄钟</text>
+        <text class="fss-option-title">{{ t('focus.setup.countdown') }}</text>
+        <text class="fss-option-sub">{{ t('focus.setup.pomodoro') }}</text>
       </view>
       <view
         class="fss-option"
         :class="{ 'is-active': mode === 'stopwatch' }"
         @click="mode = 'stopwatch'"
       >
-        <text class="fss-option-title">正向计时</text>
-        <text class="fss-option-sub">记录实际用时</text>
+        <text class="fss-option-title">{{ t('focus.setup.stopwatch') }}</text>
+        <text class="fss-option-sub">{{ t('focus.setup.stopwatchSub') }}</text>
       </view>
     </view>
 
     <template v-if="mode === 'countdown'">
-      <text class="fss-label">时长</text>
+      <text class="fss-label">{{ t('focus.setup.duration') }}</text>
       <view class="fss-options fss-minutes">
         <view
           v-for="value in PRESET_MINUTES"
@@ -110,7 +112,7 @@ function start(): void {
           @click="chooseMinutes(value)"
         >
           <text class="fss-minute-num">{{ value }}</text>
-          <text class="fss-minute-unit">分钟</text>
+          <text class="fss-minute-unit">{{ t('focus.setup.minutes') }}</text>
         </view>
         <view
           class="fss-option fss-minute"
@@ -118,27 +120,29 @@ function start(): void {
           @click="chooseMinutes(-1)"
         >
           <text class="fss-minute-num">{{
-            customSelected ? minutes : '自定义'
+            customSelected ? minutes : t('focus.setup.custom')
           }}</text>
-          <text v-if="customSelected" class="fss-minute-unit">分钟</text>
+          <text v-if="customSelected" class="fss-minute-unit">{{
+            t('focus.setup.minutes')
+          }}</text>
         </view>
       </view>
       <text class="fss-hint">{{ hint }}</text>
     </template>
-    <text v-else class="fss-hint fss-hint-stopwatch"
-      >结束时手动停下，只记录真正专注的时长</text
-    >
+    <text v-else class="fss-hint fss-hint-stopwatch">{{
+      t('focus.setup.stopwatchHint')
+    }}</text>
 
-    <PixelButton block @click="start">开始专注</PixelButton>
+    <PixelButton block @click="start">{{ t('focus.setup.start') }}</PixelButton>
   </view>
 
   <NumberDialog
     :visible="customDialog"
-    title="自定义时长"
+    :title="t('focus.setup.customTitle')"
     :value="customMinutes"
     :min="1"
     :max="180"
-    unit="分钟"
+    :unit="t('focus.setup.minutes')"
     @close="customDialog = false"
     @confirm="confirmCustom"
   />

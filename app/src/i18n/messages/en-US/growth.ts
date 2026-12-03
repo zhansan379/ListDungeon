@@ -1,0 +1,31 @@
+const growth = {
+  focusTab: 'Focus time',
+  sourceTask: 'Task XP',
+  sourceReview: 'Review XP',
+  sourceFocus: 'Focus XP',
+  sourceOther: 'Other adjustments',
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+  last30: 'Last 30 days · 7-day forecast',
+  title: 'Growth',
+  loading: 'Loading growth records…',
+  totalXp: 'Total {xp} XP · {days}-day streak',
+  todayXp: 'Today {xp} XP',
+  streak: '{days}-day streak',
+  todayDone: 'Completed {count} today',
+  noRecords: 'No growth records yet',
+  xpSource: 'XP sources',
+  validActions: 'Effective actions',
+  activeCalendar: 'Activity calendar',
+  last3Months: 'Last 3 months',
+  studyVolume: 'Study volume',
+  forgettingCurve: 'Forgetting curve',
+  basedOn: 'Based on {count} studied cards',
+  noLearnedCards: 'No studied cards yet',
+  curveEmpty:
+    'Not enough review history yet. Study a few cards to generate your personal forgetting curve.',
+  max: 'MAX',
+};
+
+export default growth;

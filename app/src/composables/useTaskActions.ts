@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import type { TaskListItem } from '@/data/services/taskService';
 import { useUiModeStore } from '@/stores/uiMode';
 import { confirmModal } from '@/utils/confirm';
@@ -16,6 +17,7 @@ export interface UseTaskActionsOptions {
  */
 export function useTaskActions(options: UseTaskActionsOptions) {
   const ui = useUiModeStore();
+  const { t } = useI18n();
   const sheetVisible = ref(false);
   const sheetTask = ref<TaskListItem | null>(null);
 
@@ -32,11 +34,14 @@ export function useTaskActions(options: UseTaskActionsOptions) {
 
   function askDelete(task: TaskListItem): Promise<boolean> {
     return confirmModal({
-      title: '删除任务',
+      title: t('quest.index.deleteTask'),
       content:
         options.deleteMessage?.(task) ??
-        `「${task.title}」会移出列表；历史与${ui.showXp ? '已获得经验' : '记录'}保留。`,
-      confirmText: '删除',
+        t('quest.index.deleteTaskMessage', {
+          title: task.title,
+          record: ui.showXp ? t('common.xp') : t('common.records'),
+        }),
+      confirmText: t('common.delete'),
     });
   }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import SkillManagePage from '@/components/SkillManagePage.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -11,6 +12,7 @@ import { navigateBackOr } from '@/utils/navigation';
 const theme = usePageTheme();
 const skill = useSkillStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const { groups, decks, loading, busy, error } = storeToRefs(skill);
 
 const deckCounts = computed(() => {
@@ -77,13 +79,13 @@ onShow(() => {
     page-class="groups-page"
     :theme-class="theme.themeClass"
     :back-label="ui.labels.groupBack"
-    title="分组管理"
-    loading-text="正在加载分组…"
-    empty-text="还没有分组，先新增一个。"
-    create-text="＋ 新建分组"
-    entity-label="分组"
+    :title="t('skill.groups.title')"
+    :loading-text="t('skill.groups.loading')"
+    :empty-text="t('skill.groups.empty')"
+    :create-text="t('skill.groups.create')"
+    :entity-label="t('skill.groups.entity')"
     :unit-label="ui.labels.deckUnit"
-    placeholder="分组名称，例如：Java"
+    :placeholder="t('skill.groups.placeholder')"
     :max-length="20"
     :rows="rows"
     :loading="loading"

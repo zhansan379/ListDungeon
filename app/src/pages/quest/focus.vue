@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
+import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
@@ -26,6 +27,7 @@ const theme = usePageTheme();
 const focus = useFocusStore();
 const mottoStore = useMottoStore();
 const ui = useUiModeStore();
+const { t } = useI18n();
 const {
   active,
   running,
@@ -67,13 +69,15 @@ const scene = computed(() =>
 
 const modeLabel = computed(() => {
   if (!active.value) {
-    if (lastBreak.value) return '休息结束';
-    if (lastResult.value) return '专注结束';
-    return '专注';
+    if (lastBreak.value) return t('focus.page.breakEnded');
+    if (lastResult.value) return t('focus.page.focusEnded');
+    return t('focus.page.focus');
   }
-  if (phase.value === 'break') return '休息';
+  if (phase.value === 'break') return t('focus.page.rest');
   if (isFlow.value) return ui.labels.flowMode;
-  return active.value.mode === 'countdown' ? '倒计时' : '正向计时';
+  return active.value.mode === 'countdown'
+    ? t('focus.page.countdown')
+    : t('focus.page.stopwatch');
 });
 
 const displayText = computed(() => {
@@ -113,18 +117,24 @@ const ringStyle = computed(() => {
 
 const statusText = computed(() => {
   if (!active.value) return '';
-  if (!running.value) return '已暂停';
-  if (phase.value === 'break') return '休息中';
+  if (!running.value) return t('focus.page.paused');
+  if (phase.value === 'break') return t('focus.page.onBreak');
   if (isFlow.value) return ui.labels.flowing;
-  return '进行中';
+  return t('focus.page.running');
 });
 
 const metaText = computed(() => {
   if (view.value === 'flow') {
-    return `本轮已专注 ${formatFocusDuration(elapsedMs.value)} · ${ui.labels.flow} ${formatClock(overtimeMs.value)}`;
+    return t('focus.page.focusProgress', {
+      duration: formatFocusDuration(elapsedMs.value),
+      flow: ui.labels.flow,
+      overtime: formatClock(overtimeMs.value),
+    });
   }
   if (view.value === 'break') {
-    return `本次休息 ${formatFocusDuration(active.value?.plannedMs ?? 0)}`;
+    return t('focus.page.breakPlanned', {
+      duration: formatFocusDuration(active.value?.plannedMs ?? 0),
+    });
   }
   return '';
 });
@@ -134,7 +144,7 @@ const currentTitle = computed(() =>
     active.value?.taskTitle ||
       lastBreak.value?.taskTitle ||
       lastResult.value?.taskTitle ||
-      '专注',
+      t('focus.page.focus'),
     14,
   ),
 );
@@ -199,12 +209,18 @@ async function askStop(): Promise<void> {
   if (!active.value) return;
   const overtime =
     overtimeMs.value > 0
-      ? `（其中${ui.labels.flow} ${formatClock(overtimeMs.value)}）`
+      ? t('focus.page.overtimeNote', {
+          flow: ui.labels.flow,
+          time: formatClock(overtimeMs.value),
+        })
       : '';
   const confirmed = await confirmModal({
-    title: '结束专注',
-    content: `本轮已专注 ${formatFocusDuration(elapsedMs.value)}${overtime}，结束后会记录时长，确定结束吗？`,
-    confirmText: '结束',
+    title: t('focus.page.endFocusTitle'),
+    content: t('focus.page.endFocusContent', {
+      duration: formatFocusDuration(elapsedMs.value),
+      overtime,
+    }),
+    confirmText: t('focus.page.end'),
   });
   if (!confirmed) return;
   await focus.finishWork('manual');
@@ -213,9 +229,11 @@ async function askStop(): Promise<void> {
 async function askEndBreak(): Promise<void> {
   if (!active.value) return;
   const confirmed = await confirmModal({
-    title: '结束休息',
-    content: `本次已休息 ${formatFocusDuration(elapsedMs.value)}，确定提前结束吗？`,
-    confirmText: '结束休息',
+    title: t('focus.page.endBreakTitle'),
+    content: t('focus.page.endBreakContent', {
+      duration: formatFocusDuration(elapsedMs.value),
+    }),
+    confirmText: t('focus.page.endBreak'),
   });
   if (!confirmed) return;
   await focus.skipBreak();
@@ -223,7 +241,9 @@ async function askEndBreak(): Promise<void> {
 
 async function takeBreak(): Promise<void> {
   const ok = await focus.startBreak();
-  if (!ok) uni.showToast({ title: '现在还不能开始休息', icon: 'none' });
+  if (!ok) {
+    uni.showToast({ title: t('focus.page.cannotRestNow'), icon: 'none' });
+  }
 }
 
 function again(): void {
@@ -238,7 +258,7 @@ async function startAgain(payload: {
   const plannedMs = payload.mode === 'countdown' ? payload.minutes * 60_000 : 0;
   const started = await focus.start({
     taskId: context?.taskId ?? null,
-    taskTitle: context?.taskTitle || '专注',
+    taskTitle: context?.taskTitle || t('focus.page.focus'),
     tags: context?.tags ?? [],
     mode: payload.mode,
     plannedMs,
@@ -247,14 +267,14 @@ async function startAgain(payload: {
     setupVisible.value = false;
     taskDone.value = false;
   } else {
-    uni.showToast({ title: '已有进行中的专注', icon: 'none' });
+    uni.showToast({ title: t('focus.page.alreadyFocusing'), icon: 'none' });
   }
 }
 
 function toggleSound(): void {
   const enabled = focus.toggleSound();
   uni.showToast({
-    title: enabled ? '专注声音已开启' : '专注声音已关闭',
+    title: enabled ? t('focus.page.soundOn') : t('focus.page.soundOff'),
     icon: 'none',
   });
 }
@@ -279,7 +299,7 @@ async function completeNow(): Promise<void> {
     } else if (result.status === 'already') {
       taskDone.value = true;
     } else if (result.status === 'not_due') {
-      uni.showToast({ title: '任务还没开始', icon: 'none' });
+      uni.showToast({ title: t('focus.page.taskNotStarted'), icon: 'none' });
     }
   } catch (errorValue) {
     uni.showToast({ title: messageOf(errorValue), icon: 'none' });
@@ -337,9 +357,9 @@ async function completeNow(): Promise<void> {
             class="focus-break-offer"
             @click="takeBreak"
           >
-            <text class="focus-break-offer-text"
-              >休息 {{ breakOfferText }}</text
-            >
+            <text class="focus-break-offer-text">{{
+              t('focus.page.restLabel', { duration: breakOfferText })
+            }}</text>
           </view>
 
           <view class="focus-actions">
@@ -401,7 +421,9 @@ async function completeNow(): Promise<void> {
 
       <template v-else-if="view === 'done'">
         <view class="focus-body focus-result-body">
-          <text class="focus-result-label">本轮结束</text>
+          <text class="focus-result-label">{{
+            t('focus.page.roundEnded')
+          }}</text>
           <text class="focus-result-time">{{
             formatFocusDuration(lastResult?.durationMs ?? 0)
           }}</text>
@@ -419,12 +441,12 @@ async function completeNow(): Promise<void> {
             class="focus-result-xp"
             >+{{ lastResult?.xp }} XP</text
           >
-          <text v-else-if="!lastResult?.recorded" class="focus-result-note"
-            >不足 1 分钟，本轮没有写入记录</text
-          >
-          <text v-else-if="ui.showXp" class="focus-result-note"
-            >本轮未获得专注经验</text
-          >
+          <text v-else-if="!lastResult?.recorded" class="focus-result-note">{{
+            t('focus.page.underOneMinute')
+          }}</text>
+          <text v-else-if="ui.showXp" class="focus-result-note">{{
+            t('focus.page.noFocusXp')
+          }}</text>
           <text class="focus-task focus-result-task">{{
             lastResult?.taskTitle
           }}</text>
@@ -435,23 +457,25 @@ async function completeNow(): Promise<void> {
             v-if="suggestedBreak > 0"
             class="focus-action is-primary"
             @click="takeBreak"
-            >休息 {{ resultBreakText }}</view
+            >{{
+              t('focus.page.restLabel', { duration: resultBreakText })
+            }}</view
           >
           <view
             class="focus-action"
             :class="{ 'is-primary': suggestedBreak <= 0 }"
             @click="again"
-            >再来一轮</view
+            >{{ t('focus.page.again') }}</view
           >
           <view
             v-if="lastResult?.taskId && !taskDone"
             class="focus-action"
             @click="completeNow"
-            >完成任务</view
+            >{{ t('focus.page.completeTask') }}</view
           >
-          <view v-else-if="taskDone" class="focus-action is-disabled"
-            >任务已完成</view
-          >
+          <view v-else-if="taskDone" class="focus-action is-disabled">{{
+            t('focus.page.taskDone')
+          }}</view>
           <view class="focus-action" @click="goBack">{{
             ui.labels.backToTasks
           }}</view>
@@ -460,12 +484,16 @@ async function completeNow(): Promise<void> {
 
       <template v-else-if="view === 'breakDone'">
         <view class="focus-body focus-result-body">
-          <text class="focus-result-label">休息结束</text>
+          <text class="focus-result-label">{{
+            t('focus.page.breakEnded')
+          }}</text>
           <text class="focus-result-time">{{
             formatFocusDuration(lastBreak?.durationMs ?? 0)
           }}</text>
           <text class="focus-result-note">{{
-            lastBreak?.completed ? '休息完成，回来继续吧' : '提前结束了休息'
+            lastBreak?.completed
+              ? t('focus.page.restDone')
+              : t('focus.page.restEndedEarly')
           }}</text>
           <text class="focus-task focus-result-task">{{
             lastBreak?.taskTitle
@@ -473,7 +501,9 @@ async function completeNow(): Promise<void> {
         </view>
 
         <view class="focus-bottom focus-result-actions">
-          <view class="focus-action is-primary" @click="again">继续专注</view>
+          <view class="focus-action is-primary" @click="again">{{
+            t('focus.page.continueFocus')
+          }}</view>
           <view class="focus-action" @click="goBack">{{
             ui.labels.backToTasks
           }}</view>
@@ -481,10 +511,10 @@ async function completeNow(): Promise<void> {
       </template>
 
       <view v-else class="focus-body focus-empty">
-        <text class="focus-empty-text">没有进行中的专注</text>
-        <view class="focus-action is-primary" @click="setupVisible = true"
-          >开始专注</view
-        >
+        <text class="focus-empty-text">{{ t('focus.page.noActive') }}</text>
+        <view class="focus-action is-primary" @click="setupVisible = true">{{
+          t('focus.page.startFocus')
+        }}</view>
       </view>
     </view>
 

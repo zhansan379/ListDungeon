@@ -1,7 +1,10 @@
+import { t } from '@/i18n';
 import { shiftLocalDate } from './time';
 
 /** 周日起始，与历史档案日历的列顺序一致。 */
-export const MONTH_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+export function monthWeekdays(): string[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((index) => t(`domain.monthWeekday${index}`));
+}
 
 export interface MonthCell {
   date: string;
@@ -30,7 +33,7 @@ export function monthOf(date: string): string {
 /** '2026-12' → '2026年12月' */
 export function monthLabel(month: string): string {
   const [year = 1970, value = 1] = month.split('-').map(Number);
-  return `${year}年${value}月`;
+  return t('domain.monthTitle', { year, month: value });
 }
 
 /** 按自然月前后移动，跨年也能正确进位。 */
