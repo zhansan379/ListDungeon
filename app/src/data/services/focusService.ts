@@ -11,7 +11,8 @@ import { localDateToEpochInZone, shiftLocalDate } from '../../domain/time';
 import type { FocusSessionRow } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
 
-const ACTIVE_KEY = 'focus_active_v1';
+/** 正在进行的专注状态存在 meta 的这个键里。 */
+export const ACTIVE_FOCUS_META_KEY = 'focus_active_v1';
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -76,7 +77,7 @@ export async function readActiveFocus(
   return db.read(async (tx) => {
     const row = await tx.get<{ value: string }>(
       'SELECT value FROM meta WHERE key = ?',
-      [ACTIVE_KEY],
+      [ACTIVE_FOCUS_META_KEY],
     );
     return parseActive(row?.value);
   });
@@ -88,13 +89,13 @@ export async function writeActiveFocus(
 ): Promise<void> {
   await db.write(async (tx) => {
     if (!timer) {
-      await tx.exec('DELETE FROM meta WHERE key = ?', [ACTIVE_KEY]);
+      await tx.exec('DELETE FROM meta WHERE key = ?', [ACTIVE_FOCUS_META_KEY]);
       return;
     }
     await tx.exec(
       `INSERT INTO meta(key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [ACTIVE_KEY, JSON.stringify(timer)],
+      [ACTIVE_FOCUS_META_KEY, JSON.stringify(timer)],
     );
   });
 }

@@ -16,6 +16,7 @@ import { useFocusStatsStore } from '@/stores/focusStats';
 import { useTabNavStore } from '@/stores/tabNav';
 import { useUiModeStore } from '@/stores/uiMode';
 import { buildMemoryCurve } from '@/domain/memoryCurve';
+import { xpSourcePercent } from '@/domain/xp';
 
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
@@ -37,33 +38,23 @@ type SourceTab = 'study' | 'focus';
 
 const activeSource = ref<SourceTab>('study');
 
-function percent(value: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.max(0, Math.min(100, (value / total) * 100));
-}
-
 const sourceRows = computed(() => {
   const source = data.value?.source;
   if (!source) return [];
-  const total =
-    Math.abs(source.task) +
-    Math.abs(source.review) +
-    Math.abs(source.focus) +
-    Math.abs(source.other);
 
   const rows = [
     {
       key: 'task',
       label: t('growth.sourceTask'),
       xp: source.task,
-      percent: percent(source.task, total),
+      percent: xpSourcePercent(source.task, source),
       className: 'is-task',
     },
     {
       key: 'review',
       label: t('growth.sourceReview'),
       xp: source.review,
-      percent: percent(source.review, total),
+      percent: xpSourcePercent(source.review, source),
       className: 'is-review',
     },
   ];
@@ -73,7 +64,7 @@ const sourceRows = computed(() => {
       key: 'focus',
       label: t('growth.sourceFocus'),
       xp: source.focus,
-      percent: percent(source.focus, total),
+      percent: xpSourcePercent(source.focus, source),
       className: 'is-focus',
     });
   }
@@ -83,7 +74,7 @@ const sourceRows = computed(() => {
       key: 'other',
       label: t('growth.sourceOther'),
       xp: source.other,
-      percent: percent(source.other, total),
+      percent: xpSourcePercent(source.other, source),
       className: 'is-other',
     });
   }

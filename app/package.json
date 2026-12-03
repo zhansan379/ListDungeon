@@ -8,9 +8,11 @@
   },
   "scripts": {
     "dev:h5": "uni",
-    "build:h5": "uni build",
     "dev:app": "uni -p app",
+    "predev:app": "node scripts/sync-icons.mjs",
+    "build:h5": "uni build",
     "build:app": "uni build -p app",
+    "prebuild:app": "node scripts/sync-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

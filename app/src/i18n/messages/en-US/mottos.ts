@@ -4,7 +4,7 @@ const mottos = {
   delete: 'Delete motto',
   add: 'Add motto',
   keepOne: 'Keep at least one motto',
-  deleteContent: '“{text}” will no longer appear at random.',
+  deleteContent: '"{text}" will no longer appear at random.',
   duplicate: 'That motto is already here',
   restoreTitle: 'Restore default mottos',
   restoreContent: 'Your added and edited mottos will be cleared.',
@@ -20,7 +20,7 @@ const mottos = {
   default6: 'Starting now is always earlier than later.',
   default7: 'You do not need to feel ready — just start.',
   default8: 'Accumulation is not addition; it is compounding.',
-  default9: 'Today’s small step is tomorrow’s confidence.',
+  default9: "Today's small step is tomorrow's confidence.",
   default10: 'Compare actions with yesterday, not moods.',
   default11: 'A small thing finished beats a big thing planned.',
 };

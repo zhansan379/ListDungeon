@@ -18,6 +18,8 @@ import { useTabNavStore } from '@/stores/tabNav';
 import { useUiModeStore } from '@/stores/uiMode';
 import { LOCALE_OPTIONS, setAppLocale, type AppLocale } from '@/i18n';
 import { getReviewBudget } from '@/data/services/reviewQueue';
+import { readActiveFocus } from '@/data/services/focusService';
+import { resetUserData } from '@/data/services/resetService';
 import { QUADRANTS } from '@/domain/quadrant';
 import { localDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
@@ -36,10 +38,16 @@ import {
   readLastBackupAt,
 } from '@/platform/backup';
 import { getDatabase, getDatabaseBytes } from '@/platform/db';
+import {
+  cancelBreakEnd,
+  cancelFocusLive,
+  cancelRestReminder,
+} from '@/platform/focusNotify';
+import { restartApp } from '@/platform/restart';
 import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 
-const busy = ref<'' | 'export' | 'import'>('');
+const busy = ref<'' | 'export' | 'import' | 'clear'>('');
 const dataMessage = ref('');
 const dataError = ref('');
 
@@ -344,6 +352,41 @@ async function importBackup(): Promise<void> {
   }
 }
 
+async function clearData(): Promise<void> {
+  if (busy.value) return;
+  const confirmed = await confirmModal({
+    title: t('settings.clearDataTitle'),
+    content: t('settings.clearDataContent'),
+    confirmText: t('settings.clearDataConfirm'),
+  });
+  if (!confirmed) return;
+
+  busy.value = 'clear';
+  dataMessage.value = t('settings.clearingData');
+  try {
+    const db = await getDatabase();
+    const active = await readActiveFocus(db);
+    if (active) {
+      cancelRestReminder(active.id);
+      cancelBreakEnd(active.id);
+      cancelFocusLive();
+    }
+    await resetUserData(db);
+    uni.showToast({
+      title: t('settings.clearDataDone'),
+      icon: 'none',
+      duration: 1200,
+    });
+    // 重启才会重新建库并清空 Pinia 缓存，避免各页残留旧列表
+    setTimeout(restartApp, 600);
+  } catch (error) {
+    busy.value = '';
+    dataMessage.value = t('settings.clearDataFailed', {
+      error: messageOf(error),
+    });
+  }
+}
+
 let refreshedAt = 0;
 let focusScrollTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -617,6 +660,18 @@ onUnmounted(clearFocusScrollTimer);
             busy === 'import'
               ? t('settings.importing')
               : t('settings.importFile')
+          }}
+        </PixelButton>
+        <PixelButton
+          variant="danger"
+          block
+          :disabled="busy !== ''"
+          @click="clearData"
+        >
+          {{
+            busy === 'clear'
+              ? t('settings.clearingData')
+              : t('settings.clearData')
           }}
         </PixelButton>
       </view>

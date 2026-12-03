@@ -8,7 +8,7 @@ const skill = {
     menuNewGroup: 'New group…',
     menuRemoveGroup: 'Remove from group',
     menuCatalog: 'Add from built-in library',
-    trainLabel: 'Today’s training',
+    trainLabel: "Today's training",
     pendingCount: 'to train',
     startTrain: 'Start training',
     groups: 'Groups',

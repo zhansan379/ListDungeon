@@ -1,10 +1,25 @@
 import { createI18n } from 'vue-i18n';
+import { compileMessages } from './appMessages';
 import { detectLocale, writeLocale, type AppLocale } from './locale';
 import enUS from './messages/en-US';
 import zhCN from './messages/zh-CN';
 
 export type { AppLocale } from './locale';
 export { LOCALE_OPTIONS } from './locale';
+
+/**
+ * App（app-vue）构建内置的是 vue-i18n 运行时版本，消息模板不编译，
+ * `{count}` 会原样输出；启动前先把文案转成消息函数。
+ */
+let messageFunctions = false;
+// #ifdef APP-PLUS
+messageFunctions = true;
+// #endif
+
+const localeMessages = {
+  'zh-CN': zhCN,
+  'en-US': enUS,
+};
 
 /**
  * 全局 i18n 实例。`legacy: false` 使用 Composition API，
@@ -15,10 +30,7 @@ export const i18n = createI18n({
   globalInjection: true,
   locale: detectLocale(),
   fallbackLocale: 'zh-CN',
-  messages: {
-    'zh-CN': zhCN,
-    'en-US': enUS,
-  },
+  messages: messageFunctions ? compileMessages(localeMessages) : localeMessages,
   missingWarn: false,
   fallbackWarn: false,
 });
