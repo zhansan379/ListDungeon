@@ -1,14 +1,16 @@
 # ListDungeon App
 
-uni-app（Vue3 + TypeScript + Vite）工程，当前处于 **M2：讨伐 + 技能/复习纵切** 阶段。
+uni-app（Vue3 + TypeScript + Vite）工程，当前处于 MVP 打磨阶段。
 
+> 项目介绍、截图与中英文 README 见根目录：[README.md](../README.md) / [README.en.md](../README.en.md)。
+>
 > 需要 Node 24+：测试使用内置 `node:sqlite`，无需原生编译。
 
 ## 命令
 
 ```bash
 npm install
-npm test          # Vitest：97 个用例，领域规则 + SQLite 数据层
+npm test          # Vitest：49 个文件、268 个用例，领域规则 + SQLite 数据层
 npm run typecheck # tsc 类型检查
 npm run format    # Prettier 格式化 src/tests
 npm run format:check # 校验格式（CI 用）
@@ -59,7 +61,7 @@ npm run build:app # 生成 dist/build/app，用 HBuilderX 导入运行
 src/domain/        纯 TS 业务规则（禁止 import uni/plus）
 src/data/          SQLite、Repository、命令、导出导入
 src/platform/      plus.sqlite 适配与数据库门面
-src/pages/         讨伐、技能库、技能系、复习、成长、设置
+src/pages/         任务、日历、技能库、技能系、复习、成长、设置
 tests/             Vitest 用例
 ```
 

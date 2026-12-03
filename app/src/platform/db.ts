@@ -1,8 +1,9 @@
 import type { SqlDriver } from '../data/driver';
 import { AppDatabase } from '../data/sqlite/appDatabase';
 import { t } from '@/i18n';
-import { MOCK_DATABASE_NAME, maybeSeedMockData } from '../mock';
 import { getDeviceId } from './device';
+
+const DATABASE_NAME = 'listdungeon';
 
 // #ifdef APP-PLUS
 import { createPlusDriver } from './db-app';
@@ -29,13 +30,11 @@ async function createDriver(name: string): Promise<SqlDriver> {
 }
 
 async function openDatabase(): Promise<AppDatabase> {
-  const driver = await createDriver(MOCK_DATABASE_NAME);
-  const db = await AppDatabase.open(driver, {
+  const driver = await createDriver(DATABASE_NAME);
+  return AppDatabase.open(driver, {
     deviceId: getDeviceId(),
     appVersion: '0.1.0',
   });
-  await maybeSeedMockData(db);
-  return db;
 }
 
 /**
@@ -60,7 +59,7 @@ export async function getDatabaseBytes(): Promise<number> {
   if (!plus?.io) return 0;
   return new Promise<number>((resolve) => {
     plus.io.resolveLocalFileSystemURL(
-      `_doc/${MOCK_DATABASE_NAME}.db`,
+      `_doc/${DATABASE_NAME}.db`,
       (entry: any) => {
         entry.getMetadata(
           (metadata: { size?: number }) => resolve(Number(metadata?.size ?? 0)),
@@ -73,7 +72,7 @@ export async function getDatabaseBytes(): Promise<number> {
   // #endif
 
   // #ifdef H5
-  return getStoredDatabaseBytes(MOCK_DATABASE_NAME);
+  return getStoredDatabaseBytes(DATABASE_NAME);
   // #endif
 
   // #ifndef APP-PLUS || H5

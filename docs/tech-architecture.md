@@ -4,7 +4,7 @@
 | --- | --- |
 | 文档版本 | v1.1 |
 | 更新日期 | 2026-12-01 |
-| 对应需求 | `PRD.md` v0.3 |
+| 对应需求 | `PRD.md` v0.4 |
 | 当前阶段 | MVP 已实现，进入打磨与真机验证 |
 | 客户端 | uni-app（Vue3 + TypeScript + Vite + Pinia），Android 优先，iOS 后置 |
 | 本地存储 | SQLite（App：`plus.sqlite`；H5 调试：`sql.js` + localStorage 快照） |
@@ -93,9 +93,7 @@ ListDungeon/
 │  └─ package.json
 ├─ server/                       # Spring Boot 3（计划中，未创建）
 ├─ contracts/                    # 同步 DTO JSON Schema + 测试向量（计划中，未创建）
-├─ docs/
-├─ prototype/shots/              # 当前实现截图（旧静态原型已删除）
-└─ PRD.md
+└─ docs/                         # PRD、架构、动效、i18n、验证与截图
 ```
 
 `contracts/` 是后续同步阶段的验收基线：同一组事件输入必须得到同一份 XP、等级、到期时间。当前 MVP 阶段尚未创建，两端一致性依靠 `app/tests` 覆盖。
@@ -872,6 +870,6 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 下一阶段待办：
 
-1. 按 `docs/m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
+1. 按 `m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
 2. 卡片编辑器支持光标处插入与本地图片。
 3. P1：云同步、等级称号。

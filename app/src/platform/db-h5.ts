@@ -6,7 +6,7 @@ type SqlValue = number | string | Uint8Array | null;
 
 const DEFAULT_STORAGE_KEY = 'listdungeon.h5.sqlite';
 
-/** 默认库沿用旧 key，额外的库（例如 mock）使用独立 key，避免覆盖真实数据。 */
+/** 默认库沿用旧 key；预留多库命名，避免以后扩展时覆盖真库数据。 */
 function storageKey(name: string): string {
   return name === 'listdungeon'
     ? DEFAULT_STORAGE_KEY
