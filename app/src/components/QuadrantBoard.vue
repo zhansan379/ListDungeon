@@ -718,14 +718,15 @@ function openAssignSheet(quadrant: Quadrant): void {
 }
 
 .quadrant-cell-title {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
   font-size: var(--ld-fs-body);
   font-weight: 700;
   line-height: 1.2;
   color: var(--q-color);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .quadrant-add {

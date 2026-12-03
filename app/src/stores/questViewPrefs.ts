@@ -5,9 +5,10 @@ const ENABLED_KEY = 'listdungeon.quadrantEnabled';
 
 function readEnabled(): boolean {
   try {
-    return uni.getStorageSync(ENABLED_KEY) === '1';
+    // 新用户默认开启；只有明确存过 '0' 的用户保持关闭。
+    return uni.getStorageSync(ENABLED_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

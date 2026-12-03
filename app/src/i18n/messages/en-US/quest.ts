@@ -24,6 +24,7 @@ const quest = {
     alreadyTop: 'Already at the top',
     deleteTaskMessage:
       '“{title}” will be removed from the list; history and {record} are kept.',
+    viewAll: 'All',
   },
   editor: {
     editTitle: 'Edit task',
@@ -78,6 +79,16 @@ const quest = {
     weekdayShort4: 'F',
     weekdayShort5: 'S',
     weekdayShort6: 'S',
+  },
+  calendar: {
+    title: 'Task calendar',
+    all: 'All',
+    open: 'To do',
+    done: 'Done',
+    unscheduled: 'Unscheduled',
+    noTasks: 'No tasks on this day',
+    noAny: 'No tasks yet',
+    history: 'Completed archive',
   },
   history: {
     title: 'Completed archive',

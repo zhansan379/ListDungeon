@@ -14,11 +14,16 @@ interface CalendarDay extends MonthCell {
   tasks: TaskListItem[];
 }
 
-const props = defineProps<{
-  tasksByDate: Map<string, TaskListItem[]>;
-  selectedDate: string;
-  today: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    tasksByDate: Map<string, TaskListItem[]>;
+    selectedDate: string;
+    today: string;
+    /** 紧凑模式：格子里只显示圆点和数量，不铺任务标题 */
+    compact?: boolean;
+  }>(),
+  { compact: false },
+);
 
 const weekdays = computed(() => monthWeekdays());
 
@@ -174,7 +179,13 @@ watch(
       >
         <text class="cal-day-num">{{ cell.day }}</text>
         <template v-if="cell.tasks.length > 0">
-          <view class="cal-pill">
+          <view v-if="compact" class="cal-compact">
+            <view class="cal-dot" />
+            <text v-if="cell.tasks.length > 1" class="cal-dot-count">{{
+              cell.tasks.length
+            }}</text>
+          </view>
+          <view v-else class="cal-pill">
             <text class="cal-pill-text">{{ cell.tasks[0].title }}</text>
             <text v-if="cell.tasks.length > 1" class="cal-pill-more"
               >+{{ cell.tasks.length - 1 }}</text
@@ -313,5 +324,32 @@ watch(
   line-height: 1.3;
   color: var(--ld-accent-deep);
   font-variant-numeric: tabular-nums;
+}
+
+.cal-compact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 3px;
+}
+
+.cal-dot {
+  width: 5px;
+  height: 5px;
+  background-color: var(--ld-accent);
+  border-radius: 50%;
+}
+
+.cal-dot-count {
+  font-size: var(--ld-fs-micro);
+  line-height: 1;
+  color: var(--ld-accent-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-cell.is-outside .cal-dot,
+.cal-cell.is-outside .cal-dot-count {
+  opacity: 0.45;
 }
 </style>

@@ -252,6 +252,10 @@ function showQuadrant(): void {
   quadrantView.value = true;
 }
 
+function openCalendar(): void {
+  uni.navigateTo({ url: '/pages/quest/calendar' });
+}
+
 function openHistory(): void {
   uni.navigateTo({ url: '/pages/quest/history' });
 }
@@ -519,7 +523,7 @@ onHide(() => {
           @assign="assignQuadrant = $event"
           @menu="openTaskActions"
           @show-list="quadrantView = false"
-          @history="openHistory"
+          @history="openCalendar"
         />
 
         <template v-else>
@@ -527,7 +531,7 @@ onHide(() => {
             <view class="section-head">
               <text class="section-title">{{ t('quest.index.pending') }}</text>
               <view class="section-tail">
-                <view class="history-entry" @click="openHistory">
+                <view class="history-entry" @click="openCalendar">
                   <view class="history-entry-icon">
                     <view class="history-entry-ring is-left" />
                     <view class="history-entry-ring is-right" />
@@ -632,6 +636,9 @@ onHide(() => {
                   class="section-count"
                   >{{ filteredRecentDone.length }}</text
                 >
+                <text class="section-link" @click="openHistory">{{
+                  t('quest.index.viewAll')
+                }}</text>
               </view>
             </view>
 
@@ -1036,6 +1043,13 @@ onHide(() => {
 .section-count {
   font-size: var(--ld-fs-note);
   color: var(--ld-muted);
+}
+
+.section-link {
+  font-size: var(--ld-fs-micro);
+  color: var(--ld-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .section-tail {

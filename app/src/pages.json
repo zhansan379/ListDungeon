@@ -13,6 +13,12 @@
       }
     },
     {
+      "path": "pages/quest/calendar",
+      "style": {
+        "navigationBarTitleText": "任务日历"
+      }
+    },
+    {
       "path": "pages/quest/history",
       "style": {
         "navigationBarTitleText": "已完成档案"

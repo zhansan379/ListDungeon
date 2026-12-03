@@ -5,7 +5,7 @@ const domain = {
   quadrantQ2Action: 'Schedule it',
   quadrantQ3: 'Not important, urgent',
   quadrantQ3Action: 'Do it quickly',
-  quadrantQ4: 'Not important, not urgent',
+  quadrantQ4: 'Low priority',
   quadrantQ4Action: 'Do it later',
   repeatNone: 'Never',
   repeatDaily: 'Daily',

@@ -23,6 +23,7 @@ const quest = {
     openFocusFailed: '打开专注页失败',
     alreadyTop: '已经在最前面',
     deleteTaskMessage: '「{title}」会移出列表；历史与{record}保留。',
+    viewAll: '全部',
   },
   editor: {
     editTitle: '编辑任务',
@@ -77,6 +78,16 @@ const quest = {
     weekdayShort4: '五',
     weekdayShort5: '六',
     weekdayShort6: '日',
+  },
+  calendar: {
+    title: '任务日历',
+    all: '全部',
+    open: '待完成',
+    done: '已完成',
+    unscheduled: '未排期',
+    noTasks: '这一天没有任务',
+    noAny: '还没有任务',
+    history: '已完成档案',
   },
   history: {
     title: '已完成档案',
