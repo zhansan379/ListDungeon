@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { onHide, onPageScroll, onShow } from '@dcloudio/uni-app';
+import { computed, ref, watch } from 'vue';
+import { onHide, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -16,6 +16,7 @@ import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useQuestHeroScroll } from '@/composables/useQuestHeroScroll';
 import { useTaskActions } from '@/composables/useTaskActions';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
@@ -49,270 +50,6 @@ watch(quadrantEnabled, (enabled) => {
 const heroImage = computed(() => sceneryForSession(theme.theme));
 const showFuture = ref(false);
 
-const COLLAPSE_PX = 104;
-const scrollTop = ref(0);
-const pull = ref(0);
-const pulling = ref(false);
-const releasing = ref(false);
-const snapping = ref(false);
-let touchStartY = 0;
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
-let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-let snapTimer: ReturnType<typeof setTimeout> | undefined;
-/** 手指是否还在屏幕上；按住期间不自动吸附 */
-let touchActive = false;
-/** 滚动原始位置与 rAF 合并，避免一帧内多次 setState */
-let rawScrollTop = 0;
-let pendingScrollTop = 0;
-let scrollFrame: number | null = null;
-
-const progress = computed(() =>
-  Math.min(1, Math.max(0, scrollTop.value / COLLAPSE_PX)),
-);
-
-const heroStyle = computed(() => {
-  const shift = Math.min(scrollTop.value, COLLAPSE_PX) * 0.5;
-  return {
-    transform: `translateX(-50%) translateY(${
-      shift + pull.value * 0.3
-    }px) scale(${1 + pull.value / 700})`,
-  };
-});
-
-const dimStyle = computed(() => ({
-  opacity: String(progress.value * 0.4),
-}));
-
-const titleStyle = computed(() => ({
-  transform: `translateY(${progress.value * -6}px) scale(${
-    1 - progress.value * 0.5
-  })`,
-  opacity: String(Math.max(0, 1 - progress.value * 1.35)),
-}));
-
-const fadeStyle = computed(() => ({
-  opacity: String(Math.max(0, 1 - progress.value * 1.7)),
-}));
-
-const navBgStyle = computed(() => {
-  const p = progress.value;
-  // 没滚动时不要挂 backdrop-filter(0)，否则会白白创建一层合成层。
-  if (p <= 0) return { opacity: '0' };
-  const blur = `blur(${p * 14}px)`;
-  return {
-    opacity: String(p),
-    backdropFilter: blur,
-    WebkitBackdropFilter: blur,
-  };
-});
-
-const navTitleStyle = computed(() => ({
-  opacity: String(Math.max(0, (progress.value - 0.55) / 0.45)),
-}));
-
-function cancelScrollFrame(): void {
-  if (scrollFrame === null) return;
-  if (typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(scrollFrame);
-  }
-  scrollFrame = null;
-}
-
-function settle(target: number): void {
-  if (snapping.value) return;
-  snapping.value = true;
-  cancelScrollFrame();
-  pendingScrollTop = target;
-  if (idleTimer) clearTimeout(idleTimer);
-  if (snapTimer) clearTimeout(snapTimer);
-  // #ifndef H5
-  uni.pageScrollTo({
-    scrollTop: target,
-    duration: 180,
-    fail: () => undefined,
-  });
-  // #endif
-  // #ifdef H5
-  window.scrollTo(0, target);
-  document.documentElement.scrollTop = target;
-  // #endif
-  rawScrollTop = target;
-  scrollTop.value = target;
-  if (idleTimer) clearTimeout(idleTimer);
-  snapTimer = setTimeout(() => {
-    snapping.value = false;
-  }, 400);
-}
-
-function maybeSettle(): void {
-  if (snapping.value || pulling.value) return;
-  const top = rawScrollTop;
-  if (top <= 0 || top >= COLLAPSE_PX) return;
-
-  // 中间区域保持用户滚到的位置，只在非常贴近两端时补正，
-  // 否则滚动过程中会突然自动吸附，看起来像页面自己跳动。
-  if (top < 2) {
-    settle(0);
-  } else if (top > COLLAPSE_PX - 2) {
-    settle(COLLAPSE_PX);
-  }
-}
-
-function onHeroTouchStart(event: {
-  touches?: Array<{ clientY?: number }>;
-}): void {
-  touchActive = true;
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = undefined;
-  }
-  if (draggingId.value || armed.value) return;
-  touchStartY = event.touches?.[0]?.clientY ?? 0;
-  pulling.value = scrollTop.value <= 0;
-  if (!pulling.value) return;
-  pull.value = 0;
-}
-
-function onHeroTouchMove(event: {
-  touches?: Array<{ clientY?: number }>;
-}): void {
-  if (draggingId.value || armed.value || !pulling.value) return;
-  const y = event.touches?.[0]?.clientY ?? touchStartY;
-  pull.value = Math.max(0, y - touchStartY);
-  if (releaseTimer) clearTimeout(releaseTimer);
-  releasing.value = false;
-}
-
-function onHeroTouchEnd(): void {
-  touchActive = false;
-  if (draggingId.value || armed.value) return;
-  if (pulling.value) {
-    pulling.value = false;
-    pull.value = 0;
-    releasing.value = true;
-    releaseTimer = setTimeout(() => {
-      releasing.value = false;
-    }, 240);
-  }
-  maybeSettle();
-}
-
-function flushScroll(): void {
-  scrollFrame = null;
-  rawScrollTop = pendingScrollTop;
-
-  // 头图折叠后（top >= COLLAPSE_PX）样式不再变化，不更新 ref，避免列表滚动时整页重渲染。
-  const next = Math.max(0, Math.min(rawScrollTop, COLLAPSE_PX));
-  if (next !== scrollTop.value) scrollTop.value = next;
-
-  // 只有头图折叠区需要吸附；列表深处滚动不挂定时器。
-  if (pulling.value || snapping.value || touchActive) return;
-  if (rawScrollTop <= 0 || rawScrollTop >= COLLAPSE_PX) return;
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-    maybeSettle();
-  }, 240);
-}
-
-function applyScroll(top: number): void {
-  pendingScrollTop = top;
-  if (scrollFrame !== null) return;
-  if (typeof requestAnimationFrame === 'function') {
-    scrollFrame = requestAnimationFrame(flushScroll);
-  } else {
-    flushScroll();
-  }
-}
-
-// #ifndef H5
-onPageScroll((event) => {
-  applyScroll(event.scrollTop);
-});
-// #endif
-
-function onDomScroll(): void {
-  if (typeof document === 'undefined') return;
-  const top =
-    document.body?.scrollTop ||
-    document.documentElement?.scrollTop ||
-    (typeof window !== 'undefined' ? window.scrollY : 0) ||
-    0;
-  applyScroll(top);
-}
-
-// #ifdef H5
-let domScrollBound = false;
-let heroVisible = false;
-let syncScrollFrame: number | null = null;
-
-function bindDomScroll(): void {
-  heroVisible = true;
-  if (!domScrollBound && typeof document !== 'undefined') {
-    document.addEventListener('scroll', onDomScroll, true);
-    domScrollBound = true;
-  }
-  // 切回本页时读一次当前文档滚动位置，等 DOM 显示完成后再对齐头图。
-  if (syncScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(syncScrollFrame);
-  }
-  if (typeof requestAnimationFrame === 'function') {
-    syncScrollFrame = requestAnimationFrame(() => {
-      syncScrollFrame = null;
-      if (heroVisible) onDomScroll();
-    });
-  } else {
-    onDomScroll();
-  }
-}
-
-function unbindDomScroll(): void {
-  heroVisible = false;
-  if (syncScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(syncScrollFrame);
-  }
-  syncScrollFrame = null;
-  if (!domScrollBound || typeof document === 'undefined') return;
-  document.removeEventListener('scroll', onDomScroll, true);
-  domScrollBound = false;
-}
-// #endif
-
-onMounted(() => {
-  // #ifdef H5
-  bindDomScroll();
-  // #endif
-});
-
-/** 隐藏页面时收起下拉/吸附与所有滚动定时器，避免在后台改滚动位置或回来时头图卡住。 */
-function resetHeroGesture(): void {
-  touchActive = false;
-  pulling.value = false;
-  releasing.value = false;
-  pull.value = 0;
-  snapping.value = false;
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = undefined;
-  }
-  if (releaseTimer) {
-    clearTimeout(releaseTimer);
-    releaseTimer = undefined;
-  }
-  if (snapTimer) {
-    clearTimeout(snapTimer);
-    snapTimer = undefined;
-  }
-  cancelScrollFrame();
-  rawScrollTop = scrollTop.value;
-  pendingScrollTop = rawScrollTop;
-}
-
-onUnmounted(() => {
-  // #ifdef H5
-  unbindDomScroll();
-  // #endif
-  resetHeroGesture();
-});
 const {
   tasks,
   openTasks,
@@ -378,13 +115,28 @@ const {
   commit: (orderedIds) => quest.reorder(orderedIds),
 });
 
+const {
+  releasing,
+  heroStyle,
+  dimStyle,
+  titleStyle,
+  fadeStyle,
+  navBgStyle,
+  navTitleStyle,
+  onHeroTouchStart,
+  onHeroTouchMove,
+  onHeroTouchEnd,
+  bindDomScroll,
+  unbindDomScroll,
+  resetHeroGesture,
+  cancelPull,
+} = useQuestHeroScroll({
+  isDragging: () => Boolean(draggingId.value || armed.value),
+});
+
 // 长按确认拖拽后关闭下拉回弹，避免拖动时头图被 pull 放大
 watch(armed, (value) => {
-  if (!value) return;
-  pulling.value = false;
-  pull.value = 0;
-  releasing.value = false;
-  if (releaseTimer) clearTimeout(releaseTimer);
+  if (value) cancelPull();
 });
 
 /** 拖拽过程中按临时顺序渲染，松手后由数据库顺序接管。 */
