@@ -16,6 +16,7 @@ import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
 import { useUiModeStore } from '@/stores/uiMode';
 import { getReviewBudget } from '@/data/services/reviewQueue';
+import { QUADRANTS } from '@/domain/quadrant';
 import { localDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import {
@@ -70,6 +71,10 @@ const reviewModeOptions: Array<{ id: 'buttons' | 'gesture'; name: string }> = [
 ];
 
 const showPlanHelp = ref(false);
+const showQuadrantHelp = ref(false);
+const showReviewHelp = ref(false);
+const quadrantNumerals = ['I', 'II', 'III', 'IV'];
+const quadrantHelpItems = QUADRANTS;
 const planReady = ref(false);
 const plan = reactive({
   newLearned: 0,
@@ -340,7 +345,7 @@ onUnmounted(clearFocusScrollTimer);
       <view class="panel-head">
         <view class="panel-head-main" @click="showPlanHelp = true">
           <text class="ld-panel-title">学习计划</text>
-          <text class="plan-help-dot">?</text>
+          <text class="help-dot">?</text>
         </view>
         <text v-if="savedHint" class="saved-hint">{{ savedHint }}</text>
       </view>
@@ -435,7 +440,10 @@ onUnmounted(clearFocusScrollTimer);
         class="setting-row"
         @click="questView.setQuadrantEnabled(!questView.quadrantEnabled)"
       >
-        <text class="setting-label">四象限</text>
+        <view class="setting-label-group">
+          <text class="setting-label">四象限</text>
+          <text class="help-dot" @click.stop="showQuadrantHelp = true">?</text>
+        </view>
         <view
           class="setting-switch"
           :class="{ 'is-on': questView.quadrantEnabled }"
@@ -443,11 +451,13 @@ onUnmounted(clearFocusScrollTimer);
           <view class="setting-switch-knob" />
         </view>
       </view>
-      <text class="option-hint">{{ ui.labels.profileTaskHint }}</text>
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">复习</text>
+      <view class="panel-head-main">
+        <text class="ld-panel-title">复习</text>
+        <text class="help-dot" @click="showReviewHelp = true">?</text>
+      </view>
       <view class="option-list">
         <view
           v-for="item in reviewModeOptions"
@@ -460,7 +470,6 @@ onUnmounted(clearFocusScrollTimer);
           <view class="option-radio" />
         </view>
       </view>
-      <text class="option-hint">手势模式：双击看答案，左右上下滑评分</text>
     </view>
 
     <view class="ld-panel">
@@ -549,6 +558,60 @@ onUnmounted(clearFocusScrollTimer);
       </view>
     </InfoSheet>
 
+    <InfoSheet
+      :visible="showQuadrantHelp"
+      title="四象限工作法"
+      @close="showQuadrantHelp = false"
+    >
+      <text class="quadrant-help-desc"
+        >把任务按「重要 × 紧急」分成四类，先做真正重要的事</text
+      >
+      <view class="quadrant-help-list">
+        <view
+          v-for="(item, index) in quadrantHelpItems"
+          :key="item.key"
+          class="quadrant-help-item"
+        >
+          <view class="quadrant-help-dot" :class="`is-${item.key}`" />
+          <view class="quadrant-help-info">
+            <text class="quadrant-help-name"
+              >{{ quadrantNumerals[index] }} {{ item.label }}</text
+            >
+            <text class="quadrant-help-action">{{ item.action }}</text>
+          </view>
+        </view>
+      </view>
+      <view class="quadrant-help-matrix">
+        <view
+          v-for="item in quadrantHelpItems"
+          :key="item.key"
+          class="quadrant-help-cell"
+          :class="`is-${item.key}`"
+        />
+        <text class="quadrant-help-chip">任务</text>
+      </view>
+      <text class="quadrant-help-tip">长按任务，拖到其他象限</text>
+    </InfoSheet>
+
+    <InfoSheet
+      :visible="showReviewHelp"
+      title="复习模式"
+      @close="showReviewHelp = false"
+    >
+      <view class="plan-help-block">
+        <text class="plan-help-term">按钮评分</text>
+        <text class="plan-help-text"
+          >先揭晓答案，再点「忘记 / 模糊 / 认识」按钮。</text
+        >
+      </view>
+      <view class="plan-help-block">
+        <text class="plan-help-term">手势滑卡</text>
+        <text class="plan-help-text"
+          >双击揭晓答案；长按卡片后滑动：← 忘记，↑ 模糊，→ 认识，↓ 跳过。</text
+        >
+      </view>
+    </InfoSheet>
+
     <NumberDialog
       :visible="limitDialog !== ''"
       :title="limitDialog === 'review' ? '每日复习上限' : '每日新增上限'"
@@ -573,9 +636,14 @@ onUnmounted(clearFocusScrollTimer);
 .panel-head-main {
   display: flex;
   align-items: center;
+  margin-bottom: 10px;
 }
 
-.plan-help-dot {
+.panel-head-main .ld-panel-title {
+  margin-bottom: 0;
+}
+
+.help-dot {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,6 +655,117 @@ onUnmounted(clearFocusScrollTimer);
   color: var(--ld-muted);
   border: var(--ld-stroke-w) solid var(--ld-stroke);
   border-radius: 999px;
+}
+
+.setting-label-group {
+  display: flex;
+  align-items: center;
+}
+
+.quadrant-help-desc {
+  display: block;
+  font-size: var(--ld-fs-body-sm);
+  line-height: 1.7;
+  color: var(--ld-text);
+}
+
+.quadrant-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.quadrant-help-item {
+  display: flex;
+  align-items: flex-start;
+}
+
+.quadrant-help-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-top: 5px;
+  margin-right: 10px;
+  background-color: var(--q-color);
+  border-radius: 999px;
+}
+
+.quadrant-help-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.quadrant-help-name {
+  font-size: var(--ld-fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ld-ink);
+}
+
+.quadrant-help-action {
+  margin-top: 1px;
+  font-size: var(--ld-fs-note);
+  line-height: 1.4;
+  color: var(--ld-muted);
+}
+
+.quadrant-help-matrix {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(2, 1fr);
+  grid-template-columns: repeat(2, 1fr);
+  width: 132px;
+  height: 88px;
+  margin: 18px auto 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.quadrant-help-cell {
+  background-color: var(--q-color);
+}
+
+.quadrant-help-chip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 4px 10px;
+  font-size: var(--ld-fs-micro);
+  line-height: 1;
+  color: var(--ld-ink);
+  background-color: var(--ld-panel);
+  border-radius: 6px;
+  box-shadow: 0 1px 3px var(--ld-shadow);
+  transform: translate(-50%, -50%);
+}
+
+.quadrant-help-tip {
+  display: block;
+  margin-top: 12px;
+  font-size: var(--ld-fs-micro);
+  text-align: center;
+  color: var(--ld-muted);
+}
+
+.quadrant-help-dot.is-q1,
+.quadrant-help-cell.is-q1 {
+  --q-color: var(--ld-q1);
+}
+
+.quadrant-help-dot.is-q2,
+.quadrant-help-cell.is-q2 {
+  --q-color: var(--ld-q2);
+}
+
+.quadrant-help-dot.is-q3,
+.quadrant-help-cell.is-q3 {
+  --q-color: var(--ld-q3);
+}
+
+.quadrant-help-dot.is-q4,
+.quadrant-help-cell.is-q4 {
+  --q-color: var(--ld-q4);
 }
 
 .plan-usage {
@@ -660,12 +839,13 @@ onUnmounted(clearFocusScrollTimer);
 
 .setting-switch-knob {
   position: absolute;
-  top: 2px;
+  top: 50%;
   left: 2px;
   width: 16px;
   height: 16px;
   background-color: var(--ld-surface);
   border-radius: 999px;
+  transform: translateY(-50%);
   transition: transform var(--ld-dur-move) var(--ld-ease-travel);
 }
 
@@ -674,7 +854,8 @@ onUnmounted(clearFocusScrollTimer);
 }
 
 .setting-switch.is-on .setting-switch-knob {
-  transform: translateX(20px);
+  /* 44 - 2*border - 16(knob) - 2*2(内边距) = 24 - 2*border */
+  transform: translate(calc(24px - var(--ld-stroke-w) * 2), -50%);
 }
 
 .setting-value {

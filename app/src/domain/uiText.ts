@@ -22,7 +22,6 @@ export interface UiText {
   reminderTitle: string;
   emptyTasks: string;
   difficultyLabel: string;
-  profileTaskHint: string;
   mergeNote: (taskCount: number, cardCount: number) => string;
 
   // 卡组 / 卡片
@@ -112,8 +111,6 @@ const PLAIN: UiText = {
   reminderTitle: '任务提醒',
   emptyTasks: '没有待办。点下面「＋ 新建任务」，写下第一件事。',
   difficultyLabel: '难度',
-  profileTaskHint:
-    '开启后，编辑任务可选择重要/紧急象限；任务页可切换四象限视图。',
   mergeNote: (taskCount, cardCount) =>
     `将合并 ${taskCount} 个任务、${cardCount} 张卡。重复记录不会重复计算。`,
 
@@ -197,8 +194,6 @@ const ADVENTURE: UiText = {
   reminderTitle: '冒险任务提醒',
   emptyTasks: '没有待办。点下面「＋ 接受委托」，写下第一件事。',
   difficultyLabel: '难度与经验',
-  profileTaskHint:
-    '开启后，编辑任务可选择重要/紧急象限；冒险任务页可切换四象限视图。',
   mergeNote: (taskCount, cardCount) =>
     `将合并 ${taskCount} 个任务、${cardCount} 张卡。重复记录不会重复发经验。`,
 
