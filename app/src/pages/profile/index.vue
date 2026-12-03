@@ -13,6 +13,7 @@ import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
+import { useUiModeStore } from '@/stores/uiMode';
 import { getReviewBudget } from '@/data/services/reviewQueue';
 import { localDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
@@ -48,6 +49,7 @@ const questView = useQuestViewPrefsStore();
 const motto = useMottoStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
+const ui = useUiModeStore();
 const themeOptions = THEME_OPTIONS;
 const {
   settings,
@@ -260,7 +262,10 @@ async function importBackup(): Promise<void> {
     const bundle = parseBundle(picked.text);
     const confirmed = await confirmModal({
       title: '导入数据',
-      content: `将合并 ${bundle.data.task.length} 个任务、${bundle.data.card.length} 张卡。重复记录不会重复发经验。`,
+      content: ui.labels.mergeNote(
+        bundle.data.task.length,
+        bundle.data.card.length,
+      ),
     });
     if (!confirmed) {
       dataMessage.value = '已取消导入';
@@ -399,7 +404,7 @@ onUnmounted(clearFocusScrollTimer);
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">冒险任务</text>
+      <text class="ld-panel-title">{{ ui.labels.taskSection }}</text>
       <view class="setting-row" @click="openMottos">
         <text class="setting-label">励志语句</text>
         <view class="setting-value">
@@ -419,9 +424,7 @@ onUnmounted(clearFocusScrollTimer);
           <view class="setting-switch-knob" />
         </view>
       </view>
-      <text class="option-hint"
-        >开启后，编辑任务可选择重要/紧急象限；冒险任务页可切换四象限视图。</text
-      >
+      <text class="option-hint">{{ ui.labels.profileTaskHint }}</text>
     </view>
 
     <view class="ld-panel">
@@ -443,6 +446,15 @@ onUnmounted(clearFocusScrollTimer);
 
     <view class="ld-panel">
       <text class="ld-panel-title">外观</text>
+      <view class="setting-row" @click="ui.setAdventure(!ui.isAdventure)">
+        <text class="setting-label">冒险模式</text>
+        <view class="setting-switch" :class="{ 'is-on': ui.isAdventure }">
+          <view class="setting-switch-knob" />
+        </view>
+      </view>
+      <text class="option-hint"
+        >开启后使用冒险主题文案，并显示经验与等级。</text
+      >
       <view class="option-list">
         <view
           v-for="item in themeOptions"

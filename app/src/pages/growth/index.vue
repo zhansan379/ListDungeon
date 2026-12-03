@@ -13,21 +13,25 @@ import { usePageTheme } from '@/composables/usePageTheme';
 import { useGrowthStore } from '@/stores/growth';
 import { useFocusStatsStore } from '@/stores/focusStats';
 import { useTabNavStore } from '@/stores/tabNav';
+import { useUiModeStore } from '@/stores/uiMode';
 import { buildMemoryCurve } from '@/domain/memoryCurve';
 
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const growth = useGrowthStore();
 const focusStats = useFocusStatsStore();
+const ui = useUiModeStore();
 const { data, loading, error } = storeToRefs(growth);
 const { data: focusData } = storeToRefs(focusStats);
 
-const SOURCE_TABS = [
-  { key: 'study', label: '闪卡学习' },
-  { key: 'focus', label: '专注时长' },
-] as const;
+const sourceTabs = computed<Array<{ key: 'study' | 'focus'; label: string }>>(
+  () => [
+    { key: 'study', label: ui.labels.studyTab },
+    { key: 'focus', label: '专注时长' },
+  ],
+);
 
-type SourceTab = (typeof SOURCE_TABS)[number]['key'];
+type SourceTab = 'study' | 'focus';
 
 const activeSource = ref<SourceTab>('study');
 
@@ -112,8 +116,9 @@ const hasStudy = computed(() =>
 
 const isNewUser = computed(
   () =>
-    (data.value?.level.totalValidXP ?? 0) === 0 &&
-    (data.value?.activeDays ?? 0) === 0,
+    (data.value?.activeDays ?? 0) === 0 &&
+    (data.value?.today.taskCount ?? 0) === 0 &&
+    (data.value?.today.reviewCount ?? 0) === 0,
 );
 
 function goQuest(): void {
@@ -140,7 +145,7 @@ onShow(() => {
     </view>
 
     <template v-else-if="data">
-      <view class="hud">
+      <view v-if="ui.showXp" class="hud">
         <view class="hud-line">
           <text class="hud-level">Lv.{{ data.level.level }}</text>
           <text class="hud-xp">
@@ -163,17 +168,24 @@ onShow(() => {
         </view>
       </view>
 
+      <view v-else class="hud hud-plain">
+        <view class="hud-meta">
+          <text class="hud-meta-text">连续 {{ data.streak }} 天</text>
+          <text class="hud-meta-text"
+            >今日完成 {{ data.today.taskCount }} 项</text
+          >
+        </view>
+      </view>
+
       <view v-if="isNewUser" class="panel">
         <text class="panel-title">还没有成长记录</text>
-        <text class="panel-text">
-          完成第一个任务，或复习第一张技能卡，这里就会开始记录。
-        </text>
+        <text class="panel-text">{{ ui.labels.firstRecord }}</text>
         <PixelButton variant="ghost" block @click="goQuest">
-          去冒险
+          {{ ui.labels.growthCta }}
         </PixelButton>
       </view>
 
-      <view class="section">
+      <view v-if="ui.showXp" class="section">
         <view class="section-head">
           <text class="section-title">经验来源</text>
           <text class="section-hint">有效行动</text>
@@ -204,7 +216,7 @@ onShow(() => {
       <view class="section">
         <view class="source-tabs">
           <view
-            v-for="tab in SOURCE_TABS"
+            v-for="tab in sourceTabs"
             :key="tab.key"
             class="source-tab"
             :class="{ 'is-active': activeSource === tab.key }"
@@ -227,7 +239,7 @@ onShow(() => {
                 :today="data.today.localDate"
               />
               <view v-else class="empty-small">
-                还没有闪卡学习记录，去技能页开始第一轮复习。
+                {{ ui.labels.emptyStudyRecords }}
               </view>
             </view>
 
@@ -252,14 +264,14 @@ onShow(() => {
             </view>
           </template>
           <view v-else class="empty-small">
-            还没有闪卡学习记录，去技能页开始第一轮复习。
+            {{ ui.labels.emptyStudyRecords }}
           </view>
         </view>
 
         <FocusStatsPanel v-else />
       </view>
 
-      <text class="ld-footer">做完有经验，记住有成长</text>
+      <text class="ld-footer">{{ ui.labels.growthFooter }}</text>
     </template>
 
     <TabBar />
@@ -281,6 +293,10 @@ onShow(() => {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
+}
+
+.hud-plain .hud-meta {
+  margin-top: 0;
 }
 
 .hud-meta-text {

@@ -15,6 +15,7 @@ import { getDatabase } from '@/platform/db';
 import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useReviewStore } from '@/stores/review';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { confirmModal } from '@/utils/confirm';
 import { navigateBackOr } from '@/utils/navigation';
 
@@ -22,6 +23,7 @@ const theme = usePageTheme();
 const review = useReviewStore();
 const reviewPrefs = useReviewPrefsStore();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { decks } = storeToRefs(skill);
 const { mode: reviewMode } = storeToRefs(reviewPrefs);
 
@@ -67,7 +69,7 @@ function goSkillLibrary(): void {
 
 function openDeckSwitch(): void {
   if (decks.value.length === 0) {
-    uni.showToast({ title: '还没有技能系', icon: 'none' });
+    uni.showToast({ title: ui.labels.noDecks, icon: 'none' });
     return;
   }
   showDeckSwitch.value = true;
@@ -78,11 +80,11 @@ function selectDeck(deckId: string | undefined, name: string): void {
 }
 
 const deckSwitchItems = computed<ActionSheetItem[]>(() => [
-  { key: 'all', label: '全部技能系' },
+  { key: 'all', label: ui.labels.allDecks },
   ...decks.value.map((item) => ({
     key: item.deck.id,
     label: item.deck.name,
-    meta: `Lv.${item.deckLevel.level}`,
+    meta: ui.showXp ? `Lv.${item.deckLevel.level}` : undefined,
   })),
 ]);
 
@@ -115,7 +117,7 @@ const cardMenuItems = computed<ActionSheetItem[]>(() => {
   items.push(
     { key: 'edit', label: '编辑卡片' },
     { key: 'known', label: '标记熟识' },
-    { key: 'skip', label: '跳过闪卡' },
+    { key: 'skip', label: ui.labels.skipCard },
     { key: 'remove', label: '移出学习', danger: true },
   );
   return items;
@@ -180,7 +182,7 @@ function openPicker(): void {
 async function confirmMarkKnown(): Promise<void> {
   const ok = await confirmModal({
     title: '标记熟识',
-    content: '这张卡会排到 180 天后，本轮不再出现。此操作不发 XP。',
+    content: ui.labels.knownConfirm,
     confirmText: '标记',
   });
   if (ok) void review.markKnown();
@@ -189,7 +191,7 @@ async function confirmMarkKnown(): Promise<void> {
 async function confirmRemove(): Promise<void> {
   const ok = await confirmModal({
     title: '移出学习',
-    content: '卡片仍留在原技能系，之后可以重新加入学习卡池。',
+    content: ui.labels.removeStudyMessage,
     confirmText: '移出',
   });
   if (ok) void review.removeFromStudy();
@@ -325,7 +327,7 @@ onHide(() => {
       <view class="ld-appbar-title is-interactive">
         <view class="deck-switch" @click="openDeckSwitch">
           <text class="deck-name"
-            >{{ deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
+            >{{ ui.showXp && deckLevel ? 'Lv.' + deckLevel.level + ' ' : ''
             }}{{ deckName || '今日训练' }}</text
           >
           <view class="deck-caret" />
@@ -355,7 +357,7 @@ onHide(() => {
             ? '还有到期卡，明天继续；也可以到设置里调整每日复习上限。'
             : newQuotaReached
               ? '池里还有未学卡片，明天继续；也可以到设置里调整每日新增上限。'
-              : '可以先回技能库添加几张，或者下一轮再继续。'
+              : ui.labels.reviewEmptyHint
         }}
       </text>
       <view class="empty-actions">
@@ -363,7 +365,7 @@ onHide(() => {
           选择新卡
         </PixelButton>
         <PixelButton variant="ghost" block @click="goSkillLibrary">
-          返回技能库
+          {{ ui.labels.backToDeckLibrary }}
         </PixelButton>
       </view>
     </view>
@@ -381,7 +383,7 @@ onHide(() => {
           <text class="summary-num">{{ stats.reviewCount }}</text>
           <text class="summary-label">复习</text>
         </view>
-        <view class="summary-item">
+        <view v-if="ui.showXp" class="summary-item">
           <text class="summary-num">{{ stats.xp }}</text>
           <text class="summary-label">XP</text>
         </view>
@@ -397,7 +399,9 @@ onHide(() => {
         v-if="stats.skipped || stats.markedKnown || stats.removed"
         class="summary-extra"
       >
-        <text v-if="stats.skipped">跳过闪卡 {{ stats.skipped }}</text>
+        <text v-if="stats.skipped"
+          >{{ ui.labels.skippedLabel }} {{ stats.skipped }}</text
+        >
         <text v-if="stats.markedKnown">标记熟识 {{ stats.markedKnown }}</text>
         <text v-if="stats.removed">移出学习 {{ stats.removed }}</text>
       </view>
@@ -416,7 +420,7 @@ onHide(() => {
           再训练一轮
         </PixelButton>
         <PixelButton variant="ghost" block @click="goSkillLibrary">
-          返回技能库
+          {{ ui.labels.backToDeckLibrary }}
         </PixelButton>
       </view>
     </view>
@@ -526,6 +530,7 @@ onHide(() => {
     />
 
     <LevelUpDialog
+      v-if="ui.showXp"
       :visible="levelUp !== null"
       :from="levelUp?.from ?? 0"
       :to="levelUp?.to ?? 0"

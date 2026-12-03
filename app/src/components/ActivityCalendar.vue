@@ -6,6 +6,7 @@ import {
   type CalendarCell,
 } from '@/domain/activityCalendar';
 import type { DailyStat } from '@/domain/types';
+import { useUiModeStore } from '@/stores/uiMode';
 
 const props = withDefaults(
   defineProps<{
@@ -20,6 +21,8 @@ const GAP = 4;
 const LABEL_W = 14;
 const LABEL_GAP = 6;
 const PANEL_PAD = 14;
+
+const ui = useUiModeStore();
 
 const calendar = computed(() =>
   buildActivityCalendar(props.days, {
@@ -48,7 +51,12 @@ const selected = ref<CalendarCell | null>(null);
 const info = computed(() => {
   const cell = selected.value;
   if (cell) {
-    return `${cell.localDate.slice(5)} · ${cell.xpGained} XP`;
+    return ui.labels.calendarInfo(
+      cell.localDate.slice(5),
+      cell.taskCount,
+      cell.reviewCount,
+      cell.xpGained,
+    );
   }
   return `${calendar.value.activeDays} 天活跃`;
 });

@@ -33,6 +33,7 @@ import {
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
+import { currentUiText } from '@/platform/uiPrefs';
 import { messageOf } from '@/utils/error';
 
 /** 旧版本内置技能系没有 builtin_id，只回填一次，避免长期按名称猜测。 */
@@ -425,7 +426,7 @@ export const useSkillStore = defineStore('skill', () => {
   }
 
   async function createEmptyDeck(
-    name = '未命名技能系',
+    name = currentUiText().unnamedDeck,
   ): Promise<string | null> {
     busy.value = true;
     error.value = '';
@@ -483,8 +484,8 @@ export const useSkillStore = defineStore('skill', () => {
           ),
         );
         const names = new Set(rows.map((row) => row.name));
-        const base = `${item.name} 副本`;
-        name = base;
+        const base = currentUiText().copyName(item.name);
+        let name = base;
         let suffix = 2;
         while (names.has(name)) {
           name = `${base} ${suffix}`;

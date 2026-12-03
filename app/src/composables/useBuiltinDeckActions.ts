@@ -1,13 +1,15 @@
 import { ref } from 'vue';
 import type { BuiltinDeck } from '@/data/builtinDecks';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 
 /**
- * 内置技能系的“添加 / 添加副本 / 更新”动作，
+ * 内置卡组的“添加 / 添加副本 / 更新”动作，
  * builtin 介绍页与 preview 页共用，避免两份 Toast 与状态机。
  */
 export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
   const skill = useSkillStore();
+  const ui = useUiModeStore();
   const adding = ref(false);
   const updating = ref(false);
   const existingId = ref('');
@@ -40,7 +42,7 @@ export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
       if (id) {
         existingId.value = id;
         await refreshExisting();
-        uni.showToast({ title: '已添加技能系', icon: 'none' });
+        uni.showToast({ title: ui.labels.addedDeck, icon: 'none' });
       } else {
         uni.showToast({ title: '添加失败', icon: 'none' });
       }
@@ -57,7 +59,7 @@ export function useBuiltinDeckActions(deck: () => BuiltinDeck | null) {
       const id = await skill.addBuiltinDeck(item, { allowDuplicate: true });
       if (id) {
         await skill.loadDecks();
-        uni.showToast({ title: '已添加副本', icon: 'none' });
+        uni.showToast({ title: ui.labels.addedCopy, icon: 'none' });
       } else {
         uni.showToast({ title: '添加失败', icon: 'none' });
       }

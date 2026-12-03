@@ -25,6 +25,7 @@ import { xpForReview } from '@/domain/xp';
 import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
+import { currentUiText } from '@/platform/uiPrefs';
 import { useSettingsStore } from '@/stores/settings';
 import { messageOf } from '@/utils/error';
 
@@ -173,7 +174,7 @@ export const useReviewStore = defineStore('review', () => {
         rating,
         label: RATING_LABEL[rating],
         intervalText: intervalText(result.dueAt, now),
-        xpText: item.rewarded ? '本周期已结算' : `+${xpForReview()} XP`,
+        xpText: currentUiText().previewXp(item.rewarded, xpForReview()),
       };
     });
   });
@@ -269,7 +270,7 @@ export const useReviewStore = defineStore('review', () => {
   function skip(): void {
     if (!current.value || busy.value) return;
     stats.value.skipped += 1;
-    showToast('已跳过闪卡，下一轮仍会出现');
+    showToast(currentUiText().skippedToast);
     advance();
   }
 
@@ -306,7 +307,7 @@ export const useReviewStore = defineStore('review', () => {
         false,
       );
       stats.value.removed += 1;
-      showToast('已移出学习，卡片仍在原技能系');
+      showToast(currentUiText().removedToast);
       advance();
       void refreshBudget();
     } catch (errorValue) {
@@ -382,12 +383,15 @@ export const useReviewStore = defineStore('review', () => {
       stats.value.xp += result.xp;
 
       if (result.xp > 0) {
-        showToast(`+${result.xp} XP`);
+        showToast(currentUiText().reviewedToast(result.xp));
       } else {
-        showToast('本周期已结算，不重复计经验');
+        showToast(currentUiText().alreadyRecorded);
       }
 
-      if (result.level.level > result.levelBefore.level) {
+      if (
+        currentUiText().xpEnabled &&
+        result.level.level > result.levelBefore.level
+      ) {
         const source =
           item.card.front.length > 24
             ? `${item.card.front.slice(0, 24)}…`

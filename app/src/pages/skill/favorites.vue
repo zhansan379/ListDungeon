@@ -9,11 +9,13 @@ import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { FavoriteCard } from '@/data/services/favoriteService';
 import { useFavoriteStore } from '@/stores/favorite';
+import { useUiModeStore } from '@/stores/uiMode';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const favorite = useFavoriteStore();
+const ui = useUiModeStore();
 const { items, loading, busy, error } = storeToRefs(favorite);
 
 const {
@@ -66,12 +68,12 @@ onShow(() => {
   >
     <DragScrollLock :active="armed" />
     <view class="top-line">
-      <text class="back" @click="goBack">‹ 技能库</text>
+      <text class="back" @click="goBack">‹ {{ ui.labels.deckLibrary }}</text>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
     </view>
 
     <text class="ld-title">收藏夹</text>
-    <text class="ld-sub">从不同技能系里挑出来的重点卡片。</text>
+    <text class="ld-sub">{{ ui.labels.favoritesSub }}</text>
 
     <view v-if="loading && items.length === 0" class="empty">
       正在加载收藏…
@@ -132,7 +134,9 @@ onShow(() => {
 
       <view v-if="items.length === 0" class="empty">
         还没有收藏卡片。
-        <text class="empty-action" @click="goBack">去技能库挑几张</text>
+        <text class="empty-action" @click="goBack">{{
+          ui.labels.goDeckLibrary
+        }}</text>
       </view>
     </view>
   </view>

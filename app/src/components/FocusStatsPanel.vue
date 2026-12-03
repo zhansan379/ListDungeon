@@ -7,8 +7,10 @@ import {
   type FocusPeriod,
 } from '@/domain/focus';
 import { useFocusStatsStore } from '@/stores/focusStats';
+import { useUiModeStore } from '@/stores/uiMode';
 
 const focusStats = useFocusStatsStore();
+const ui = useUiModeStore();
 const { data, period, customFrom, customTo, loading, error } =
   storeToRefs(focusStats);
 
@@ -154,7 +156,7 @@ function changeTo(event: { detail: { value: string } }): void {
           <text class="focus-summary-value focus-summary-flow"
             >+{{ overtimeText }}</text
           >
-          <text class="focus-summary-label">心流</text>
+          <text class="focus-summary-label">{{ ui.labels.flowShort }}</text>
         </view>
         <view v-if="hasBreak" class="focus-summary-item">
           <text class="focus-summary-value">{{ breakText }}</text>

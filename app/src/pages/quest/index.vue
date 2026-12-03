@@ -23,6 +23,7 @@ import { useMottoStore } from '@/stores/motto';
 import { useQuestStore } from '@/stores/quest';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useTabNavStore } from '@/stores/tabNav';
+import { useUiModeStore } from '@/stores/uiMode';
 import { messageOf } from '@/utils/error';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
@@ -38,6 +39,7 @@ const focus = useFocusStore();
 const mottoStore = useMottoStore();
 const questView = useQuestViewPrefsStore();
 const tabNav = useTabNavStore();
+const ui = useUiModeStore();
 
 const quadrantEnabled = computed(() => questView.quadrantEnabled);
 const quadrantView = ref(false);
@@ -97,6 +99,13 @@ watch(
 
 /** 与专注页共用同一句励志短句 */
 const motto = computed(() => mottoStore.text);
+
+const todayChip = computed(() => {
+  const today = character.value.today;
+  return ui.showXp
+    ? `今日 ${today.taskCount} 项 · ${today.xpGained} XP`
+    : `今日 ${today.taskCount} 项`;
+});
 
 const {
   order: dragOrder,
@@ -406,9 +415,13 @@ onHide(() => {
     <view class="quest-nav">
       <view class="quest-nav-bg" :style="navBgStyle" />
       <view class="quest-nav-inner">
-        <text class="quest-nav-title" :style="navTitleStyle">冒险任务Todo</text>
+        <text class="quest-nav-title" :style="navTitleStyle">{{
+          ui.labels.appTitle
+        }}</text>
         <view class="quest-nav-actions" :style="navTitleStyle">
-          <text class="quest-nav-level">Lv.{{ character.level.level }}</text>
+          <text v-if="ui.showXp" class="quest-nav-level"
+            >Lv.{{ character.level.level }}</text
+          >
           <view class="quest-nav-add" @click="openAddDialog"
             ><text class="icon-plus">+</text></view
           >
@@ -435,20 +448,21 @@ onHide(() => {
         >
         <view class="quest-add" @click="openAddDialog">
           <view class="quest-add-icon"><text class="icon-plus">+</text></view>
-          <text class="quest-add-text">接受委托</text>
+          <text class="quest-add-text">{{ ui.labels.addTask }}</text>
         </view>
       </view>
-      <text class="hero-title" :style="titleStyle">冒险任务Todo</text>
+      <text class="hero-title" :style="titleStyle">{{
+        ui.labels.appTitle
+      }}</text>
       <text class="hero-sub" :style="fadeStyle">{{ motto }}</text>
       <view class="chip-row hero-chips" :style="fadeStyle">
-        <text class="chip hero-level">Lv.{{ character.level.level }}</text>
+        <text v-if="ui.showXp" class="chip hero-level"
+          >Lv.{{ character.level.level }}</text
+        >
         <text v-if="character.streak > 0" class="chip"
           >连续 {{ character.streak }} 天</text
         >
-        <text class="chip"
-          >今日 {{ character.today.taskCount }} 项 ·
-          {{ character.today.xpGained }} XP</text
-        >
+        <text class="chip">{{ todayChip }}</text>
       </view>
     </view>
 
@@ -514,6 +528,7 @@ onHide(() => {
               variant="open"
               :busy="busy"
               :dragging="draggingId === task.id"
+              :show-xp="ui.showXp"
               :show-quadrant="quadrantEnabled"
               :style="rowStyle(task.id)"
               @click="onRowClick(task)"
@@ -527,7 +542,7 @@ onHide(() => {
             />
 
             <view v-if="openTasks.length === 0" class="empty-small">
-              没有待办。点下面「＋ 接受委托」，写下第一件事。
+              {{ ui.labels.emptyTasks }}
             </view>
             <view v-else-if="noTagMatches" class="empty-small">
               没有带这些标签的任务。
@@ -565,6 +580,7 @@ onHide(() => {
                 variant="future"
                 :future-label="futureLabel(task)"
                 :tag-limit="4"
+                :show-xp="ui.showXp"
                 :show-quadrant="quadrantEnabled"
                 @click="notYet"
                 @menu="openTaskActions(task)"
@@ -612,11 +628,12 @@ onHide(() => {
     </view>
 
     <LevelUpDialog
+      v-if="ui.showXp"
       :visible="quest.levelUp !== null"
       :from="quest.levelUp?.from ?? 0"
       :to="quest.levelUp?.to ?? 0"
       :source="quest.levelUp?.source"
-      action-text="继续冒险"
+      :action-text="ui.labels.continueAction"
       :theme="theme.theme"
       @close="quest.dismissLevelUp()"
     />

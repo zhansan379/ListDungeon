@@ -8,10 +8,12 @@ import {
   type BuiltinDeck,
 } from '@/data/builtinDecks';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const query = ref('');
 const activeCategory = ref('all');
 const activeSub = ref('all');
@@ -79,7 +81,7 @@ async function addDeck(item: BuiltinDeck): Promise<void> {
       return;
     }
     addedIds.value = [...addedIds.value, item.id];
-    uni.showToast({ title: '已添加技能系', icon: 'none' });
+    uni.showToast({ title: ui.labels.addedDeck, icon: 'none' });
   } finally {
     addingId.value = '';
   }
@@ -106,15 +108,15 @@ onShow(() => {
 <template>
   <view class="ld-page catalog-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">‹ 技能库</text>
+      <text class="back" @click="goBack">‹ {{ ui.labels.deckLibrary }}</text>
     </view>
 
-    <text class="ld-title">内置技能系</text>
+    <text class="ld-title">{{ ui.labels.builtinDeck }}</text>
 
     <input
       v-model="query"
       class="search-input"
-      placeholder="搜索内置技能系"
+      :placeholder="ui.labels.searchBuiltinDecks"
       :maxlength="40"
     />
 
@@ -178,7 +180,7 @@ onShow(() => {
       </view>
 
       <view v-if="filteredDecks.length === 0" class="empty">
-        没有匹配的内置技能系。
+        {{ ui.labels.noBuiltinMatch }}
       </view>
     </view>
   </view>

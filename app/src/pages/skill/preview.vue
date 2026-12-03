@@ -8,6 +8,7 @@ import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useUiModeStore } from '@/stores/uiMode';
 import {
   BUILTIN_DECKS,
   type BuiltinCard,
@@ -30,6 +31,7 @@ import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
+const ui = useUiModeStore();
 
 const cardId = ref('');
 const builtinDeckId = ref('');
@@ -336,7 +338,7 @@ onShow(() => {
           block
           :disabled="adding"
           @click="addBuiltinCopy"
-          >新建副本</PixelButton
+          >{{ ui.labels.newCopy }}</PixelButton
         >
       </view>
       <PixelButton v-else block :disabled="adding" @click="addBuiltin">{{

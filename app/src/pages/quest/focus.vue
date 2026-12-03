@@ -6,6 +6,7 @@ import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
+import { useUiModeStore } from '@/stores/uiMode';
 import { completeTask } from '@/data/commands/taskCommands';
 import { getDatabase } from '@/platform/db';
 import { makeCommandContext } from '@/platform/appContext';
@@ -23,6 +24,7 @@ import { messageOf } from '@/utils/error';
 const theme = usePageTheme();
 const focus = useFocusStore();
 const mottoStore = useMottoStore();
+const ui = useUiModeStore();
 const {
   active,
   running,
@@ -69,7 +71,7 @@ const modeLabel = computed(() => {
     return '专注';
   }
   if (phase.value === 'break') return '休息';
-  if (isFlow.value) return '心流模式';
+  if (isFlow.value) return ui.labels.flowMode;
   return active.value.mode === 'countdown' ? '倒计时' : '正向计时';
 });
 
@@ -112,13 +114,13 @@ const statusText = computed(() => {
   if (!active.value) return '';
   if (!running.value) return '已暂停';
   if (phase.value === 'break') return '休息中';
-  if (isFlow.value) return '心流中';
+  if (isFlow.value) return ui.labels.flowing;
   return '进行中';
 });
 
 const metaText = computed(() => {
   if (view.value === 'flow') {
-    return `本轮已专注 ${formatFocusDuration(elapsedMs.value)} · 心流 ${formatClock(overtimeMs.value)}`;
+    return `本轮已专注 ${formatFocusDuration(elapsedMs.value)} · ${ui.labels.flow} ${formatClock(overtimeMs.value)}`;
   }
   if (view.value === 'break') {
     return `本次休息 ${formatFocusDuration(active.value?.plannedMs ?? 0)}`;
@@ -195,7 +197,9 @@ function togglePause(): void {
 async function askStop(): Promise<void> {
   if (!active.value) return;
   const overtime =
-    overtimeMs.value > 0 ? `（其中心流 ${formatClock(overtimeMs.value)}）` : '';
+    overtimeMs.value > 0
+      ? `（其中${ui.labels.flow} ${formatClock(overtimeMs.value)}）`
+      : '';
   const confirmed = await confirmModal({
     title: '结束专注',
     content: `本轮已专注 ${formatFocusDuration(elapsedMs.value)}${overtime}，结束后会记录时长，确定结束吗？`,
@@ -270,7 +274,7 @@ async function completeNow(): Promise<void> {
     });
     if (result.status === 'completed') {
       taskDone.value = true;
-      uni.showToast({ title: `+${result.xp} XP`, icon: 'none' });
+      uni.showToast({ title: ui.labels.doneToast(result.xp), icon: 'none' });
     } else if (result.status === 'already') {
       taskDone.value = true;
     } else if (result.status === 'not_due') {
@@ -293,9 +297,9 @@ async function completeNow(): Promise<void> {
     <view class="focus-content">
       <view class="focus-top">
         <view class="focus-topbar">
-          <text v-if="view === 'flow'" class="focus-mode focus-mode-flow"
-            >心流</text
-          >
+          <text v-if="view === 'flow'" class="focus-mode focus-mode-flow">{{
+            ui.labels.flowShort
+          }}</text>
           <text v-else class="focus-mode">{{ modeLabel }}</text>
         </view>
 
@@ -315,7 +319,9 @@ async function completeNow(): Promise<void> {
             />
             <view class="focus-time-wrap">
               <text class="focus-time">{{ displayText }}</text>
-              <text v-if="view === 'flow'" class="focus-flow-label">心流</text>
+              <text v-if="view === 'flow'" class="focus-flow-label">{{
+                ui.labels.flowShort
+              }}</text>
             </view>
           </view>
 
@@ -377,17 +383,23 @@ async function completeNow(): Promise<void> {
           <text
             v-if="(lastResult?.overtimeMs ?? 0) > 0"
             class="focus-result-overtime"
-            >其中心流 +{{
-              formatFocusDuration(lastResult?.overtimeMs ?? 0)
+            >{{
+              ui.labels.flowResult(
+                formatFocusDuration(lastResult?.overtimeMs ?? 0),
+              )
             }}</text
           >
-          <text v-if="(lastResult?.xp ?? 0) > 0" class="focus-result-xp"
+          <text
+            v-if="ui.showXp && (lastResult?.xp ?? 0) > 0"
+            class="focus-result-xp"
             >+{{ lastResult?.xp }} XP</text
           >
           <text v-else-if="!lastResult?.recorded" class="focus-result-note"
             >不足 1 分钟，本轮没有写入记录</text
           >
-          <text v-else class="focus-result-note">本轮未获得专注经验</text>
+          <text v-else-if="ui.showXp" class="focus-result-note"
+            >本轮未获得专注经验</text
+          >
           <text class="focus-task focus-result-task">{{
             lastResult?.taskTitle
           }}</text>
@@ -415,7 +427,9 @@ async function completeNow(): Promise<void> {
           <view v-else-if="taskDone" class="focus-action is-disabled"
             >任务已完成</view
           >
-          <view class="focus-action" @click="goBack">回到冒险任务</view>
+          <view class="focus-action" @click="goBack">{{
+            ui.labels.backToTasks
+          }}</view>
         </view>
       </template>
 
@@ -435,7 +449,9 @@ async function completeNow(): Promise<void> {
 
         <view class="focus-bottom focus-result-actions">
           <view class="focus-action is-primary" @click="again">继续专注</view>
-          <view class="focus-action" @click="goBack">回到冒险任务</view>
+          <view class="focus-action" @click="goBack">{{
+            ui.labels.backToTasks
+          }}</view>
         </view>
       </template>
 

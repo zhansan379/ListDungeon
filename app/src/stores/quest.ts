@@ -29,6 +29,7 @@ import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
 import { syncReminders } from '@/platform/reminder';
+import { currentUiText } from '@/platform/uiPrefs';
 import { makeCommandContext } from '@/platform/appContext';
 import { messageOf } from '@/utils/error';
 
@@ -219,15 +220,19 @@ export const useQuestStore = defineStore('quest', () => {
           taskId: task.id,
         });
         if (result.status === 'reversed') {
-          showToast(`经验已回退 ${Math.abs(result.xp)}`);
+          showToast(currentUiText().undoToast(Math.abs(result.xp)));
         }
       } else {
         const result = await completeTask(database, makeCommandContext(), {
           taskId: task.id,
         });
         if (result.status === 'completed') {
-          showToast(`+${result.xp} XP`);
-          if (result.levelAfter.level > result.levelBefore.level) {
+          const text = currentUiText();
+          showToast(text.doneToast(result.xp));
+          if (
+            text.xpEnabled &&
+            result.levelAfter.level > result.levelBefore.level
+          ) {
             levelUp.value = {
               from: result.levelBefore.level,
               to: result.levelAfter.level,

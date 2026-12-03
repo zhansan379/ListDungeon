@@ -1,7 +1,7 @@
 {
     "name" : "ListDungeon",
     "appid" : "__UNI__57E060E",
-    "description" : "待办即冒险任务，闪卡即技能",
+    "description" : "待办任务与卡片复习",
     "versionName" : "0.1.7",
     "versionCode" : 107,
     "transformPx" : false,

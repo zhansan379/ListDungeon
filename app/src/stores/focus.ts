@@ -31,6 +31,7 @@ import {
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import { getDatabase } from '@/platform/db';
 import { makeCommandContext } from '@/platform/appContext';
+import { currentUiText } from '@/platform/uiPrefs';
 import {
   cancelBreakEnd,
   cancelFocusLive,
@@ -285,9 +286,10 @@ export const useFocusStore = defineStore('focus', () => {
 
     if (isFlowState(timer, at)) {
       const overtime = workOvertimeMs(elapsed, timer.mode, timer.plannedMs);
+      const flowing = currentUiText().flowing;
       showFocusLive({
-        title: `${title} · 心流中`,
-        body: '心流中 · 可以继续或休息',
+        title: `${title} · ${flowing}`,
+        body: `${flowing} · 可以继续或休息`,
         mode: 'stopwatch',
         timestamp: at - overtime,
         taskId: timer.taskId,
@@ -315,7 +317,7 @@ export const useFocusStore = defineStore('focus', () => {
     playChime('flow');
     try {
       uni.vibrateShort({ fail: () => undefined });
-      uni.showToast({ title: '已进入心流，可以继续或休息', icon: 'none' });
+      uni.showToast({ title: currentUiText().flowEntered, icon: 'none' });
     } catch {
       // H5 或不支持震动时忽略
     }
@@ -326,7 +328,7 @@ export const useFocusStore = defineStore('focus', () => {
     playChime('flow');
     try {
       uni.vibrateShort({ fail: () => undefined });
-      uni.showToast({ title: '心流已超过 60 分钟，记得休息', icon: 'none' });
+      uni.showToast({ title: currentUiText().flow60, icon: 'none' });
     } catch {
       // 忽略
     }

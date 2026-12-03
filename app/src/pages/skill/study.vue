@@ -18,6 +18,7 @@ import { DAY_MS, localDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { getDatabase } from '@/platform/db';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { filterCards } from '@/utils/cardFilter';
 import { confirmModal } from '@/utils/confirm';
 import { formatDueLabel } from '@/utils/cardFormat';
@@ -37,6 +38,7 @@ interface StudyGroup {
 
 const theme = usePageTheme();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -305,13 +307,13 @@ function openDeckActions(): void {
   showDeckSheet.value = true;
 }
 
-const deckSheetItems: ActionSheetItem[] = [
+const deckSheetItems = computed<ActionSheetItem[]>(() => [
   { key: 'edit', label: '编辑内容' },
   { key: 'create', label: '新建卡片' },
   { key: 'rename', label: '重命名' },
   { key: 'chapters', label: '管理章节' },
-  { key: 'delete', label: '删除牌组', danger: true },
-];
+  { key: 'delete', label: `删除${ui.labels.deckTrack}`, danger: true },
+]);
 
 function onDeckSheetSelect(key: string): void {
   if (key === 'edit') openEditor();
@@ -350,8 +352,11 @@ function openChapters(): void {
 
 function askDeleteDeck(): Promise<boolean> {
   return confirmModal({
-    title: '删除牌组',
-    content: `将删除「${deck.value?.name ?? ''}」和 ${cards.value.length} 张卡片；复习历史与经验保留。`,
+    title: `删除${ui.labels.deckTrack}`,
+    content: ui.labels.deleteDeckMessage(
+      deck.value?.name ?? '',
+      cards.value.length,
+    ),
     confirmText: '删除',
   });
 }
@@ -399,7 +404,7 @@ onShow(() => {
   <view class="ld-page study-page has-fixed-bar" :class="theme.themeClass">
     <view v-if="!searching" class="ld-appbar">
       <text class="ld-appbar-back" @click="goBack">‹</text>
-      <text class="ld-appbar-title">{{ deck?.name ?? '技能系' }}</text>
+      <text class="ld-appbar-title">{{ deck?.name ?? ui.labels.deck }}</text>
       <view class="ld-appbar-actions">
         <view class="ld-appbar-icon" @click="enterSearch">
           <view class="search-glass" />
@@ -447,13 +452,13 @@ onShow(() => {
 
       <template v-if="!searching || search.trim()">
         <view v-if="visibleGroups.length === 0" class="empty">
-          <text v-if="cards.length === 0">这个技能系还没有卡片。</text>
+          <text v-if="cards.length === 0">{{ ui.labels.emptyDeck }}</text>
           <text v-else-if="filtering">没有匹配的卡片。</text>
           <text v-else-if="activeTab === 'selected'">还没有已选卡片。</text>
-          <text v-else-if="activeTab === 'unselected'"
-            >这个技能系的卡片都已加入学习。</text
-          >
-          <text v-else>这个技能系还没有卡片。</text>
+          <text v-else-if="activeTab === 'unselected'">{{
+            ui.labels.allCardsInStudy
+          }}</text>
+          <text v-else>{{ ui.labels.emptyDeck }}</text>
           <text v-if="filtering" class="clear-filter" @click="resetFilters"
             >清除筛选</text
           >
@@ -565,12 +570,12 @@ onShow(() => {
 
     <PixelModal
       :visible="showRename"
-      title="编辑牌组名称"
+      :title="`编辑${ui.labels.deckTrack}名称`"
       @close="showRename = false"
     >
       <PixelInput
         v-model="deckNameInput"
-        placeholder="牌组名称"
+        :placeholder="`${ui.labels.deckTrack}名称`"
         :maxlength="30"
         @confirm="submitRename"
       />

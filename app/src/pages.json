@@ -9,7 +9,7 @@
     {
       "path": "pages/quest/index",
       "style": {
-        "navigationBarTitleText": "冒险任务Todo"
+        "navigationBarTitleText": "待办任务Todo"
       }
     },
     {
@@ -57,13 +57,13 @@
     {
       "path": "pages/skill/catalog",
       "style": {
-        "navigationBarTitleText": "内置技能系"
+        "navigationBarTitleText": "内置卡组"
       }
     },
     {
       "path": "pages/skill/builtin",
       "style": {
-        "navigationBarTitleText": "内置技能系介绍"
+        "navigationBarTitleText": "内置卡组介绍"
       }
     },
     {
@@ -142,11 +142,11 @@
     "list": [
       {
         "pagePath": "pages/quest/index",
-        "text": "冒险任务"
+        "text": "任务"
       },
       {
         "pagePath": "pages/skill/index",
-        "text": "技能"
+        "text": "卡组"
       },
       {
         "pagePath": "pages/growth/index",

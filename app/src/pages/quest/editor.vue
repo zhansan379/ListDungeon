@@ -7,6 +7,7 @@ import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
+import { useUiModeStore } from '@/stores/uiMode';
 import {
   createTask,
   updateTask,
@@ -56,6 +57,7 @@ interface StepDraft {
 const mode = ref<'create' | 'edit'>('create');
 const theme = usePageTheme();
 const questView = useQuestViewPrefsStore();
+const ui = useUiModeStore();
 const taskId = ref('');
 const loading = ref(true);
 const busy = ref(false);
@@ -656,7 +658,7 @@ onUnmounted(() => {
     <view class="ld-appbar">
       <text class="ld-appbar-action is-quiet" @click="goBack">取消</text>
       <text class="ld-appbar-title">{{
-        mode === 'create' ? '新增冒险任务' : '编辑任务'
+        mode === 'create' ? ui.labels.newTaskTitle : '编辑任务'
       }}</text>
       <view class="ld-appbar-actions">
         <text
@@ -869,7 +871,7 @@ onUnmounted(() => {
       </view>
 
       <view class="form-section">
-        <text class="field-label">难度与经验</text>
+        <text class="field-label">{{ ui.labels.difficultyLabel }}</text>
         <view class="seg-track">
           <view
             class="seg-indicator"
@@ -883,7 +885,7 @@ onUnmounted(() => {
             @click="difficulty = option.value"
           >
             <text class="seg-label">{{ option.label }}</text>
-            <text class="seg-xp">+{{ option.xp }}</text>
+            <text v-if="ui.showXp" class="seg-xp">+{{ option.xp }}</text>
           </view>
         </view>
       </view>

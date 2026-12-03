@@ -7,10 +7,12 @@ import { useCardSelection } from '@/composables/useCardSelection';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
 import { useReviewStore } from '@/stores/review';
+import { useUiModeStore } from '@/stores/uiMode';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
 
 const theme = usePageTheme();
 const review = useReviewStore();
+const ui = useUiModeStore();
 const { candidates, remainingSlots, queue, deckName, deckId, error } =
   storeToRefs(review);
 
@@ -53,7 +55,7 @@ const groups = computed<PickGroup[]>(() => {
   return [...map.values()];
 });
 
-const deckLabel = computed(() => deckName.value || '全部技能系');
+const deckLabel = computed(() => deckName.value || ui.labels.allDecks);
 
 const dueCount = computed(
   () => queue.value.filter((item) => !item.isNew).length,

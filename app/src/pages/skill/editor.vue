@@ -22,6 +22,7 @@ import { makeCommandContext } from '@/platform/appContext';
 import { getDatabase } from '@/platform/db';
 import { vibrateShort } from '@/platform/feedback';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 import { plainFlashcardText } from '@/utils/flashcardMarkdown';
@@ -36,6 +37,7 @@ interface EditorSection {
 
 const theme = usePageTheme();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { deck, chapters, cards, loading, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -251,7 +253,7 @@ async function submitChapter(): Promise<void> {
 function askDeleteChapter(chapter: DeckRow): Promise<boolean> {
   return confirmModal({
     title: '删除章节',
-    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
+    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与${ui.showXp ? '经验' : '记录'}保留。`,
     confirmText: '删除',
   });
 }
@@ -570,7 +572,7 @@ onUnmounted(() => {
     <view class="ld-appbar">
       <text class="ld-appbar-action is-quiet" @click="goBack">退出</text>
       <view class="ld-appbar-title editor-title-wrap">
-        <text class="editor-title">{{ deck?.name ?? '技能系' }}</text>
+        <text class="editor-title">{{ deck?.name ?? ui.labels.deck }}</text>
         <text class="editor-pen" @click="openRenameDeck">✎</text>
       </view>
     </view>
@@ -726,12 +728,12 @@ onUnmounted(() => {
 
     <PixelModal
       :visible="showRenameDeck"
-      title="修改牌组名"
+      :title="`修改${ui.labels.deckTrack}名`"
       @close="showRenameDeck = false"
     >
       <PixelInput
         v-model="deckNameInput"
-        placeholder="牌组名称"
+        :placeholder="`${ui.labels.deckTrack}名称`"
         :maxlength="30"
         @confirm="submitRenameDeck"
       />

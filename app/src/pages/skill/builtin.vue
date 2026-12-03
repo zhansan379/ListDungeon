@@ -11,8 +11,10 @@ import {
   type BuiltinDeck,
 } from '@/data/builtinDecks';
 import { navigateBackOr } from '@/utils/navigation';
+import { useUiModeStore } from '@/stores/uiMode';
 
 const theme = usePageTheme();
+const ui = useUiModeStore();
 const deckId = ref('');
 
 const deck = computed<BuiltinDeck | null>(
@@ -108,13 +110,15 @@ onShow(() => {
   <view class="ld-page builtin-page has-fixed-bar" :class="theme.themeClass">
     <view class="ld-appbar">
       <text class="ld-appbar-back" @click="goBack">‹</text>
-      <text class="ld-appbar-title">{{ deck?.name ?? '内置技能系' }}</text>
+      <text class="ld-appbar-title">{{
+        deck?.name ?? ui.labels.builtinDeck
+      }}</text>
       <view class="ld-appbar-actions">
         <text class="builtin-badge">内置</text>
       </view>
     </view>
 
-    <view v-if="!deck" class="empty">没有找到这个内置技能系。</view>
+    <view v-if="!deck" class="empty">{{ ui.labels.deckMissing }}</view>
 
     <template v-else>
       <view class="builtin-head">
@@ -168,8 +172,12 @@ onShow(() => {
       <text class="builtin-status">{{ added ? '已添加' : '未添加' }}</text>
       <view v-if="added" class="builtin-button-row">
         <PixelButton block @click="openExisting">打开</PixelButton>
-        <PixelButton variant="ghost" block :disabled="adding" @click="addCopy"
-          >新建副本</PixelButton
+        <PixelButton
+          variant="ghost"
+          block
+          :disabled="adding"
+          @click="addCopy"
+          >{{ ui.labels.newCopy }}</PixelButton
         >
       </view>
       <PixelButton v-else :disabled="adding" block @click="addDeck">{{

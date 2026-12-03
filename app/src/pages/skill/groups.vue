@@ -5,10 +5,12 @@ import { storeToRefs } from 'pinia';
 import SkillManagePage from '@/components/SkillManagePage.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { groups, decks, loading, busy, error } = storeToRefs(skill);
 
 const deckCounts = computed(() => {
@@ -34,7 +36,7 @@ const ungrouped = computed(
 );
 
 const note = computed(() =>
-  ungrouped.value > 0 ? `未分组的 ${ungrouped.value} 个技能系不在这里显示` : '',
+  ungrouped.value > 0 ? ui.labels.ungroupedNote(ungrouped.value) : '',
 );
 
 function back(): void {
@@ -62,7 +64,7 @@ function reorderEntities(orderedIds: string[]): Promise<boolean> {
 }
 
 function deleteMessage(name: string): string {
-  return `「${name}」里的技能系会回到未分组；卡片、复习历史与经验保留。`;
+  return ui.labels.groupDeleteMessage(name);
 }
 
 onShow(() => {
@@ -74,13 +76,13 @@ onShow(() => {
   <SkillManagePage
     page-class="groups-page"
     :theme-class="theme.themeClass"
-    back-label="← 技能系"
+    :back-label="ui.labels.groupBack"
     title="分组管理"
     loading-text="正在加载分组…"
     empty-text="还没有分组，先新增一个。"
     create-text="＋ 新建分组"
     entity-label="分组"
-    unit-label="个技能系"
+    :unit-label="ui.labels.deckUnit"
     placeholder="分组名称，例如：Java"
     :max-length="20"
     :rows="rows"

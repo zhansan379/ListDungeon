@@ -2,7 +2,7 @@
   "name": "listdungeon-app",
   "version": "0.1.0",
   "private": true,
-  "description": "ListDungeon · 待办即冒险任务，闪卡即技能",
+  "description": "ListDungeon · 待办任务与卡片复习",
   "engines": {
     "node": ">=24"
   },

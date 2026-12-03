@@ -1,5 +1,6 @@
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import type { RawSql } from '@/data/driver';
+import { currentUiText } from './uiPrefs';
 
 // #ifdef APP-PLUS
 import {
@@ -276,7 +277,7 @@ function scheduleAppReminder(task: ReminderTask): Promise<boolean> {
     try {
       nativeNotify?.schedule({
         id: task.id,
-        title: '冒险任务提醒',
+        title: currentUiText().reminderTitle,
         body: task.title.slice(0, 60),
         timestamp: task.remindAt,
         taskId: task.id,
@@ -323,7 +324,7 @@ async function scheduleH5Reminder(
   const timer = setTimeout(() => {
     h5Timers.delete(task.id);
     try {
-      const notification = new Notification('冒险任务提醒', {
+      const notification = new Notification(currentUiText().reminderTitle, {
         body: task.title.slice(0, 60),
         tag: task.id,
       });

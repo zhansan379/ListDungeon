@@ -18,11 +18,13 @@ import { getDatabase } from '@/platform/db';
 import { getTimeZone } from '@/platform/device';
 import { useSkillStore } from '@/stores/skill';
 import { useTabNavStore } from '@/stores/tabNav';
+import { useUiModeStore } from '@/stores/uiMode';
 import { confirmModal } from '@/utils/confirm';
 
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { decks, groups, loading, error, busy } = storeToRefs(skill);
 
 const query = ref('');
@@ -221,11 +223,11 @@ function openDeckActions(item: DeckSummary): void {
   showDeckActions.value = true;
 }
 
-const deckActionItems: ActionSheetItem[] = [
+const deckActionItems = computed<ActionSheetItem[]>(() => [
   { key: 'rename', label: '重命名' },
   { key: 'move', label: '移动到分组' },
-  { key: 'delete', label: '删除技能系', danger: true },
-];
+  { key: 'delete', label: ui.labels.deleteDeck, danger: true },
+]);
 
 const moveItems = computed<ActionSheetItem[]>(() => {
   const items: ActionSheetItem[] = groups.value.map((group) => ({
@@ -239,10 +241,10 @@ const moveItems = computed<ActionSheetItem[]>(() => {
   return items;
 });
 
-const createItems: ActionSheetItem[] = [
-  { key: 'empty', label: '新建技能系' },
+const createItems = computed<ActionSheetItem[]>(() => [
+  { key: 'empty', label: ui.labels.newDeck },
   { key: 'catalog', label: '从内置库添加' },
-];
+]);
 
 function onDeckAction(key: string): void {
   if (key === 'rename') renameAction();
@@ -318,8 +320,8 @@ function deleteAction(): void {
 
 async function askDelete(item: DeckSummary): Promise<void> {
   const ok = await confirmModal({
-    title: '删除技能系',
-    content: `将删除「${item.deck.name}」和 ${item.cardCount} 张卡片；复习历史与经验保留。`,
+    title: ui.labels.deleteDeck,
+    content: ui.labels.deleteDeckMessage(item.deck.name, item.cardCount),
     confirmText: '删除',
   });
   if (ok) await skill.removeDeckById(item.deck.id);
@@ -363,7 +365,7 @@ onShow(() => {
       <input
         v-model="query"
         class="search-input"
-        placeholder="搜索技能系"
+        :placeholder="ui.labels.searchDecks"
         :maxlength="40"
       />
       <view class="new-btn" @click="showCreate = true"
@@ -372,7 +374,7 @@ onShow(() => {
     </view>
 
     <view class="list-head">
-      <text class="list-label">我的技能系</text>
+      <text class="list-label">{{ ui.labels.myDecks }}</text>
       <view class="head-actions">
         <view class="head-btn" @click="openGroups">≡ 分组</view>
         <view class="head-btn" @click="openFavorites">★ 收藏夹</view>
@@ -403,7 +405,7 @@ onShow(() => {
     </view>
 
     <view v-if="loading && decks.length === 0" class="empty">
-      正在加载技能库…
+      {{ ui.labels.loadingDecks }}
     </view>
 
     <view v-else class="deck-list">
@@ -421,7 +423,9 @@ onShow(() => {
         @mousedown="onMouseDown(item.deck.id, $event)"
       >
         <view class="deck-top">
-          <text class="deck-lv">Lv.{{ item.deckLevel.level }}</text>
+          <text v-if="ui.showXp" class="deck-lv"
+            >Lv.{{ item.deckLevel.level }}</text
+          >
           <text class="deck-name">{{ item.deck.name }}</text>
           <text v-if="pendingCount(item) > 0" class="due"
             >待训练 <b>{{ pendingCount(item) }}</b></text
@@ -451,22 +455,22 @@ onShow(() => {
       <view v-if="visibleItems.length === 0" class="empty-small">
         {{
           decks.length === 0
-            ? '还没有技能系，先建一个。'
+            ? `还没有${ui.labels.deck}，先建一个。`
             : searching
-              ? '没有匹配的技能系。'
-              : '这个分组还没有技能系。'
+              ? ui.labels.noDeckMatch
+              : ui.labels.noDeckInGroup
         }}
       </view>
     </view>
 
     <PixelModal
       :visible="showRename"
-      title="重命名技能系"
+      :title="ui.labels.renameDeck"
       @close="showRename = false"
     >
       <PixelInput
         v-model="renameName"
-        placeholder="技能系名称"
+        :placeholder="ui.labels.deckName"
         :maxlength="30"
         @confirm="submitRename"
       />

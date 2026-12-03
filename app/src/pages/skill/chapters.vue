@@ -5,10 +5,12 @@ import { storeToRefs } from 'pinia';
 import SkillManagePage from '@/components/SkillManagePage.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useSkillStore } from '@/stores/skill';
+import { useUiModeStore } from '@/stores/uiMode';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
 const skill = useSkillStore();
+const ui = useUiModeStore();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
@@ -31,7 +33,7 @@ const rows = computed(() =>
   })),
 );
 
-const backLabel = computed(() => `← ${deck.value?.name ?? '技能系'}`);
+const backLabel = computed(() => `← ${deck.value?.name ?? ui.labels.deck}`);
 
 function back(): void {
   navigateBackOr({
@@ -63,7 +65,7 @@ function reorderEntities(orderedIds: string[]): Promise<boolean> {
 }
 
 function deleteMessage(name: string): string {
-  return `「${name}」下的卡片会回到未分组；复习历史与经验保留。`;
+  return `「${name}」下的卡片会回到未分组；复习历史与${ui.showXp ? '经验' : '记录'}保留。`;
 }
 
 onLoad((options) => {

@@ -15,9 +15,11 @@ import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
+import { useUiModeStore } from '@/stores/uiMode';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
+const ui = useUiModeStore();
 const { doneTasks, loading, busy, error } = storeToRefs(quest);
 
 const zone = getTimeZone();
@@ -176,7 +178,7 @@ onShow(() => {
 <template>
   <view class="ld-page history-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">‹ 冒险任务Todo</text>
+      <text class="back" @click="goBack">‹ {{ ui.labels.appTitle }}</text>
     </view>
 
     <view class="history-title-row">
