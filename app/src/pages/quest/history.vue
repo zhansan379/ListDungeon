@@ -6,18 +6,12 @@ import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
+import ArchiveCalendar from '@/components/ArchiveCalendar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
-import {
-  MONTH_WEEKDAYS,
-  buildMonthGrid,
-  monthOf,
-  shiftMonth,
-  type MonthCell,
-} from '@/domain/monthGrid';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
@@ -29,7 +23,6 @@ const { doneTasks, loading, busy, error } = storeToRefs(quest);
 const zone = getTimeZone();
 const todayDate = localDate(Date.now(), zone);
 const historyView = ref<'calendar' | 'list'>('calendar');
-const visibleMonth = ref(monthOf(todayDate));
 const selectedDate = ref('');
 const activeTags = ref<string[]>([]);
 const closedDates = ref<string[]>([]);
@@ -109,10 +102,6 @@ watch(activeTags, () => {
   collapseInitialized = true;
 });
 
-interface CalendarDay extends MonthCell {
-  tasks: TaskListItem[];
-}
-
 const tasksByDate = computed(() => {
   const map = new Map<string, TaskListItem[]>();
   for (const task of filteredDone.value) {
@@ -124,108 +113,11 @@ const tasksByDate = computed(() => {
   return map;
 });
 
-const monthGrid = computed(() => buildMonthGrid(visibleMonth.value));
-const calendarWeeks = computed<CalendarDay[][]>(() =>
-  monthGrid.value.weeks.map((week) =>
-    week.map((cell) => ({
-      ...cell,
-      tasks: tasksByDate.value.get(cell.date) ?? [],
-    })),
-  ),
-);
-
-const monthBounds = computed(() => {
-  let min = '';
-  let max = '';
-  for (const date of tasksByDate.value.keys()) {
-    const month = monthOf(date);
-    if (!min || month < min) min = month;
-    if (!max || month > max) max = month;
-  }
-  return { min, max };
-});
-
-const canPrevMonth = computed(
-  () =>
-    Boolean(monthBounds.value.min) &&
-    visibleMonth.value > monthBounds.value.min,
-);
-const canNextMonth = computed(
-  () =>
-    Boolean(monthBounds.value.max) &&
-    visibleMonth.value < monthBounds.value.max,
-);
-
 const selectedTasks = computed(
   () => tasksByDate.value.get(selectedDate.value) ?? [],
 );
 const selectedLabel = computed(() =>
   selectedDate.value ? dateLabel(selectedDate.value) : '',
-);
-
-function latestDateInMonth(month: string): string {
-  let latest = '';
-  for (const [date, tasks] of tasksByDate.value) {
-    if (tasks.length > 0 && monthOf(date) === month && date > latest) {
-      latest = date;
-    }
-  }
-  return latest;
-}
-
-function defaultDateForMonth(month: string): string {
-  if (monthOf(todayDate) === month && tasksByDate.value.has(todayDate)) {
-    return todayDate;
-  }
-  return latestDateInMonth(month);
-}
-
-function moveMonth(delta: number): void {
-  const next = shiftMonth(visibleMonth.value, delta);
-  if (next < monthBounds.value.min || next > monthBounds.value.max) return;
-  visibleMonth.value = next;
-  selectedDate.value = defaultDateForMonth(next);
-}
-
-function selectDay(cell: CalendarDay): void {
-  if (cell.tasks.length === 0) return;
-  const month = monthOf(cell.date);
-  if (month !== visibleMonth.value) {
-    if (month < monthBounds.value.min || month > monthBounds.value.max) return;
-    visibleMonth.value = month;
-  }
-  selectedDate.value = cell.date;
-}
-
-let calendarInitialized = false;
-
-/** 数据或筛选变化后，把日历和选中日期收敛到仍有记录的月份。 */
-watch(
-  filteredDone,
-  (list) => {
-    if (list.length === 0) {
-      selectedDate.value = '';
-      return;
-    }
-    if (!calendarInitialized) {
-      visibleMonth.value = monthBounds.value.max;
-      selectedDate.value = defaultDateForMonth(visibleMonth.value);
-      calendarInitialized = true;
-      return;
-    }
-    if (
-      visibleMonth.value < monthBounds.value.min ||
-      visibleMonth.value > monthBounds.value.max
-    ) {
-      visibleMonth.value = monthBounds.value.max;
-      selectedDate.value = defaultDateForMonth(visibleMonth.value);
-      return;
-    }
-    if (!tasksByDate.value.has(selectedDate.value)) {
-      selectedDate.value = defaultDateForMonth(visibleMonth.value);
-    }
-  },
-  { immediate: true },
 );
 
 function isOpen(date: string): boolean {
@@ -331,61 +223,12 @@ onShow(() => {
     </view>
 
     <view v-else-if="historyView === 'calendar'" class="history-calendar-view">
-      <view class="history-calendar">
-        <view class="cal-month">
-          <view
-            class="cal-nav"
-            :class="{ 'is-disabled': !canPrevMonth }"
-            @click="moveMonth(-1)"
-            >‹</view
-          >
-          <text class="cal-month-label">{{ monthGrid.label }}</text>
-          <view
-            class="cal-nav"
-            :class="{ 'is-disabled': !canNextMonth }"
-            @click="moveMonth(1)"
-            >›</view
-          >
-        </view>
-
-        <view class="cal-weekdays">
-          <text
-            v-for="weekday in MONTH_WEEKDAYS"
-            :key="weekday"
-            class="cal-weekday"
-            >{{ weekday }}</text
-          >
-        </view>
-
-        <view
-          v-for="(week, index) in calendarWeeks"
-          :key="index"
-          class="cal-week"
-        >
-          <view
-            v-for="cell in week"
-            :key="cell.date"
-            class="cal-cell"
-            :class="{
-              'is-outside': !cell.inMonth,
-              'is-today': cell.date === todayDate,
-              'is-selected': cell.date === selectedDate,
-              'has-tasks': cell.tasks.length > 0,
-            }"
-            @click="selectDay(cell)"
-          >
-            <text class="cal-day-num">{{ cell.day }}</text>
-            <template v-if="cell.tasks.length > 0">
-              <view class="cal-pill">
-                <text class="cal-pill-text">{{ cell.tasks[0].title }}</text>
-                <text v-if="cell.tasks.length > 1" class="cal-pill-more"
-                  >+{{ cell.tasks.length - 1 }}</text
-                >
-              </view>
-            </template>
-          </view>
-        </view>
-      </view>
+      <ArchiveCalendar
+        :tasks-by-date="tasksByDate"
+        :selected-date="selectedDate"
+        :today="todayDate"
+        @update:selected-date="selectedDate = $event"
+      />
 
       <view
         v-if="selectedTasks.length > 0"
@@ -483,134 +326,6 @@ onShow(() => {
 
 .history-filter {
   margin: 12px 0 0;
-}
-
-.history-calendar {
-  margin-top: 12px;
-  padding: 10px 10px 6px;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-}
-
-.cal-month {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 2px 6px;
-}
-
-.cal-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  font-size: var(--ld-fs-icon);
-  color: var(--ld-accent);
-}
-
-.cal-nav.is-disabled {
-  color: var(--ld-faint);
-}
-
-.cal-month-label {
-  font-size: var(--ld-fs-body);
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  color: var(--ld-accent);
-}
-
-.cal-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  padding: 2px 0 4px;
-}
-
-.cal-weekday {
-  text-align: center;
-  font-size: var(--ld-fs-note);
-  color: var(--ld-accent);
-}
-
-.cal-week {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  border-top: 1px solid var(--ld-line);
-}
-
-.cal-cell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 58px;
-  padding: 4px 3px 3px;
-  border-right: 1px solid var(--ld-line);
-}
-
-.cal-cell:last-child {
-  border-right: none;
-}
-
-.cal-cell.has-tasks {
-  cursor: pointer;
-}
-
-.cal-day-num {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: var(--ld-fs-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--ld-ink);
-  border-radius: 50%;
-}
-
-.cal-cell.is-outside .cal-day-num {
-  color: var(--ld-faint);
-}
-
-.cal-cell.is-today .cal-day-num {
-  font-weight: 700;
-  color: var(--ld-accent);
-}
-
-.cal-cell.is-selected .cal-day-num {
-  font-weight: 700;
-  color: var(--ld-on-accent);
-  background-color: var(--ld-accent);
-}
-
-.cal-pill {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-top: 2px;
-  padding: 1px 3px;
-  overflow: hidden;
-  background-color: var(--ld-accent-soft);
-  border-radius: 3px;
-}
-
-.cal-pill-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--ld-fs-micro);
-  line-height: 1.3;
-  color: var(--ld-accent-deep);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.cal-pill-more {
-  flex-shrink: 0;
-  font-size: var(--ld-fs-micro);
-  line-height: 1.3;
-  color: var(--ld-accent-deep);
-  font-variant-numeric: tabular-nums;
 }
 
 .history-selected {
