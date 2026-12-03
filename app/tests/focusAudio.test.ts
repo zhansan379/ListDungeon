@@ -101,13 +101,18 @@ function installUni(options: { swallowPlays?: number } = {}): {
   return { contexts };
 }
 
-function findBySrc(contexts: FakeAudioContext[], part: string): FakeAudioContext {
+function findBySrc(
+  contexts: FakeAudioContext[],
+  part: string,
+): FakeAudioContext {
   const found = contexts.find((audio) => audio.src.includes(part));
   if (!found) throw new Error(`未创建音频：${part}`);
   return found;
 }
 
-async function loadAudio(): Promise<typeof import('../src/platform/focusAudio')> {
+async function loadAudio(): Promise<
+  typeof import('../src/platform/focusAudio')
+> {
   vi.resetModules();
   return await import('../src/platform/focusAudio');
 }

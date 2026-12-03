@@ -1,5 +1,5 @@
 import { levelFromTotalXP } from '../../domain/level';
-import { nextOccurrence, isRepeatingRule } from '../../domain/repeat';
+import { nextOccurrence } from '../../domain/repeat';
 import { serializeTaskTags } from '../../domain/taskMeta';
 import { isQuadrant, type Quadrant } from '../../domain/quadrant';
 import { isTaskStarted } from '../../domain/taskSchedule';
