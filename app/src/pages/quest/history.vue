@@ -8,6 +8,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
 import {
@@ -20,7 +21,6 @@ import {
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
-import { confirmModal } from '@/utils/confirm';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
@@ -253,42 +253,21 @@ function onRowClick(task: TaskListItem): void {
   void quest.toggleTask(task);
 }
 
-function openEdit(task: TaskListItem): void {
-  uni.navigateTo({ url: `/pages/quest/editor?mode=edit&id=${task.id}` });
-}
-
-const taskSheetVisible = ref(false);
-const sheetTask = ref<TaskListItem | null>(null);
+const {
+  sheetVisible: taskSheetVisible,
+  open: openTaskActions,
+  select: selectTaskAction,
+} = useTaskActions({
+  remove: (task) => quest.removeTask(task.id),
+});
 
 const taskSheetItems: ActionSheetItem[] = [
   { key: 'edit', label: '编辑任务' },
   { key: 'delete', label: '删除任务', danger: true },
 ];
 
-function openTaskActions(task: TaskListItem): void {
-  sheetTask.value = task;
-  taskSheetVisible.value = true;
-}
-
 function onTaskSheetSelect(key: string): void {
-  const task = sheetTask.value;
-  if (!task) return;
-  if (key === 'edit') openEdit(task);
-  else if (key === 'delete') void removeTask(task);
-}
-
-function askDeleteTask(task: TaskListItem): Promise<boolean> {
-  return confirmModal({
-    title: '删除任务',
-    content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
-    confirmText: '删除',
-  });
-}
-
-async function removeTask(task: TaskListItem): Promise<void> {
-  const confirmed = await askDeleteTask(task);
-  if (!confirmed) return;
-  await quest.removeTask(task.id);
+  selectTaskAction(key);
 }
 
 function goBack(): void {

@@ -16,12 +16,12 @@ import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useTaskActions } from '@/composables/useTaskActions';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
 import { useQuestStore } from '@/stores/quest';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useTabNavStore } from '@/stores/tabNav';
-import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
@@ -509,14 +509,14 @@ function toggleFuture(): void {
   showFuture.value = !showFuture.value;
 }
 
-function openEdit(task: TaskListItem): void {
-  uni.navigateTo({
-    url: `/pages/quest/editor?mode=edit&id=${task.id}`,
-  });
-}
-
-const taskSheetVisible = ref(false);
-const sheetTask = ref<TaskListItem | null>(null);
+const {
+  sheetVisible: taskSheetVisible,
+  sheetTask,
+  open: openTaskActions,
+  select: selectTaskAction,
+} = useTaskActions({
+  remove: (task) => quest.removeTask(task.id),
+});
 
 const focusSetupVisible = ref(false);
 const focusSetupTask = ref<TaskListItem | null>(null);
@@ -560,11 +560,6 @@ const taskSheetSelected = computed(() => {
   if (questView.quadrantEnabled && quadrant) return `move:${quadrant}`;
   return openTasks.value[0]?.id === task.id ? 'pin' : '';
 });
-
-function openTaskActions(task: TaskListItem): void {
-  sheetTask.value = task;
-  taskSheetVisible.value = true;
-}
 
 function openFocusPage(): void {
   uni.navigateTo({
@@ -614,28 +609,14 @@ function closeFocusSetup(): void {
 }
 
 function onTaskSheetSelect(key: string): void {
+  if (selectTaskAction(key)) return;
   const task = sheetTask.value;
   if (!task) return;
   if (key === 'focus') openFocus(task);
   else if (key === 'pin') void quest.pinTask(task.id);
   else if (key.startsWith('move:')) {
     void quest.setQuadrant(task.id, parseQuadrant(key.slice(5)));
-  } else if (key === 'edit') openEdit(task);
-  else if (key === 'delete') void removeTask(task);
-}
-
-function askDeleteTask(task: TaskListItem): Promise<boolean> {
-  return confirmModal({
-    title: '删除任务',
-    content: `「${task.title}」会移出列表；历史与已获得经验保留。`,
-    confirmText: '删除',
-  });
-}
-
-async function removeTask(task: TaskListItem): Promise<void> {
-  const confirmed = await askDeleteTask(task);
-  if (!confirmed) return;
-  await quest.removeTask(task.id);
+  }
 }
 
 onShow(() => {

@@ -1,0 +1,72 @@
+import { ref } from 'vue';
+import type { TaskListItem } from '@/data/services/taskService';
+import { confirmModal } from '@/utils/confirm';
+
+export interface UseTaskActionsOptions {
+  /** 删除任务后的落库动作 */
+  remove: (task: TaskListItem) => Promise<unknown> | void;
+  /** 默认删除确认文案 */
+  deleteMessage?: (task: TaskListItem) => string;
+}
+
+/**
+ * 任务列表页共用的编辑/删除/操作面板状态：
+ * 待完成页与已完成档案页都不再各自维护 sheetTask/openEdit/askDelete。
+ */
+export function useTaskActions(options: UseTaskActionsOptions) {
+  const sheetVisible = ref(false);
+  const sheetTask = ref<TaskListItem | null>(null);
+
+  function open(task: TaskListItem): void {
+    sheetTask.value = task;
+    sheetVisible.value = true;
+  }
+
+  function openEdit(task: TaskListItem): void {
+    uni.navigateTo({
+      url: `/pages/quest/editor?mode=edit&id=${task.id}`,
+    });
+  }
+
+  function askDelete(task: TaskListItem): Promise<boolean> {
+    return confirmModal({
+      title: '删除任务',
+      content:
+        options.deleteMessage?.(task) ??
+        `「${task.title}」会移出列表；历史与已获得经验保留。`,
+      confirmText: '删除',
+    });
+  }
+
+  async function remove(task: TaskListItem): Promise<void> {
+    const confirmed = await askDelete(task);
+    if (!confirmed) return;
+    await options.remove(task);
+  }
+
+  /** 返回 true 表示 key 已被公共动作处理，页面可继续处理自定义动作。 */
+  function select(key: string): boolean {
+    const task = sheetTask.value;
+    sheetVisible.value = false;
+    if (!task) return true;
+    if (key === 'edit') {
+      openEdit(task);
+      return true;
+    }
+    if (key === 'delete') {
+      void remove(task);
+      return true;
+    }
+    return false;
+  }
+
+  return {
+    sheetVisible,
+    sheetTask,
+    open,
+    openEdit,
+    askDelete,
+    remove,
+    select,
+  };
+}
