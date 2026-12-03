@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { onHide, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import LevelUpDialog from '@/components/LevelUpDialog.vue';
@@ -423,8 +425,8 @@ onHide(() => {
             >Lv.{{ character.level.level }}</text
           >
           <view class="quest-nav-add" @click="openAddDialog"
-            ><text class="icon-plus">+</text></view
-          >
+            ><ThemeIcon name="plus" glyph="+" :size="16"
+          /></view>
         </view>
       </view>
     </view>
@@ -447,7 +449,9 @@ onHide(() => {
           已完成 {{ totalDoneCount }}</text
         >
         <view class="quest-add" @click="openAddDialog">
-          <view class="quest-add-icon"><text class="icon-plus">+</text></view>
+          <view class="quest-add-icon"
+            ><ThemeIcon name="plus" glyph="+" :size="16"
+          /></view>
           <text class="quest-add-text">{{ ui.labels.addTask }}</text>
         </view>
       </view>
@@ -508,6 +512,11 @@ onHide(() => {
                     <view class="history-entry-ring is-right" />
                     <view class="history-entry-rule" />
                   </view>
+                  <PixelIcon
+                    class="history-entry-pixel"
+                    name="calendar"
+                    :size="18"
+                  />
                 </view>
                 <view
                   v-if="quadrantEnabled"
@@ -517,6 +526,11 @@ onHide(() => {
                   <view class="quadrant-entry-icon">
                     <view v-for="n in 4" :key="n" class="quadrant-entry-cell" />
                   </view>
+                  <PixelIcon
+                    class="quadrant-entry-pixel"
+                    name="grid"
+                    :size="18"
+                  />
                 </view>
               </view>
             </view>
@@ -1054,6 +1068,18 @@ onHide(() => {
   background-color: currentColor;
 }
 
+.history-entry-pixel {
+  display: none;
+}
+
+.theme-paper .history-entry-icon {
+  display: none;
+}
+
+.theme-paper .history-entry-pixel {
+  display: block;
+}
+
 /* 首页入口：2×2 四格图标，点击进入四象限页 */
 .quadrant-entry {
   display: flex;
@@ -1076,6 +1102,18 @@ onHide(() => {
   height: 5px;
   background-color: currentColor;
   border-radius: 1px;
+}
+
+.quadrant-entry-pixel {
+  display: none;
+}
+
+.theme-paper .quadrant-entry-icon {
+  display: none;
+}
+
+.theme-paper .quadrant-entry-pixel {
+  display: block;
 }
 
 .section-hint {

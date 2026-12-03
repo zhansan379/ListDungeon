@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -776,7 +777,12 @@ onUnmounted(() => {
                 @click="openRangePicker"
               >
                 <text class="pill-text">{{ rangeLabel }}</text>
-                <text class="pill-arrow">›</text>
+                <ThemeIcon
+                  class="pill-arrow"
+                  name="chevron-right"
+                  glyph="›"
+                  :size="14"
+                />
               </view>
               <template v-else>
                 <picker
@@ -787,11 +793,22 @@ onUnmounted(() => {
                 >
                   <view class="form-pill" :class="{ 'is-empty': !dueDate }">
                     <text class="pill-text">{{ dueDateLabel }}</text>
-                    <text class="pill-arrow">›</text>
+                    <ThemeIcon
+                      class="pill-arrow"
+                      name="chevron-right"
+                      glyph="›"
+                      :size="14"
+                    />
                   </view>
                 </picker>
                 <view v-if="dueDate" class="pill-clear" @click="dueDate = ''">
-                  <PixelIcon name="close" :size="12" tone="danger" />
+                  <text class="pill-clear-legacy editor-legacy">×</text>
+                  <PixelIcon
+                    class="editor-pixel"
+                    name="close"
+                    :size="12"
+                    tone="danger"
+                  />
                 </view>
               </template>
             </view>
@@ -803,6 +820,7 @@ onUnmounted(() => {
               :class="{ 'is-empty': remindAt === null }"
               @click="chooseReminder"
             >
+              <view class="pill-icon editor-line icon-alarm" />
               <PixelIcon
                 name="alarm"
                 :size="14"
@@ -810,7 +828,12 @@ onUnmounted(() => {
                 class="pill-icon editor-pixel"
               />
               <text class="pill-text">{{ reminderText(remindAt) }}</text>
-              <text class="pill-arrow">›</text>
+              <ThemeIcon
+                class="pill-arrow"
+                name="chevron-right"
+                glyph="›"
+                :size="14"
+              />
             </view>
           </view>
         </view>
@@ -866,7 +889,12 @@ onUnmounted(() => {
           @click="quadrantSheetVisible = true"
         >
           <text class="pill-text">{{ quadrantLabel }}</text>
-          <text class="pill-arrow">›</text>
+          <ThemeIcon
+            class="pill-arrow"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+          />
         </view>
       </view>
 
@@ -894,10 +922,17 @@ onUnmounted(() => {
         <text class="field-label">标签</text>
         <view class="form-card tag-card">
           <view v-if="tags.length" class="tag-list">
-            <text v-for="(tag, index) in tags" :key="tag" class="tag-chip">
+            <view v-for="(tag, index) in tags" :key="tag" class="tag-chip">
               {{ tag }}
-              <text class="tag-remove" @click="removeTag(index)">×</text>
-            </text>
+              <ThemeIcon
+                class="tag-remove"
+                name="close"
+                glyph="×"
+                :size="12"
+                tone="muted"
+                @click="removeTag(index)"
+              />
+            </view>
           </view>
           <view class="add-row">
             <view class="add-icon" @click="addTag">
@@ -931,7 +966,13 @@ onUnmounted(() => {
                 class="tag-suggest-chip"
                 @click="addSuggestedTag(item.tag)"
               >
-                <text class="tag-suggest-plus">+</text>
+                <ThemeIcon
+                  class="tag-suggest-plus"
+                  name="plus"
+                  glyph="+"
+                  :size="12"
+                  tone="muted"
+                />
                 <text>{{ item.tag }}</text>
               </view>
             </view>
@@ -1128,6 +1169,35 @@ onUnmounted(() => {
   opacity: 0.6;
 }
 
+.pill-clear-legacy {
+  font-size: var(--ld-fs-section);
+  line-height: 1;
+  color: var(--ld-danger-text);
+}
+
+.editor-line {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background-color: var(--ld-muted);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.editor-line.icon-alarm {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a6 6 0 0 1 12 0v4l1.5 3h-15L6 13z'/%3E%3Cpath d='M10 19a2 2 0 0 0 4 0'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a6 6 0 0 1 12 0v4l1.5 3h-15L6 13z'/%3E%3Cpath d='M10 19a2 2 0 0 0 4 0'/%3E%3C/svg%3E");
+}
+
+.theme-paper .editor-line {
+  display: none;
+}
+
 .seg-track {
   position: relative;
   display: flex;
@@ -1255,6 +1325,8 @@ onUnmounted(() => {
 }
 
 .tag-chip {
+  display: inline-flex;
+  align-items: center;
   padding: 2px 8px;
   margin: 6px 6px 0 0;
   font-size: var(--ld-fs-micro);

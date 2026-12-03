@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
@@ -348,12 +349,24 @@ async function completeNow(): Promise<void> {
                 <view class="focus-pause-bar" />
               </view>
               <view v-else class="focus-play-icon" />
+              <PixelIcon
+                class="focus-pixel"
+                :name="running ? 'pause' : 'play'"
+                :size="20"
+                tone="current"
+              />
             </view>
             <view
               class="focus-btn"
               @click="view === 'break' ? askEndBreak() : askStop()"
             >
               <view class="focus-stop-icon" />
+              <PixelIcon
+                class="focus-pixel"
+                name="stop"
+                :size="18"
+                tone="current"
+              />
             </view>
             <view
               class="focus-btn"
@@ -366,10 +379,22 @@ async function completeNow(): Promise<void> {
                 <view class="focus-eq-bar is-3" />
                 <view class="focus-eq-bar is-4" />
               </view>
+              <PixelIcon
+                class="focus-pixel"
+                name="volume"
+                :size="20"
+                tone="current"
+              />
             </view>
           </view>
           <view class="focus-down" @click="goBack">
             <view class="focus-down-icon" />
+            <PixelIcon
+              class="focus-pixel"
+              name="chevron-down"
+              :size="16"
+              tone="current"
+            />
           </view>
         </view>
       </template>
@@ -796,6 +821,23 @@ async function completeNow(): Promise<void> {
   transform: rotate(45deg) translate(-2px, -2px);
   border-right: 2px solid rgba(255, 255, 255, 0.8);
   border-bottom: 2px solid rgba(255, 255, 255, 0.8);
+}
+
+.focus-pixel {
+  display: none;
+  color: #ffffff;
+}
+
+.theme-paper .focus-pause-icon,
+.theme-paper .focus-play-icon,
+.theme-paper .focus-stop-icon,
+.theme-paper .focus-eq-icon,
+.theme-paper .focus-down-icon {
+  display: none;
+}
+
+.theme-paper .focus-pixel {
+  display: block;
 }
 
 .focus-result-body {

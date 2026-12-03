@@ -4,6 +4,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -68,7 +69,10 @@ onShow(() => {
   >
     <DragScrollLock :active="armed" />
     <view class="top-line">
-      <text class="back" @click="goBack">‹ {{ ui.labels.deckLibrary }}</text>
+      <view class="back" @click="goBack">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">{{ ui.labels.deckLibrary }}</text>
+      </view>
       <text class="ld-eyebrow">{{ items.length }} 张收藏</text>
     </view>
 
@@ -143,6 +147,12 @@ onShow(() => {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .favorite-page {
   padding-bottom: 40px;
 }

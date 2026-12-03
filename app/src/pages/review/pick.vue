@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useCardSelection } from '@/composables/useCardSelection';
 import { usePageTheme } from '@/composables/usePageTheme';
 import type { NewCardCandidate } from '@/data/services/reviewQueue';
@@ -68,9 +69,7 @@ const subtitle = computed(() => {
   return `${deckLabel.value} · 从今天开始学几张新卡`;
 });
 
-const backLabel = computed(() =>
-  deckName.value ? `‹ ${deckName.value}` : '‹ 复习',
-);
+const backLabel = computed(() => deckName.value || '复习');
 
 function groupAllSelected(group: PickGroup): boolean {
   return group.items.every((item) => selectedSet.value.has(item.card.id));
@@ -132,7 +131,10 @@ onLoad(() => {
 <template>
   <view class="ld-page pick-page has-fixed-bar" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">{{ backLabel }}</text>
+      <view class="back" @click="goBack">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">{{ backLabel }}</text>
+      </view>
     </view>
 
     <text class="ld-title">选择新卡</text>
@@ -167,7 +169,13 @@ onLoad(() => {
     <view v-else class="pick-list">
       <view v-for="group in groups" :key="group.key" class="pick-chapter">
         <view class="pick-chapter-head" @click="toggleGroup(group.key)">
-          <text class="caret">{{ groupOpen(group.key) ? '⌄' : '›' }}</text>
+          <ThemeIcon
+            class="caret"
+            :name="groupOpen(group.key) ? 'chevron-down' : 'chevron-right'"
+            :glyph="groupOpen(group.key) ? '⌄' : '›'"
+            :size="14"
+            tone="muted"
+          />
           <text class="pick-chapter-name">{{ group.label }}</text>
           <text class="pick-count">{{ group.items.length }}</text>
           <text class="select-all" @click.stop="toggleGroupAll(group)">
@@ -187,7 +195,13 @@ onLoad(() => {
               class="pick-check"
               :class="{ 'is-on': selectedSet.has(item.card.id) }"
             >
-              <text v-if="selectedSet.has(item.card.id)">✓</text>
+              <ThemeIcon
+                v-if="selectedSet.has(item.card.id)"
+                name="check"
+                glyph="✓"
+                :size="12"
+                tone="on-accent"
+              />
             </view>
             <text class="pick-text">{{
               plainFlashcardText(item.card.front)
@@ -228,6 +242,12 @@ onLoad(() => {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .pick-page {
   padding-bottom: 132px;
 }

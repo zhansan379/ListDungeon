@@ -7,6 +7,8 @@ import ReviewCardStack from '@/components/review/ReviewCardStack.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import LevelUpDialog from '@/components/LevelUpDialog.vue';
 import LdToast from '@/components/LdToast.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -323,7 +325,12 @@ onHide(() => {
     ]"
   >
     <view class="ld-appbar">
-      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+      />
       <view class="ld-appbar-title is-interactive">
         <view class="deck-switch" @click="openDeckSwitch">
           <text class="deck-name"
@@ -331,9 +338,22 @@ onHide(() => {
             }}{{ deckName || '今日训练' }}</text
           >
           <view class="deck-caret" />
+          <PixelIcon
+            class="deck-caret-pixel"
+            name="chevron-down"
+            :size="12"
+            tone="accent"
+          />
         </view>
       </view>
-      <text class="ld-appbar-icon" @click="openCardMenu">⋯</text>
+      <ThemeIcon
+        class="ld-appbar-icon"
+        name="more"
+        glyph="⋯"
+        :size="18"
+        tone="soft"
+        @click="openCardMenu"
+      />
     </view>
 
     <view v-if="loading" class="empty">正在准备复习队列…</view>
@@ -623,6 +643,19 @@ onHide(() => {
   border-right: 2px solid var(--ld-accent);
   border-bottom: 2px solid var(--ld-accent);
   transform: translateY(-1px) rotate(45deg);
+}
+
+.deck-caret-pixel {
+  display: none;
+  margin-left: 6px;
+}
+
+.theme-paper .deck-caret {
+  display: none;
+}
+
+.theme-paper .deck-caret-pixel {
+  display: block;
 }
 
 .panel {

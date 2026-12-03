@@ -8,6 +8,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import TagFilterBar from '@/components/TagFilterBar.vue';
 import ArchiveCalendar from '@/components/ArchiveCalendar.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -178,7 +179,10 @@ onShow(() => {
 <template>
   <view class="ld-page history-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">‹ {{ ui.labels.appTitle }}</text>
+      <view class="back" @click="goBack">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">{{ ui.labels.appTitle }}</text>
+      </view>
     </view>
 
     <view class="history-title-row">
@@ -257,9 +261,13 @@ onShow(() => {
         <view class="history-head" @click="toggleDate(group.date)">
           <text class="history-date">{{ group.label }}</text>
           <text class="history-count">{{ group.tasks.length }}</text>
-          <text class="history-caret">{{
-            isOpen(group.date) ? '⌄' : '›'
-          }}</text>
+          <ThemeIcon
+            class="history-caret"
+            :name="isOpen(group.date) ? 'chevron-down' : 'chevron-right'"
+            :glyph="isOpen(group.date) ? '⌄' : '›'"
+            :size="14"
+            tone="muted"
+          />
         </view>
 
         <template v-if="isOpen(group.date)">
@@ -286,6 +294,12 @@ onShow(() => {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .history-page {
   padding-bottom: 60px;
 }

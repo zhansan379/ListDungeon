@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -110,14 +111,32 @@ function toggleZoom(): void {
     </view>
 
     <view class="bar" :style="barStyle">
-      <text class="bar-btn" @click="close">✕</text>
+      <ThemeIcon
+        class="bar-btn"
+        name="close"
+        glyph="✕"
+        :size="20"
+        tone="current"
+        @click="close"
+      />
       <text class="bar-count">{{ index + 1 }} / {{ images.length }}</text>
-      <text class="bar-btn" @click="toggleRotate">⟳</text>
+      <ThemeIcon
+        class="bar-btn"
+        name="rotate"
+        glyph="⟳"
+        :size="20"
+        tone="current"
+        @click="toggleRotate"
+      />
     </view>
 
     <template v-if="images.length > 1">
-      <view class="nav nav-left" @click="go(-1)">‹</view>
-      <view class="nav nav-right" @click="go(1)">›</view>
+      <view class="nav nav-left" @click="go(-1)">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="24" tone="current" />
+      </view>
+      <view class="nav nav-right" @click="go(1)">
+        <ThemeIcon name="arrow-right" glyph="›" :size="24" tone="current" />
+      </view>
     </template>
   </view>
 </template>
@@ -171,6 +190,9 @@ function toggleZoom(): void {
 }
 
 .bar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 40px;
   height: 40px;
   font-size: var(--ld-fs-icon);
@@ -187,6 +209,9 @@ function toggleZoom(): void {
 .nav {
   position: absolute;
   top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 44px;
   height: 56px;
   margin-top: -28px;

@@ -6,6 +6,7 @@ import InfoSheet from '@/components/pixel/InfoSheet.vue';
 import NumberDialog from '@/components/pixel/NumberDialog.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useMottoStore } from '@/stores/motto';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
@@ -348,7 +349,13 @@ onUnmounted(clearFocusScrollTimer);
         <text class="setting-label">每天新学（张/天）</text>
         <view class="setting-value">
           <text class="setting-number">{{ settings.dailyNewLimit }}</text>
-          <text class="setting-chevron">›</text>
+          <ThemeIcon
+            class="setting-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+            tone="muted"
+          />
         </view>
       </view>
 
@@ -373,7 +380,13 @@ onUnmounted(clearFocusScrollTimer);
         <view class="setting-value">
           <text v-if="settings.reviewLimitAuto" class="setting-tag">自动</text>
           <text class="setting-number">{{ settings.reviewDailyLimit }}</text>
-          <text class="setting-chevron">›</text>
+          <ThemeIcon
+            class="setting-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+            tone="muted"
+          />
         </view>
       </view>
       <text
@@ -409,7 +422,13 @@ onUnmounted(clearFocusScrollTimer);
         <text class="setting-label">励志语句</text>
         <view class="setting-value">
           <text class="setting-number">{{ mottoCount }} 句</text>
-          <text class="setting-chevron">›</text>
+          <ThemeIcon
+            class="setting-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+            tone="muted"
+          />
         </view>
       </view>
       <view

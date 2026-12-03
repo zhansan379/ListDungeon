@@ -5,6 +5,8 @@ import FlashcardView from '@/components/flash/FlashcardView.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -323,7 +325,13 @@ onLoad(async (options) => {
     :style="pageStyle"
   >
     <view class="ld-appbar">
-      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+        @click="goBack"
+      />
       <view class="ld-appbar-title mode-switch">
         <text
           class="mode-item"
@@ -400,22 +408,32 @@ onLoad(async (options) => {
     <view v-if="mode === 'edit'" class="toolbar">
       <view class="tool" @click="insertHighlight">
         <view class="tool-icon icon-highlight" />
+        <PixelIcon class="tool-pixel" name="highlight" :size="18" tone="soft" />
         <text class="tool-label">高亮</text>
       </view>
       <view class="tool" @click="insertAnswerLine">
         <view class="tool-icon icon-answer-line" />
+        <PixelIcon
+          class="tool-pixel"
+          name="answer-line"
+          :size="18"
+          tone="soft"
+        />
         <text class="tool-label">答案线</text>
       </view>
       <view class="tool" @click="insertImage">
         <view class="tool-icon icon-image" />
+        <PixelIcon class="tool-pixel" name="image" :size="18" tone="soft" />
         <text class="tool-label">图片</text>
       </view>
       <view class="tool" @click="insertCloze">
         <view class="tool-icon icon-cloze" />
+        <PixelIcon class="tool-pixel" name="cloze" :size="18" tone="soft" />
         <text class="tool-label">挖空</text>
       </view>
       <view class="tool" @click="insertChoice">
         <view class="tool-icon icon-choice" />
+        <PixelIcon class="tool-pixel" name="choice" :size="18" tone="soft" />
         <text class="tool-label">选择题</text>
       </view>
     </view>
@@ -626,6 +644,23 @@ onLoad(async (options) => {
 
 .tool:active .tool-icon {
   transform: scale(0.88);
+}
+
+.tool-pixel {
+  display: none;
+  transition: transform var(--ld-dur-tap) var(--ld-ease-feedback);
+}
+
+.tool:active .tool-pixel {
+  transform: scale(0.88);
+}
+
+.theme-paper .tool-icon {
+  display: none;
+}
+
+.theme-paper .tool-pixel {
+  display: block;
 }
 
 .tool-label {

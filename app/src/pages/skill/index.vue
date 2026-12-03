@@ -7,6 +7,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import DragScrollLock from '@/components/DragScrollLock.vue';
 import TabBar from '@/components/TabBar.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
@@ -369,15 +370,19 @@ onShow(() => {
         :maxlength="40"
       />
       <view class="new-btn" @click="showCreate = true"
-        ><text class="icon-plus-wide">＋</text></view
-      >
+        ><ThemeIcon name="plus" glyph="＋" :size="18"
+      /></view>
     </view>
 
     <view class="list-head">
       <text class="list-label">{{ ui.labels.myDecks }}</text>
       <view class="head-actions">
-        <view class="head-btn" @click="openGroups">≡ 分组</view>
-        <view class="head-btn" @click="openFavorites">★ 收藏夹</view>
+        <view class="head-btn" @click="openGroups"
+          ><ThemeIcon name="menu" glyph="≡" :size="13" /> 分组</view
+        >
+        <view class="head-btn" @click="openFavorites"
+          ><ThemeIcon name="star" glyph="★" :size="13" /> 收藏夹</view
+        >
       </view>
     </view>
 
@@ -430,15 +435,21 @@ onShow(() => {
           <text v-if="pendingCount(item) > 0" class="due"
             >待训练 <b>{{ pendingCount(item) }}</b></text
           >
-          <text v-else class="due is-done">✓ 今日已清</text>
-          <text
+          <view v-else class="due is-done">
+            <ThemeIcon name="check" glyph="✓" :size="12" tone="current" />
+            今日已清
+          </view>
+          <ThemeIcon
             class="dots"
+            name="more"
+            glyph="⋯"
+            :size="16"
+            tone="muted"
             @click.stop="openDeckActions(item)"
             @longpress.stop.prevent="noop"
             @touchstart.stop="noop"
             @mousedown.stop="noop"
-            >⋯</text
-          >
+          />
         </view>
 
         <view class="deck-bottom">
@@ -695,6 +706,7 @@ onShow(() => {
 .head-btn {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   height: 26px;
   padding: 0 8px;
   font-size: var(--ld-fs-note);

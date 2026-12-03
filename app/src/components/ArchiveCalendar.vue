@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
 import {
   MONTH_WEEKDAYS,
@@ -137,15 +138,17 @@ watch(
         class="cal-nav"
         :class="{ 'is-disabled': !canPrevMonth }"
         @click="moveMonth(-1)"
-        >‹</view
       >
+        <ThemeIcon name="arrow-left" glyph="‹" :size="18" />
+      </view>
       <text class="cal-month-label">{{ monthGrid.label }}</text>
       <view
         class="cal-nav"
         :class="{ 'is-disabled': !canNextMonth }"
         @click="moveMonth(1)"
-        >›</view
       >
+        <ThemeIcon name="arrow-right" glyph="›" :size="18" />
+      </view>
     </view>
 
     <view class="cal-weekdays">

@@ -6,6 +6,7 @@ import DragScrollLock from '@/components/DragScrollLock.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
@@ -573,17 +574,34 @@ onUnmounted(() => {
       <text class="ld-appbar-action is-quiet" @click="goBack">退出</text>
       <view class="ld-appbar-title editor-title-wrap">
         <text class="editor-title">{{ deck?.name ?? ui.labels.deck }}</text>
-        <text class="editor-pen" @click="openRenameDeck">✎</text>
+        <ThemeIcon
+          class="editor-pen"
+          name="edit"
+          glyph="✎"
+          :size="14"
+          tone="muted"
+          @click="openRenameDeck"
+        />
       </view>
     </view>
 
     <view class="editor-actions">
       <view class="editor-action" @click="openChaptersPage">
-        <text class="editor-action-icon">☰</text>
+        <ThemeIcon
+          class="editor-action-icon"
+          name="menu"
+          glyph="☰"
+          :size="14"
+        />
         <text>编辑章节</text>
       </view>
       <view class="editor-action" @click="openCreateCard">
-        <text class="editor-action-icon">＋</text>
+        <ThemeIcon
+          class="editor-action-icon"
+          name="plus"
+          glyph="＋"
+          :size="14"
+        />
         <text>新建卡片</text>
       </view>
     </view>
@@ -613,17 +631,22 @@ onUnmounted(() => {
         }"
       >
         <view class="editor-chapter-head" @click="toggleChapter(section.key)">
-          <view class="editor-chapter-check">✓</view>
+          <view class="editor-chapter-check">
+            <ThemeIcon name="check" glyph="✓" :size="11" tone="muted" />
+          </view>
           <text class="editor-chapter-name">{{ section.name }}</text>
           <text class="editor-chapter-count">{{ section.cards.length }}</text>
-          <text
+          <ThemeIcon
             v-if="section.chapter"
             class="editor-chapter-menu"
+            name="more"
+            glyph="⋯"
+            :size="14"
+            tone="muted"
             @click.stop="openChapterActions(section)"
             @touchstart.stop="noop"
             @mousedown.stop="noop"
-            >⋯</text
-          >
+          />
         </view>
 
         <template v-if="chapterOpen(section.key)">
@@ -644,13 +667,16 @@ onUnmounted(() => {
             <text class="editor-card-text">{{
               plainFlashcardText(item.card.front)
             }}</text>
-            <text
+            <ThemeIcon
               class="editor-chevron"
+              name="chevron-right"
+              glyph="›"
+              :size="16"
+              tone="muted"
               @click.stop="onCardClick(item)"
               @touchstart.stop="noop"
               @mousedown.stop="noop"
-              >›</text
-            >
+            />
           </view>
           <view
             v-if="section.cards.length === 0"

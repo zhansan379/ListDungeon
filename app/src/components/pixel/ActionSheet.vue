@@ -110,6 +110,11 @@ function select(item: ActionSheetItem): void {
         :class="{ 'is-danger': item.danger }"
         @click="select(item)"
       >
+        <view
+          v-if="item.icon"
+          class="as-line-icon"
+          :class="`is-${item.icon}`"
+        />
         <PixelIcon
           v-if="item.icon"
           :name="item.icon"
@@ -126,7 +131,7 @@ function select(item: ActionSheetItem): void {
           v-if="selectedKey === item.key"
           name="check"
           :size="14"
-          tone="accent"
+          tone="current"
           class="as-check as-pixel"
         />
       </view>
@@ -140,6 +145,11 @@ function select(item: ActionSheetItem): void {
         :class="{ 'is-danger': item.danger }"
         @click="select(item)"
       >
+        <view
+          v-if="item.icon"
+          class="as-line-icon"
+          :class="`is-${item.icon}`"
+        />
         <PixelIcon
           v-if="item.icon"
           :name="item.icon"
@@ -156,7 +166,7 @@ function select(item: ActionSheetItem): void {
           v-if="selectedKey === item.key"
           name="check"
           :size="14"
-          tone="accent"
+          tone="current"
           class="as-check as-pixel"
         />
       </view>
@@ -250,6 +260,43 @@ function select(item: ActionSheetItem): void {
 
 .as-icon {
   margin-right: 8px;
+}
+
+.as-line-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  background-color: var(--ld-text-soft);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.as-item.is-danger .as-line-icon {
+  background-color: var(--ld-danger);
+}
+
+.as-line-icon.is-play {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4.5l12 7.5-12 7.5z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4.5l12 7.5-12 7.5z'/%3E%3C/svg%3E");
+}
+
+.as-line-icon.is-edit {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20h14'/%3E%3Cpath d='M15.5 4.5l4 4L9 19H5v-4z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 20h14'/%3E%3Cpath d='M15.5 4.5l4 4L9 19H5v-4z'/%3E%3C/svg%3E");
+}
+
+.as-line-icon.is-trash {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E");
+}
+
+.theme-paper .as-line-icon {
+  display: none;
 }
 
 .as-pixel {

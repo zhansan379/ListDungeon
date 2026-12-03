@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
@@ -109,7 +110,13 @@ onShow(() => {
 <template>
   <view class="ld-page builtin-page has-fixed-bar" :class="theme.themeClass">
     <view class="ld-appbar">
-      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+        @click="goBack"
+      />
       <text class="ld-appbar-title">{{
         deck?.name ?? ui.labels.builtinDeck
       }}</text>
@@ -149,7 +156,9 @@ onShow(() => {
         class="builtin-section"
       >
         <view class="builtin-section-head">
-          <view class="builtin-check">✓</view>
+          <view class="builtin-check">
+            <ThemeIcon name="check" glyph="✓" :size="11" tone="on-accent" />
+          </view>
           <text class="builtin-section-name">{{
             section.name || '全部卡片'
           }}</text>
@@ -163,7 +172,13 @@ onShow(() => {
           @click="openCard(entry.index)"
         >
           <text class="builtin-card-text">{{ entry.card.front }}</text>
-          <text class="builtin-chevron">›</text>
+          <ThemeIcon
+            class="builtin-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="18"
+            tone="muted"
+          />
         </view>
       </view>
     </template>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { usePageTheme } from '@/composables/usePageTheme';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import {
   BUILTIN_CATEGORIES,
   BUILTIN_DECKS,
@@ -108,7 +109,10 @@ onShow(() => {
 <template>
   <view class="ld-page catalog-page" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="goBack">‹ {{ ui.labels.deckLibrary }}</text>
+      <view class="back" @click="goBack">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">{{ ui.labels.deckLibrary }}</text>
+      </view>
     </view>
 
     <text class="ld-title">{{ ui.labels.builtinDeck }}</text>
@@ -149,12 +153,17 @@ onShow(() => {
         class="catalog-row"
         @click="openBuiltin(item)"
       >
-        <view class="catalog-icon">▤</view>
+        <view class="catalog-icon">
+          <ThemeIcon name="list" glyph="▤" :size="18" />
+        </view>
         <view class="catalog-main">
           <text class="catalog-title">{{ item.name }}</text>
           <text class="catalog-desc">{{ item.description }}</text>
           <view class="catalog-meta">
-            <text v-if="item.stars">★ {{ item.stars }}</text>
+            <view v-if="item.stars" class="catalog-stars">
+              <ThemeIcon name="star" glyph="★" :size="11" />
+              <text>{{ item.stars }}</text>
+            </view>
             <text>{{ item.cards.length }} 张</text>
           </view>
         </view>
@@ -163,19 +172,21 @@ onShow(() => {
           :class="{ 'is-added': addedIds.includes(item.id) }"
           @click.stop="addDeck(item)"
         >
-          <text
-            :class="{
-              'icon-plus-wide':
-                !addedIds.includes(item.id) && addingId !== item.id,
-            }"
-            >{{
-              addedIds.includes(item.id)
-                ? '✓'
-                : addingId === item.id
-                  ? '…'
-                  : '＋'
-            }}</text
-          >
+          <ThemeIcon
+            v-if="addedIds.includes(item.id)"
+            name="check"
+            glyph="✓"
+            :size="14"
+            tone="current"
+          />
+          <ThemeIcon
+            v-else-if="addingId === item.id"
+            name="more"
+            glyph="…"
+            :size="14"
+            tone="current"
+          />
+          <ThemeIcon v-else name="plus" glyph="＋" :size="14" tone="current" />
         </view>
       </view>
 
@@ -187,6 +198,12 @@ onShow(() => {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .catalog-page {
   padding-bottom: 40px;
 }
@@ -311,6 +328,12 @@ onShow(() => {
   margin-top: 4px;
   font-size: var(--ld-fs-micro);
   color: var(--ld-faint);
+}
+
+.catalog-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 
 .catalog-add {

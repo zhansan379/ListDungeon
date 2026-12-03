@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useQuestStore } from '@/stores/quest';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { QUADRANTS, parseQuadrant, type Quadrant } from '@/domain/quadrant';
 import type { TaskListItem } from '@/data/services/taskService';
@@ -111,7 +112,14 @@ async function confirmAssign(): Promise<void> {
         <text class="assign-title">移入 {{ assignMeta?.label }}</text>
         <text class="assign-sub">未分类 {{ unclassifiedTasks.length }} 项</text>
       </view>
-      <text class="assign-close" @click="close">×</text>
+      <ThemeIcon
+        class="assign-close"
+        name="close"
+        glyph="×"
+        :size="18"
+        tone="muted"
+        @click="close"
+      />
     </view>
 
     <view class="assign-list">
@@ -125,9 +133,14 @@ async function confirmAssign(): Promise<void> {
           class="assign-check"
           :class="{ 'is-on': selectedSet.has(task.id) }"
         >
-          <text v-if="selectedSet.has(task.id)" class="assign-check-mark"
-            >✓</text
-          >
+          <ThemeIcon
+            v-if="selectedSet.has(task.id)"
+            class="assign-check-mark"
+            name="check"
+            glyph="✓"
+            :size="12"
+            tone="on-accent"
+          />
         </view>
         <view class="assign-body">
           <text class="assign-task-title">{{ task.title }}</text>

@@ -6,6 +6,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useDragReorder } from '@/composables/useDragReorder';
 import { confirmModal } from '@/utils/confirm';
 
@@ -97,6 +98,10 @@ const editorTitle = computed(() =>
     : props.renameTitle || `重命名${props.entityLabel}`,
 );
 
+const backText = computed(() => props.backLabel.replace(/^[‹←]\s*/, ''));
+
+const createLabel = computed(() => props.createText.replace(/^[＋+]\s*/, ''));
+
 function openCreate(): void {
   editorMode.value = 'create';
   editingId.value = '';
@@ -162,7 +167,10 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
   >
     <DragScrollLock :active="armed" />
     <view class="top-line">
-      <text class="back" @click="goBack">{{ backLabel }}</text>
+      <view class="back" @click="goBack">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">{{ backText }}</text>
+      </view>
     </view>
 
     <text class="ld-title">{{ title }}</text>
@@ -191,12 +199,24 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
         @touchcancel="onTouchEnd"
         @mousedown="onRowMouseDown(row, $event)"
       >
-        <text class="manage-grip">≡</text>
+        <ThemeIcon
+          class="manage-grip"
+          name="menu"
+          glyph="≡"
+          :size="15"
+          tone="muted"
+        />
         <view class="manage-main">
           <text class="manage-name">{{ row.name }}</text>
           <text class="manage-count">{{ row.count }} {{ unitLabel }}</text>
         </view>
-        <text class="manage-arrow">›</text>
+        <ThemeIcon
+          class="manage-arrow"
+          name="chevron-right"
+          glyph="›"
+          :size="16"
+          tone="muted"
+        />
       </view>
     </view>
 
@@ -207,8 +227,12 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
         :disabled="createDisabled || loading"
         block
         @click="openCreate"
-        >{{ createText }}</PixelButton
       >
+        <view class="create-btn-inner">
+          <ThemeIcon name="plus" glyph="＋" :size="14" tone="current" />
+          <text>{{ createLabel }}</text>
+        </view>
+      </PixelButton>
     </view>
 
     <ActionSheet
@@ -242,6 +266,18 @@ function onRowMouseDown(row: ManageRow, event: MouseEvent): void {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.create-btn-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .skill-manage-page {
   padding-bottom: 110px;
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 
 const props = defineProps<{
   visible: boolean;
@@ -54,7 +55,13 @@ function requestClose(): void {
     <view class="is-head">
       <text class="is-title">{{ title }}</text>
       <view class="is-close" @click="requestClose">
-        <text class="is-close-x">✕</text>
+        <ThemeIcon
+          class="is-close-x"
+          name="close"
+          glyph="✕"
+          :size="14"
+          tone="muted"
+        />
       </view>
     </view>
     <view class="is-body">

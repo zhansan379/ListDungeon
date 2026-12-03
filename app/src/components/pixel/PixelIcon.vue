@@ -12,7 +12,8 @@ const props = withDefaults(
       | 'accent'
       | 'on-accent'
       | 'danger'
-      | 'warn';
+      | 'warn'
+      | 'current';
   }>(),
   {
     size: 18,

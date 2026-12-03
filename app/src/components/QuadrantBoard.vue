@@ -3,7 +3,9 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue';
 import { onHide } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import DragScrollLock from '@/components/DragScrollLock.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useQuestStore } from '@/stores/quest';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { vibrateShort } from '@/platform/feedback';
@@ -395,6 +397,11 @@ function openAssignSheet(quadrant: Quadrant): void {
             <view class="history-entry-ring is-right" />
             <view class="history-entry-rule" />
           </view>
+          <PixelIcon
+            class="quadrant-history-pixel"
+            name="calendar"
+            :size="18"
+          />
         </view>
         <view class="quadrant-list-toggle" @click="emit('showList')">
           <view class="list-icon">
@@ -403,6 +410,7 @@ function openAssignSheet(quadrant: Quadrant): void {
               <view class="list-line" />
             </view>
           </view>
+          <PixelIcon class="quadrant-list-pixel" name="list" :size="18" />
         </view>
       </view>
     </view>
@@ -420,8 +428,8 @@ function openAssignSheet(quadrant: Quadrant): void {
         <view class="quadrant-cell-head" @click="focusQuadrant(group.key)">
           <text class="quadrant-cell-title">{{ group.meta.label }}</text>
           <view class="quadrant-add" @click.stop="openAssignSheet(group.key)"
-            >+</view
-          >
+            ><ThemeIcon name="plus" glyph="+" :size="14" tone="current"
+          /></view>
         </view>
 
         <view class="quadrant-list">
@@ -461,8 +469,8 @@ function openAssignSheet(quadrant: Quadrant): void {
         <view
           class="quadrant-add"
           @click.stop="openAssignSheet(focusedGroup.key)"
-          >+</view
-        >
+          ><ThemeIcon name="plus" glyph="+" :size="14" tone="current"
+        /></view>
       </view>
 
       <view class="quadrant-focus-list">
@@ -599,6 +607,21 @@ function openAssignSheet(quadrant: Quadrant): void {
   height: 2px;
   background-color: currentColor;
   border-radius: 1px;
+}
+
+.quadrant-history-pixel,
+.quadrant-list-pixel {
+  display: none;
+}
+
+.theme-paper .history-entry-icon,
+.theme-paper .list-icon {
+  display: none;
+}
+
+.theme-paper .quadrant-history-pixel,
+.theme-paper .quadrant-list-pixel {
+  display: block;
 }
 
 .quadrant-grid {

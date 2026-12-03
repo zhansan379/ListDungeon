@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
 import PixelButton from '@/components/pixel/PixelButton.vue';
+import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
@@ -403,18 +405,43 @@ onShow(() => {
 <template>
   <view class="ld-page study-page has-fixed-bar" :class="theme.themeClass">
     <view v-if="!searching" class="ld-appbar">
-      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+        @click="goBack"
+      />
       <text class="ld-appbar-title">{{ deck?.name ?? ui.labels.deck }}</text>
       <view class="ld-appbar-actions">
         <view class="ld-appbar-icon" @click="enterSearch">
           <view class="search-glass" />
+          <PixelIcon
+            class="search-pixel"
+            name="search"
+            :size="18"
+            tone="soft"
+          />
         </view>
-        <text class="ld-appbar-icon" @click="openDeckActions">⋯</text>
+        <ThemeIcon
+          class="ld-appbar-icon"
+          name="more"
+          glyph="⋯"
+          :size="18"
+          tone="soft"
+          @click="openDeckActions"
+        />
       </view>
     </view>
 
     <view v-else class="search-bar">
-      <text class="ld-appbar-back" @click="exitSearch">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+        @click="exitSearch"
+      />
       <input
         v-model="search"
         class="search-field"
@@ -423,7 +450,14 @@ onShow(() => {
         :maxlength="60"
         confirm-type="search"
       />
-      <text class="search-close" @click="closeSearch">×</text>
+      <ThemeIcon
+        class="search-close"
+        name="close"
+        glyph="×"
+        :size="16"
+        tone="muted"
+        @click="closeSearch"
+      />
     </view>
 
     <view v-if="loading && cards.length === 0" class="empty">
@@ -480,20 +514,29 @@ onShow(() => {
                 }"
                 @click.stop="toggleGroupPending(group)"
               >
-                <text v-if="groupAllPending(group)" class="study-mark-check"
-                  >✓</text
-                >
-                <text
+                <ThemeIcon
+                  v-if="groupAllPending(group)"
+                  name="check"
+                  glyph="✓"
+                  :size="11"
+                  tone="on-accent"
+                />
+                <ThemeIcon
                   v-else-if="groupSomePending(group)"
-                  class="study-mark-dash"
-                  >–</text
-                >
+                  name="minus"
+                  :size="11"
+                  tone="on-accent"
+                />
               </view>
               <text class="study-group-name">{{ group.name }}</text>
               <text class="study-group-count">{{ group.all.length }}</text>
-              <text class="study-group-caret">{{
-                groupOpen(group.key) ? '⌃' : '⌄'
-              }}</text>
+              <ThemeIcon
+                class="study-group-caret"
+                :name="groupOpen(group.key) ? 'chevron-up' : 'chevron-down'"
+                :glyph="groupOpen(group.key) ? '⌃' : '⌄'"
+                :size="13"
+                tone="muted"
+              />
             </view>
 
             <template v-if="groupOpen(group.key)">
@@ -517,9 +560,13 @@ onShow(() => {
                     :class="{ 'is-pending': isPending(item) }"
                     @click.stop="togglePending(item)"
                   >
-                    <text v-if="isPending(item)" class="study-mark-check"
-                      >✓</text
-                    >
+                    <ThemeIcon
+                      v-if="isPending(item)"
+                      name="check"
+                      glyph="✓"
+                      :size="11"
+                      tone="on-accent"
+                    />
                   </view>
                 </template>
                 <view class="card-main">
@@ -537,9 +584,14 @@ onShow(() => {
                     }}
                   </text>
                 </view>
-                <text class="study-chevron" @click.stop="openPreview(item)"
-                  >›</text
-                >
+                <ThemeIcon
+                  class="study-chevron"
+                  name="chevron-right"
+                  glyph="›"
+                  :size="18"
+                  tone="muted"
+                  @click.stop="openPreview(item)"
+                />
               </view>
             </template>
           </view>
@@ -648,6 +700,18 @@ onShow(() => {
   height: 2px;
   background-color: var(--ld-text-soft);
   transform: rotate(45deg);
+}
+
+.search-pixel {
+  display: none;
+}
+
+.theme-paper .search-glass {
+  display: none;
+}
+
+.theme-paper .search-pixel {
+  display: block;
 }
 
 .search-bar {

@@ -6,6 +6,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelInput from '@/components/pixel/PixelInput.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useMottoStore } from '@/stores/motto';
 import type { MottoItem } from '@/stores/motto';
@@ -109,7 +110,10 @@ async function resetDefaults(): Promise<void> {
 <template>
   <view class="ld-page motto-page has-fixed-bar" :class="theme.themeClass">
     <view class="top-line">
-      <text class="back" @click="back">‹ 设置</text>
+      <view class="back" @click="back">
+        <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
+        <text class="back-text">设置</text>
+      </view>
       <text v-if="customized" class="motto-reset" @click="resetDefaults"
         >恢复默认</text
       >
@@ -125,12 +129,23 @@ async function resetDefaults(): Promise<void> {
         @click="openSheet(item)"
       >
         <text class="motto-text">{{ item.text }}</text>
-        <text class="motto-more">⋯</text>
+        <ThemeIcon
+          class="motto-more"
+          name="more"
+          glyph="⋯"
+          :size="16"
+          tone="muted"
+        />
       </view>
     </view>
 
     <view class="bottom-bar">
-      <PixelButton block @click="openCreate">＋ 添加一句</PixelButton>
+      <PixelButton block @click="openCreate">
+        <view class="add-btn-inner">
+          <ThemeIcon name="plus" glyph="＋" :size="14" tone="current" />
+          <text>添加一句</text>
+        </view>
+      </PixelButton>
     </view>
 
     <ActionSheet
@@ -164,6 +179,18 @@ async function resetDefaults(): Promise<void> {
 </template>
 
 <style scoped>
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.add-btn-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .motto-page {
   padding-bottom: 110px;
 }

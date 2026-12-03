@@ -6,6 +6,7 @@ import ActionSheet from '@/components/pixel/ActionSheet.vue';
 import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import PixelModal from '@/components/pixel/PixelModal.vue';
+import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useUiModeStore } from '@/stores/uiMode';
@@ -263,14 +264,33 @@ onShow(() => {
 <template>
   <view class="ld-page preview-page has-fixed-bar" :class="theme.themeClass">
     <view class="ld-appbar">
-      <text class="ld-appbar-back" @click="goBack">‹</text>
+      <ThemeIcon
+        class="ld-appbar-back"
+        name="arrow-left"
+        glyph="‹"
+        :size="20"
+        @click="goBack"
+      />
       <view class="ld-appbar-title preview-title-wrap">
         <text class="preview-deck">{{ deckName || '卡片预览' }}</text>
-        <text v-if="detail?.card.is_favorite" class="preview-star">★</text>
+        <ThemeIcon
+          v-if="detail?.card.is_favorite"
+          class="preview-star"
+          name="star"
+          glyph="★"
+          :size="13"
+          tone="warn"
+        />
       </view>
-      <text v-if="!builtinMode" class="ld-appbar-icon" @click="openCardMenu"
-        >⋯</text
-      >
+      <ThemeIcon
+        v-if="!builtinMode"
+        class="ld-appbar-icon"
+        name="more"
+        glyph="⋯"
+        :size="18"
+        tone="soft"
+        @click="openCardMenu"
+      />
       <view v-else class="ld-appbar-actions">
         <text class="preview-badge">内置</text>
       </view>
@@ -305,13 +325,20 @@ onShow(() => {
 
     <view v-if="detail" class="preview-bottom">
       <view class="preview-reveal" @click="revealed = !revealed">
-        <text class="preview-eye">◉</text>
+        <ThemeIcon class="preview-eye" name="eye" glyph="◉" :size="14" />
         <text>{{ revealed ? '收起答案' : '查看答案' }}</text>
       </view>
 
       <view class="preview-select-bar">
         <view class="preview-mark" :class="{ 'is-selected': isSelected }">
-          <text v-if="isSelected" class="preview-mark-check">✓</text>
+          <ThemeIcon
+            v-if="isSelected"
+            class="preview-mark-check"
+            name="check"
+            glyph="✓"
+            :size="12"
+            tone="on-accent"
+          />
         </view>
         <view
           class="preview-add"
@@ -325,7 +352,7 @@ onShow(() => {
 
     <view v-if="builtinCard" class="preview-bottom">
       <view class="preview-reveal" @click="revealed = !revealed">
-        <text class="preview-eye">◉</text>
+        <ThemeIcon class="preview-eye" name="eye" glyph="◉" :size="14" />
         <text>{{ revealed ? '收起答案' : '查看答案' }}</text>
       </view>
       <text class="builtin-status">{{
