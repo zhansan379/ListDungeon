@@ -106,6 +106,12 @@
       }
     },
     {
+      "path": "pages/profile/mottos",
+      "style": {
+        "navigationBarTitleText": "励志语句"
+      }
+    },
+    {
       "path": "pages/review/index",
       "style": {
         "navigationBarTitleText": "训练"

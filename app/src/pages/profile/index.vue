@@ -7,6 +7,7 @@ import NumberDialog from '@/components/pixel/NumberDialog.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import TabBar from '@/components/TabBar.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
+import { useMottoStore } from '@/stores/motto';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
@@ -44,6 +45,7 @@ const lastBackupText = ref('—');
 const settingsStore = useSettingsStore();
 const reviewPrefs = useReviewPrefsStore();
 const questView = useQuestViewPrefsStore();
+const motto = useMottoStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const themeOptions = THEME_OPTIONS;
@@ -144,6 +146,12 @@ function resetReviewLimit(): void {
 
 function setRetention(value: number): void {
   void settingsStore.setTargetRetention(value);
+}
+
+const mottoCount = computed(() => motto.items.length);
+
+function openMottos(): void {
+  uni.navigateTo({ url: '/pages/profile/mottos' });
 }
 
 function formatBytes(bytes: number): string {
@@ -391,7 +399,14 @@ onUnmounted(clearFocusScrollTimer);
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">任务</text>
+      <text class="ld-panel-title">冒险任务</text>
+      <view class="setting-row" @click="openMottos">
+        <text class="setting-label">励志语句</text>
+        <view class="setting-value">
+          <text class="setting-number">{{ mottoCount }} 句</text>
+          <text class="setting-chevron">›</text>
+        </view>
+      </view>
       <view
         class="setting-row"
         @click="questView.setQuadrantEnabled(!questView.quadrantEnabled)"
