@@ -2,17 +2,9 @@
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { storeToRefs } from 'pinia';
-import DragScrollLock from '@/components/DragScrollLock.vue';
-import ActionSheet from '@/components/pixel/ActionSheet.vue';
-import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
-import PixelButton from '@/components/pixel/PixelButton.vue';
-import PixelInput from '@/components/pixel/PixelInput.vue';
-import PixelModal from '@/components/pixel/PixelModal.vue';
-import { useDragReorder } from '@/composables/useDragReorder';
+import SkillManagePage from '@/components/SkillManagePage.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
-import type { DeckRow } from '@/data/rows';
 import { useSkillStore } from '@/stores/skill';
-import { confirmModal } from '@/utils/confirm';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
@@ -20,37 +12,6 @@ const skill = useSkillStore();
 const { deck, chapters, cards, loading, busy, error } = storeToRefs(skill);
 
 const deckId = ref('');
-const showChapter = ref(false);
-const chapterMode = ref<'create' | 'rename'>('create');
-const editingChapterId = ref('');
-const chapterInput = ref('');
-const showChapterSheet = ref(false);
-const sheetChapter = ref<DeckRow | null>(null);
-
-const {
-  order,
-  draggingId,
-  armed,
-  rowStyle,
-  suppressClick,
-  onTouchStart,
-  onTouchMove,
-  onTouchEnd,
-  onMouseDown,
-} = useDragReorder({
-  rowSelector: '.chapter-drag-row',
-  ids: () => chapters.value.map((chapter) => chapter.id),
-  gap: 0,
-  commit: (orderedIds) => skill.reorderChapterItems(orderedIds),
-});
-
-const displayChapters = computed<DeckRow[]>(() => {
-  if (!order.value) return chapters.value;
-  const byId = new Map(chapters.value.map((chapter) => [chapter.id, chapter]));
-  return order.value
-    .map((id) => byId.get(id))
-    .filter((chapter): chapter is DeckRow => Boolean(chapter));
-});
 
 const cardCounts = computed(() => {
   const counts = new Map<string, number>();
@@ -62,94 +23,47 @@ const cardCounts = computed(() => {
   return counts;
 });
 
-function countOf(chapter: DeckRow): number {
-  return cardCounts.value.get(chapter.id) ?? 0;
-}
+const rows = computed(() =>
+  chapters.value.map((chapter) => ({
+    id: chapter.id,
+    name: chapter.name,
+    count: cardCounts.value.get(chapter.id) ?? 0,
+  })),
+);
 
-function openCreateChapter(): void {
-  chapterMode.value = 'create';
-  editingChapterId.value = '';
-  chapterInput.value = '';
-  showChapter.value = true;
-}
+const backLabel = computed(() => `← ${deck.value?.name ?? '技能系'}`);
 
-function openRenameChapter(chapter: DeckRow): void {
-  chapterMode.value = 'rename';
-  editingChapterId.value = chapter.id;
-  chapterInput.value = chapter.name;
-  showChapter.value = true;
-}
-
-async function submitChapter(): Promise<void> {
-  const ok =
-    chapterMode.value === 'create'
-      ? await skill.addChapter(chapterInput.value)
-      : await skill.renameChapter(editingChapterId.value, chapterInput.value);
-  if (ok) {
-    showChapter.value = false;
-    chapterInput.value = '';
-  }
-}
-
-function askDeleteChapter(chapter: DeckRow): Promise<boolean> {
-  return confirmModal({
-    title: '删除章节',
-    content: `「${chapter.name}」下的卡片会回到未分组；复习历史与经验保留。`,
-    confirmText: '删除',
-  });
-}
-
-async function removeChapter(chapter: DeckRow): Promise<void> {
-  const confirmed = await askDeleteChapter(chapter);
-  if (!confirmed) return;
-  await skill.removeChapter(chapter.id);
-}
-
-function openChapterActions(chapter: DeckRow): void {
-  if (suppressClick()) return;
-  sheetChapter.value = chapter;
-  showChapterSheet.value = true;
-}
-
-const chapterActionItems: ActionSheetItem[] = [
-  { key: 'rename', label: '重命名章节' },
-  { key: 'delete', label: '删除章节', danger: true },
-];
-
-function onChapterAction(key: string): void {
-  if (key === 'rename') sheetRenameChapter();
-  else if (key === 'delete') sheetDeleteChapter();
-}
-
-function sheetRenameChapter(): void {
-  const chapter = sheetChapter.value;
-  if (!chapter) return;
-  showChapterSheet.value = false;
-  openRenameChapter(chapter);
-}
-
-function sheetDeleteChapter(): void {
-  const chapter = sheetChapter.value;
-  if (!chapter) return;
-  showChapterSheet.value = false;
-  void removeChapter(chapter);
-}
-
-function onChapterTouchStart(chapter: DeckRow, event: any): void {
-  onTouchStart(chapter.id, event);
-}
-
-function onChapterMouseDown(chapter: DeckRow, event: MouseEvent): void {
-  onMouseDown(chapter.id, event);
-}
-
-function goBack(): void {
+function back(): void {
   navigateBackOr({
     url: deckId.value
       ? `/pages/skill/study?deckId=${deckId.value}`
       : '/pages/skill/index',
     tab: !deckId.value,
   });
+}
+
+function retry(): void {
+  void skill.loadDeck(deckId.value);
+}
+
+function createEntity(name: string): Promise<boolean> {
+  return skill.addChapter(name);
+}
+
+function renameEntity(id: string, name: string): Promise<boolean> {
+  return skill.renameChapter(id, name);
+}
+
+function removeEntity(id: string): Promise<boolean> {
+  return skill.removeChapter(id);
+}
+
+function reorderEntities(orderedIds: string[]): Promise<boolean> {
+  return skill.reorderChapterItems(orderedIds);
+}
+
+function deleteMessage(name: string): string {
+  return `「${name}」下的卡片会回到未分组；复习历史与经验保留。`;
 }
 
 onLoad((options) => {
@@ -163,171 +77,31 @@ onShow(() => {
 </script>
 
 <template>
-  <view
-    class="ld-page chapters-page has-fixed-bar"
-    :class="[theme.themeClass, { 'drag-active': draggingId }]"
-  >
-    <DragScrollLock :active="armed" />
-    <view class="top-line">
-      <text class="back" @click="goBack">← {{ deck?.name ?? '技能系' }}</text>
-    </view>
-
-    <text class="ld-title">章节管理</text>
-
-    <view v-if="error" class="error-box">
-      <text class="error-text">{{ error }}</text>
-      <PixelButton variant="ghost" @click="skill.loadDeck(deckId)"
-        >重试</PixelButton
-      >
-    </view>
-
-    <view v-if="loading && chapters.length === 0" class="empty">
-      正在加载章节…
-    </view>
-
-    <view v-else-if="chapters.length === 0" class="empty">
-      还没有章节，先新增一个。
-    </view>
-
-    <view v-else class="chapter-list">
-      <view
-        v-for="chapter in displayChapters"
-        :key="chapter.id"
-        class="chapter-row chapter-drag-row"
-        :class="{ 'is-dragging': draggingId === chapter.id }"
-        :style="rowStyle(chapter.id)"
-        @click="openChapterActions(chapter)"
-        @touchstart="onChapterTouchStart(chapter, $event)"
-        @touchmove="onTouchMove($event)"
-        @touchend="onTouchEnd"
-        @touchcancel="onTouchEnd"
-        @mousedown="onChapterMouseDown(chapter, $event)"
-      >
-        <text class="chapter-grip">≡</text>
-        <view class="chapter-main">
-          <text class="chapter-name">{{ chapter.name }}</text>
-          <text class="chapter-count">{{ countOf(chapter) }} 张卡片</text>
-        </view>
-        <text class="chapter-arrow">›</text>
-      </view>
-    </view>
-
-    <view class="bottom-bar">
-      <PixelButton :disabled="!deck || loading" block @click="openCreateChapter"
-        >＋ 新增章节</PixelButton
-      >
-    </view>
-
-    <ActionSheet
-      :visible="showChapterSheet"
-      :items="chapterActionItems"
-      @select="onChapterAction"
-      @close="showChapterSheet = false"
-    />
-
-    <PixelModal
-      :visible="showChapter"
-      :title="chapterMode === 'create' ? '新增章节' : '重命名章节'"
-      @close="showChapter = false"
-    >
-      <PixelInput
-        v-model="chapterInput"
-        placeholder="章节名称，例如：第一章"
-        :maxlength="30"
-        @confirm="submitChapter"
-      />
-      <view class="modal-actions">
-        <PixelButton variant="ghost" @click="showChapter = false"
-          >取消</PixelButton
-        >
-        <PixelButton
-          :disabled="!chapterInput.trim() || busy"
-          @click="submitChapter"
-        >
-          保存
-        </PixelButton>
-      </view>
-    </PixelModal>
-  </view>
+  <SkillManagePage
+    page-class="chapters-page"
+    :theme-class="theme.themeClass"
+    :back-label="backLabel"
+    title="章节管理"
+    loading-text="正在加载章节…"
+    empty-text="还没有章节，先新增一个。"
+    create-text="＋ 新增章节"
+    entity-label="章节"
+    unit-label="张卡片"
+    create-title="新增章节"
+    rename-title="重命名章节"
+    placeholder="章节名称，例如：第一章"
+    :max-length="30"
+    :rows="rows"
+    :loading="loading"
+    :busy="busy"
+    :error="error"
+    :create-disabled="!deck"
+    :delete-message="deleteMessage"
+    :go-back="back"
+    :retry="retry"
+    :create-entity="createEntity"
+    :rename-entity="renameEntity"
+    :remove-entity="removeEntity"
+    :reorder-entities="reorderEntities"
+  />
 </template>
-
-<style scoped>
-.chapters-page {
-  padding-bottom: 110px;
-}
-
-.chapters-page .bottom-bar {
-  bottom: 0;
-  z-index: 60;
-}
-
-.chapter-list {
-  margin-top: 14px;
-}
-
-.chapter-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 10px;
-  background-color: var(--ld-panel);
-  border: var(--ld-stroke-w) solid var(--ld-stroke);
-  border-radius: var(--ld-radius);
-  box-shadow:
-    inset -2px -2px 0 var(--ld-bevel-dark),
-    inset 2px 2px 0 var(--ld-bevel-light);
-}
-
-.chapter-row + .chapter-row {
-  margin-top: 8px;
-}
-
-.chapter-drag-row {
-  cursor: grab;
-}
-
-.chapter-row.is-dragging {
-  position: relative;
-  z-index: 20;
-  cursor: grabbing;
-  box-shadow: var(--ld-drag-shadow);
-}
-
-.chapter-grip {
-  flex-shrink: 0;
-  width: 18px;
-  text-align: center;
-  font-size: var(--ld-fs-icon-sm);
-  line-height: 1;
-  color: var(--ld-muted);
-}
-
-.chapter-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.chapter-name {
-  display: block;
-  font-size: var(--ld-fs-body);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--ld-ink);
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.chapter-count {
-  display: block;
-  margin-top: 3px;
-  font-size: var(--ld-fs-micro);
-  color: var(--ld-muted);
-}
-
-.chapter-arrow {
-  flex-shrink: 0;
-  font-size: var(--ld-fs-icon-xs);
-  line-height: 1;
-  color: var(--ld-muted);
-}
-</style>
