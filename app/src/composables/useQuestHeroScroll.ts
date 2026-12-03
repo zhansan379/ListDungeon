@@ -194,7 +194,8 @@ export function useQuestHeroScroll(options: QuestHeroScrollOptions) {
     applyScroll(top);
   }
 
-  // #ifdef H5
+  // H5 原生滚动监听。函数在所有端都保留定义（App 端未注入 document 时自动跳过），
+  // 避免条件编译把函数体删掉后，setup 返回对象里仍引用这些标识符而报 ReferenceError。
   let domScrollBound = false;
   let heroVisible = false;
   let syncScrollFrame: number | null = null;
@@ -234,7 +235,6 @@ export function useQuestHeroScroll(options: QuestHeroScrollOptions) {
     document.removeEventListener('scroll', onDomScroll, true);
     domScrollBound = false;
   }
-  // #endif
 
   onMounted(() => {
     // #ifdef H5
