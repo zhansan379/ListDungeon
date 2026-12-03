@@ -27,6 +27,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   showList: [];
+  history: [];
   assign: [quadrant: Quadrant];
   /** 任务操作交给页面根节点，避免固定在页面内被底栏盖住 */
   menu: [task: TaskListItem];
@@ -40,6 +41,16 @@ const { openTasks, busy } = storeToRefs(quest);
 const instance = getCurrentInstance();
 
 const focusedQuadrant = ref<Quadrant | null>(null);
+
+/**
+ * 拖拽落点先本地生效，等 setQuadrant 写完库再交回 store。
+ * App 端 SQLite 是异步桥调用，刷新前会有一两百毫秒的窗口，
+ * 若直接等 store，任务会先以原样回到旧象限闪一下再跳过去。
+ */
+const pendingQuadrants = ref<
+  Record<string, { quadrant: Quadrant; token: number }>
+>({});
+let pendingSeq = 0;
 
 const dragTask = ref<TaskListItem | null>(null);
 const dragFrom = ref<Quadrant | null>(null);
@@ -61,6 +72,11 @@ function compareDue(a: TaskListItem, b: TaskListItem): number {
 /** 只展示已开始（逾期、今天、无日期）的未完成任务；未来任务留在列表的未来区。 */
 const groups = computed(() => {
   const sorted = [...openTasks.value]
+    .map((task) => {
+      const pending = pendingQuadrants.value[task.id];
+      if (!pending || pending.quadrant === task.quadrant) return task;
+      return { ...task, quadrant: pending.quadrant };
+    })
     .filter((task) => {
       if (props.activeTags.length === 0) return true;
       const tags = parseTaskTags(task.tags);
@@ -251,7 +267,20 @@ function finishDrag(): void {
   resetDrag();
   if (!shouldMove || !task || !target) return;
 
-  void quest.setQuadrant(task.id, target);
+  // 先本地换象限，避免等数据库刷新期间任务在原位闪一下。
+  const token = ++pendingSeq;
+  pendingQuadrants.value = {
+    ...pendingQuadrants.value,
+    [task.id]: { quadrant: target, token },
+  };
+  void quest.setQuadrant(task.id, target).finally(() => {
+    const current = pendingQuadrants.value[task.id];
+    // 期间又拖了一次：让最新一次负责收尾。
+    if (!current || current.token !== token) return;
+    const next = { ...pendingQuadrants.value };
+    delete next[task.id];
+    pendingQuadrants.value = next;
+  });
 }
 
 function onTaskClick(task: TaskListItem): void {
@@ -359,11 +388,20 @@ function openAssignSheet(quadrant: Quadrant): void {
 
     <view class="quadrant-head">
       <text class="quadrant-head-title">四象限</text>
-      <view class="quadrant-list-toggle" @click="emit('showList')">
-        <view class="list-icon">
-          <view v-for="n in 3" :key="n" class="list-row">
-            <view class="list-dot" />
-            <view class="list-line" />
+      <view class="quadrant-head-actions">
+        <view class="quadrant-history-entry" @click="emit('history')">
+          <view class="history-entry-icon">
+            <view class="history-entry-ring is-left" />
+            <view class="history-entry-ring is-right" />
+            <view class="history-entry-rule" />
+          </view>
+        </view>
+        <view class="quadrant-list-toggle" @click="emit('showList')">
+          <view class="list-icon">
+            <view v-for="n in 3" :key="n" class="list-row">
+              <view class="list-dot" />
+              <view class="list-line" />
+            </view>
           </view>
         </view>
       </view>
@@ -485,6 +523,56 @@ function openAssignSheet(quadrant: Quadrant): void {
   width: 24px;
   height: 24px;
   color: var(--ld-accent);
+}
+
+.quadrant-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 与首页「待完成」标题栏同款日历图标：进入已完成任务档案 */
+.quadrant-history-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ld-accent);
+}
+
+.history-entry-icon {
+  position: relative;
+  width: 15px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.history-entry-ring {
+  position: absolute;
+  top: -3px;
+  width: 1.5px;
+  height: 4px;
+  background-color: currentColor;
+  border-radius: 1px;
+}
+
+.history-entry-ring.is-left {
+  left: 3px;
+}
+
+.history-entry-ring.is-right {
+  right: 3px;
+}
+
+.history-entry-rule {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background-color: currentColor;
 }
 
 .list-icon {

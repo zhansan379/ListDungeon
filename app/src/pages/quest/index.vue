@@ -480,6 +480,7 @@ onHide(() => {
           @assign="assignQuadrant = $event"
           @menu="openTaskActions"
           @show-list="quadrantView = false"
+          @history="openHistory"
         />
 
         <template v-else>
