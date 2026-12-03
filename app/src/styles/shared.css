@@ -326,6 +326,31 @@
   flex: 1;
 }
 
+.chart-block {
+  margin-top: 18px;
+}
+
+.chart-block:first-child {
+  margin-top: 16px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.chart-title {
+  font-size: var(--ld-fs-body-sm);
+  font-weight: 700;
+  color: var(--ld-ink);
+}
+
+.chart-hint {
+  font-size: var(--ld-fs-micro);
+  color: var(--ld-muted);
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
