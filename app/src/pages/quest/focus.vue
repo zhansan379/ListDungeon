@@ -14,6 +14,7 @@ import {
   formatClock,
   formatCountdown,
   formatFocusDuration,
+  shortenTitle,
   type FocusMode,
 } from '@/domain/focus';
 import { confirmModal } from '@/utils/confirm';
@@ -22,14 +23,31 @@ import { messageOf } from '@/utils/error';
 const theme = usePageTheme();
 const focus = useFocusStore();
 const mottoStore = useMottoStore();
-const { active, running, elapsedMs, remainingMs, lastResult } =
-  storeToRefs(focus);
+const {
+  active,
+  running,
+  phase,
+  isFlow,
+  elapsedMs,
+  remainingMs,
+  overtimeMs,
+  suggestedBreak,
+  soundOn,
+  lastResult,
+  lastBreak,
+} = storeToRefs(focus);
 
 const setupVisible = ref(false);
 const taskDone = ref(false);
 
-const view = computed<'running' | 'done' | 'empty'>(() => {
-  if (active.value) return 'running';
+const view = computed<
+  'work' | 'flow' | 'break' | 'done' | 'breakDone' | 'empty'
+>(() => {
+  if (active.value) {
+    if (phase.value === 'break') return 'break';
+    return isFlow.value ? 'flow' : 'work';
+  }
+  if (lastBreak.value) return 'breakDone';
   if (lastResult.value) return 'done';
   return 'empty';
 });
@@ -39,22 +57,35 @@ const motto = computed(() => mottoStore.text);
 const scene = computed(() =>
   active.value
     ? focusSceneFor(active.value.id)
-    : (lastResult.value?.scene ?? focusSceneFor(motto.value)),
+    : (lastBreak.value?.scene ??
+      lastResult.value?.scene ??
+      focusSceneFor(motto.value)),
 );
 
-const modeLabel = computed(() =>
-  active.value?.mode === 'countdown' ? '倒计时' : '正向计时',
-);
+const modeLabel = computed(() => {
+  if (!active.value) {
+    if (lastBreak.value) return '休息结束';
+    if (lastResult.value) return '专注结束';
+    return '专注';
+  }
+  if (phase.value === 'break') return '休息';
+  if (isFlow.value) return '心流模式';
+  return active.value.mode === 'countdown' ? '倒计时' : '正向计时';
+});
 
-const displayText = computed(() =>
-  active.value?.mode === 'countdown'
-    ? formatCountdown(remainingMs.value)
-    : formatClock(elapsedMs.value),
-);
+const displayText = computed(() => {
+  if (isFlow.value) return formatClock(overtimeMs.value);
+  if (active.value?.mode === 'countdown') {
+    return formatCountdown(remainingMs.value);
+  }
+  if (view.value === 'break') return formatCountdown(remainingMs.value);
+  return formatClock(elapsedMs.value);
+});
 
 const ringPercent = computed(() => {
   const timer = active.value;
   if (!timer) return 0;
+  if (isFlow.value) return 100;
   if (timer.mode === 'countdown') {
     if (timer.plannedMs <= 0) return 0;
     return Math.min(
@@ -79,17 +110,48 @@ const ringStyle = computed(() => {
 
 const statusText = computed(() => {
   if (!active.value) return '';
-  return running.value ? '进行中' : '已暂停';
+  if (!running.value) return '已暂停';
+  if (phase.value === 'break') return '休息中';
+  if (isFlow.value) return '心流中';
+  return '进行中';
 });
 
-const currentTitle = computed(
-  () => active.value?.taskTitle || lastResult.value?.taskTitle || '专注',
+const metaText = computed(() => {
+  if (view.value === 'flow') {
+    return `本轮已专注 ${formatFocusDuration(elapsedMs.value)} · 心流 ${formatClock(overtimeMs.value)}`;
+  }
+  if (view.value === 'break') {
+    return `本次休息 ${formatFocusDuration(active.value?.plannedMs ?? 0)}`;
+  }
+  return '';
+});
+
+const currentTitle = computed(() =>
+  shortenTitle(
+    active.value?.taskTitle ||
+      lastBreak.value?.taskTitle ||
+      lastResult.value?.taskTitle ||
+      '专注',
+    14,
+  ),
+);
+
+const breakOfferText = computed(() =>
+  formatFocusDuration(suggestedBreak.value),
+);
+
+const resultBreakText = computed(() =>
+  formatFocusDuration(
+    lastResult.value?.suggestedBreakMs || suggestedBreak.value,
+  ),
 );
 
 async function prepare(): Promise<void> {
   await focus.init();
   focus.syncNow();
-  if (!active.value && !lastResult.value) setupVisible.value = true;
+  if (!active.value && !lastResult.value && !lastBreak.value) {
+    setupVisible.value = true;
+  }
   taskDone.value = false;
   syncKeepScreen();
 }
@@ -132,13 +194,31 @@ function togglePause(): void {
 
 async function askStop(): Promise<void> {
   if (!active.value) return;
+  const overtime =
+    overtimeMs.value > 0 ? `（其中心流 ${formatClock(overtimeMs.value)}）` : '';
   const confirmed = await confirmModal({
     title: '结束专注',
-    content: `本轮已专注 ${formatFocusDuration(elapsedMs.value)}，结束后会记录时长，确定结束吗？`,
+    content: `本轮已专注 ${formatFocusDuration(elapsedMs.value)}${overtime}，结束后会记录时长，确定结束吗？`,
     confirmText: '结束',
   });
   if (!confirmed) return;
-  await focus.finish(false);
+  await focus.finishWork('manual');
+}
+
+async function askEndBreak(): Promise<void> {
+  if (!active.value) return;
+  const confirmed = await confirmModal({
+    title: '结束休息',
+    content: `本次已休息 ${formatFocusDuration(elapsedMs.value)}，确定提前结束吗？`,
+    confirmText: '结束休息',
+  });
+  if (!confirmed) return;
+  await focus.skipBreak();
+}
+
+async function takeBreak(): Promise<void> {
+  const ok = await focus.startBreak();
+  if (!ok) uni.showToast({ title: '现在还不能开始休息', icon: 'none' });
 }
 
 function again(): void {
@@ -149,12 +229,12 @@ async function startAgain(payload: {
   mode: FocusMode;
   minutes: number;
 }): Promise<void> {
-  const info = lastResult.value;
+  const context = lastResult.value ?? lastBreak.value;
   const plannedMs = payload.mode === 'countdown' ? payload.minutes * 60_000 : 0;
   const started = await focus.start({
-    taskId: info?.taskId ?? null,
-    taskTitle: info?.taskTitle || '专注',
-    tags: info?.tags ?? [],
+    taskId: context?.taskId ?? null,
+    taskTitle: context?.taskTitle || '专注',
+    tags: context?.tags ?? [],
     mode: payload.mode,
     plannedMs,
   });
@@ -164,6 +244,14 @@ async function startAgain(payload: {
   } else {
     uni.showToast({ title: '已有进行中的专注', icon: 'none' });
   }
+}
+
+function toggleSound(): void {
+  const enabled = focus.toggleSound();
+  uni.showToast({
+    title: enabled ? '专注声音已开启' : '专注声音已关闭',
+    icon: 'none',
+  });
 }
 
 function goBack(): void {
@@ -205,8 +293,10 @@ async function completeNow(): Promise<void> {
     <view class="focus-content">
       <view class="focus-top">
         <view class="focus-topbar">
-          <text v-if="active" class="focus-mode">{{ modeLabel }}</text>
-          <text v-else class="focus-mode">专注</text>
+          <text v-if="view === 'flow'" class="focus-mode focus-mode-flow"
+            >心流</text
+          >
+          <text v-else class="focus-mode">{{ modeLabel }}</text>
         </view>
 
         <view class="focus-quote">
@@ -215,18 +305,36 @@ async function completeNow(): Promise<void> {
         </view>
       </view>
 
-      <template v-if="view === 'running'">
+      <template v-if="view === 'work' || view === 'flow' || view === 'break'">
         <view class="focus-body">
           <view class="focus-ring-wrap">
-            <view class="focus-ring" :style="ringStyle" />
-            <text class="focus-time">{{ displayText }}</text>
+            <view
+              class="focus-ring"
+              :class="{ 'is-flow': view === 'flow' }"
+              :style="ringStyle"
+            />
+            <view class="focus-time-wrap">
+              <text class="focus-time">{{ displayText }}</text>
+              <text v-if="view === 'flow'" class="focus-flow-label">心流</text>
+            </view>
           </view>
 
           <text class="focus-task">{{ currentTitle }}</text>
           <text class="focus-status">{{ statusText }}</text>
+          <text v-if="metaText" class="focus-meta">{{ metaText }}</text>
         </view>
 
         <view class="focus-bottom">
+          <view
+            v-if="view === 'flow' && suggestedBreak > 0"
+            class="focus-break-offer"
+            @click="takeBreak"
+          >
+            <text class="focus-break-offer-text"
+              >休息 {{ breakOfferText }}</text
+            >
+          </view>
+
           <view class="focus-actions">
             <view class="focus-btn" @click="togglePause">
               <view v-if="running" class="focus-pause-icon">
@@ -235,8 +343,23 @@ async function completeNow(): Promise<void> {
               </view>
               <view v-else class="focus-play-icon" />
             </view>
-            <view class="focus-btn" @click="askStop">
+            <view
+              class="focus-btn"
+              @click="view === 'break' ? askEndBreak() : askStop()"
+            >
               <view class="focus-stop-icon" />
+            </view>
+            <view
+              class="focus-btn"
+              :class="{ 'is-off': !soundOn }"
+              @click="toggleSound"
+            >
+              <view class="focus-eq-icon">
+                <view class="focus-eq-bar is-1" />
+                <view class="focus-eq-bar is-2" />
+                <view class="focus-eq-bar is-3" />
+                <view class="focus-eq-bar is-4" />
+              </view>
             </view>
           </view>
           <view class="focus-down" @click="goBack">
@@ -251,6 +374,13 @@ async function completeNow(): Promise<void> {
           <text class="focus-result-time">{{
             formatFocusDuration(lastResult?.durationMs ?? 0)
           }}</text>
+          <text
+            v-if="(lastResult?.overtimeMs ?? 0) > 0"
+            class="focus-result-overtime"
+            >其中心流 +{{
+              formatFocusDuration(lastResult?.overtimeMs ?? 0)
+            }}</text
+          >
           <text v-if="(lastResult?.xp ?? 0) > 0" class="focus-result-xp"
             >+{{ lastResult?.xp }} XP</text
           >
@@ -264,7 +394,18 @@ async function completeNow(): Promise<void> {
         </view>
 
         <view class="focus-bottom focus-result-actions">
-          <view class="focus-action is-primary" @click="again">再来一轮</view>
+          <view
+            v-if="suggestedBreak > 0"
+            class="focus-action is-primary"
+            @click="takeBreak"
+            >休息 {{ resultBreakText }}</view
+          >
+          <view
+            class="focus-action"
+            :class="{ 'is-primary': suggestedBreak <= 0 }"
+            @click="again"
+            >再来一轮</view
+          >
           <view
             v-if="lastResult?.taskId && !taskDone"
             class="focus-action"
@@ -274,6 +415,26 @@ async function completeNow(): Promise<void> {
           <view v-else-if="taskDone" class="focus-action is-disabled"
             >任务已完成</view
           >
+          <view class="focus-action" @click="goBack">回到冒险任务</view>
+        </view>
+      </template>
+
+      <template v-else-if="view === 'breakDone'">
+        <view class="focus-body focus-result-body">
+          <text class="focus-result-label">休息结束</text>
+          <text class="focus-result-time">{{
+            formatFocusDuration(lastBreak?.durationMs ?? 0)
+          }}</text>
+          <text class="focus-result-note">{{
+            lastBreak?.completed ? '休息完成，回来继续吧' : '提前结束了休息'
+          }}</text>
+          <text class="focus-task focus-result-task">{{
+            lastBreak?.taskTitle
+          }}</text>
+        </view>
+
+        <view class="focus-bottom focus-result-actions">
+          <view class="focus-action is-primary" @click="again">继续专注</view>
           <view class="focus-action" @click="goBack">回到冒险任务</view>
         </view>
       </template>
@@ -372,6 +533,12 @@ async function completeNow(): Promise<void> {
   -webkit-backdrop-filter: blur(8px);
 }
 
+.focus-mode-flow {
+  color: #151a24;
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
 .focus-quote {
   max-width: 88%;
   margin-top: 30px;
@@ -438,13 +605,26 @@ async function completeNow(): Promise<void> {
   opacity: 0.55;
 }
 
-.focus-time {
+.focus-time-wrap {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.focus-time {
   font-size: var(--ld-fs-timer);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
   color: #ffffff;
+}
+
+.focus-flow-label {
+  margin-top: 2px;
+  font-size: var(--ld-fs-micro);
+  letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .focus-task {
@@ -458,7 +638,7 @@ async function completeNow(): Promise<void> {
   color: #ffffff;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
 
 .focus-status {
@@ -468,6 +648,12 @@ async function completeNow(): Promise<void> {
   color: rgba(255, 255, 255, 0.7);
 }
 
+.focus-meta {
+  margin-top: 6px;
+  font-size: var(--ld-fs-note);
+  color: rgba(255, 255, 255, 0.62);
+}
+
 .focus-bottom {
   display: flex;
   flex-direction: column;
@@ -475,9 +661,27 @@ async function completeNow(): Promise<void> {
   padding-top: 14px;
 }
 
+.focus-break-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-bottom: 18px;
+  padding: 0 22px;
+  color: #151a24;
+  background-color: #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(8, 12, 20, 0.22);
+}
+
+.focus-break-offer-text {
+  font-size: var(--ld-fs-body);
+  font-weight: 600;
+}
+
 .focus-actions {
   display: flex;
-  gap: 26px;
+  gap: 22px;
   align-items: center;
   justify-content: center;
 }
@@ -497,6 +701,10 @@ async function completeNow(): Promise<void> {
 
 .focus-btn:active {
   background-color: rgba(16, 20, 30, 0.5);
+}
+
+.focus-btn.is-off {
+  opacity: 0.45;
 }
 
 .focus-pause-icon {
@@ -525,6 +733,36 @@ async function completeNow(): Promise<void> {
   height: 17px;
   background-color: #ffffff;
   border-radius: 2px;
+}
+
+.focus-eq-icon {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+}
+
+.focus-eq-bar {
+  width: 3px;
+  background-color: #ffffff;
+  border-radius: 2px;
+}
+
+.focus-eq-bar.is-1 {
+  height: 8px;
+}
+
+.focus-eq-bar.is-2 {
+  height: 18px;
+}
+
+.focus-eq-bar.is-3 {
+  height: 12px;
+}
+
+.focus-eq-bar.is-4 {
+  height: 16px;
 }
 
 .focus-down {
@@ -560,6 +798,13 @@ async function completeNow(): Promise<void> {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
+}
+
+.focus-result-overtime {
+  margin-top: 6px;
+  font-size: var(--ld-fs-note);
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .focus-result-xp {
@@ -637,7 +882,7 @@ async function completeNow(): Promise<void> {
   }
 }
 
-@media (max-height: 720px) {
+@media (max-height: 760px) {
   .focus-quote {
     margin-top: 16px;
   }

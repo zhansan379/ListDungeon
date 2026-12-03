@@ -11,6 +11,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
 import io.dcloud.uts.UTSAndroid
 
 object NotificationScheduler {
@@ -283,32 +286,76 @@ object NotificationScheduler {
 
     builder
       .setSmallIcon(if (appIcon != 0) appIcon else android.R.drawable.ic_dialog_info)
-      .setContentTitle(title)
-      .setContentText(body)
       .setContentIntent(contentIntent)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setAutoCancel(false)
+      .setShowWhen(false)
       .setCategory(Notification.CATEGORY_STOPWATCH)
 
-    if (mode == "paused") {
-      builder.setShowWhen(false)
-    } else {
-      val whenAt = timestamp.toDouble().toLong()
-      builder.setWhen(whenAt)
-      builder.setShowWhen(true)
-      builder.setUsesChronometer(true)
-      if (Build.VERSION.SDK_INT >= 24) {
-        builder.setChronometerCountDown(mode == "countdown")
+    // 自定义布局：把系统 Chronometer 放在标题/说明下面，形成独立的大号倒计时。
+    // 资源在 UTS 插件 res/layout 中，运行时用 getIdentifier 取 ID。
+    val layoutId = ctx.resources.getIdentifier(
+      "notification_focus_timer",
+      "layout",
+      ctx.packageName,
+    )
+    if (layoutId != 0 && Build.VERSION.SDK_INT >= 24) {
+      val views = RemoteViews(ctx.packageName, layoutId)
+      val titleId = ctx.resources.getIdentifier("focus_title", "id", ctx.packageName)
+      val chronoId = ctx.resources.getIdentifier("focus_chronometer", "id", ctx.packageName)
+      val staticId = ctx.resources.getIdentifier("focus_static", "id", ctx.packageName)
+
+      if (titleId != 0) views.setTextViewText(titleId, title)
+
+      if (mode == "paused") {
+        if (chronoId != 0) views.setViewVisibility(chronoId, View.GONE)
+        if (staticId != 0) {
+          views.setViewVisibility(staticId, View.VISIBLE)
+          views.setTextViewText(staticId, body)
+        }
+      } else {
+        if (staticId != 0) views.setViewVisibility(staticId, View.GONE)
+        if (chronoId != 0) {
+          val nowWall = System.currentTimeMillis()
+          val nowElapsed = SystemClock.elapsedRealtime()
+          val delta = timestamp.toDouble().toLong() - nowWall
+          views.setChronometer(chronoId, nowElapsed + delta, null, true)
+          if (Build.VERSION.SDK_INT >= 24) {
+            views.setChronometerCountDown(chronoId, mode == "countdown")
+          }
+        }
       }
-    }
-    if (Build.VERSION.SDK_INT >= 26) {
-      builder.setSilent(true)
+
+      builder.setCustomContentView(views)
+      if (Build.VERSION.SDK_INT >= 24) {
+        builder.setCustomBigContentView(views)
+        builder.setStyle(Notification.DecoratedCustomViewStyle())
+      }
+    } else {
+      // 资源没有打包进来时退回标准通知，至少保留可用性
+      builder.setContentTitle(title)
+      builder.setContentText(body)
+      if (mode == "paused") {
+        builder.setShowWhen(false)
+      } else {
+        val whenAt = timestamp.toDouble().toLong()
+        builder.setWhen(whenAt)
+        builder.setShowWhen(true)
+        builder.setUsesChronometer(true)
+        if (Build.VERSION.SDK_INT >= 24) {
+          builder.setChronometerCountDown(mode == "countdown")
+        }
+      }
     }
 
     val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     try {
-      manager.notify(requestCode(id), builder.build())
+      val notification = builder.build()
+      notification.flags = notification.flags or
+        Notification.FLAG_NO_CLEAR or
+        Notification.FLAG_ONGOING_EVENT
+      manager.notify(requestCode(id), notification)
     } catch (_: Exception) {
       // 通知权限被拒绝时忽略，计时本身仍然可用
     }
@@ -365,7 +412,7 @@ class ReminderReceiver : BroadcastReceiver() {
     val taskId = intent.getStringExtra("taskId") ?: ""
 
     NotificationScheduler.show(context, id, title, body, taskId)
-    if (id.startsWith("focus-")) {
+    if (id.startsWith("focus-break-") || id.startsWith("focus-end-")) {
       NotificationScheduler.cancelLiveTimer(context)
     }
     context.getSharedPreferences("listdungeon_reminders", Context.MODE_PRIVATE)

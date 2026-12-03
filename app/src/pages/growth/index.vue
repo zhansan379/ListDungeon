@@ -119,6 +119,20 @@ const focusTotalText = computed(() =>
   formatFocusDuration(focusData.value?.stats.totalMs ?? 0),
 );
 
+const focusOvertimeText = computed(() =>
+  formatFocusDuration(focusData.value?.stats.overtimeMs ?? 0),
+);
+
+const focusBreakText = computed(() =>
+  formatFocusDuration(focusData.value?.breakMs ?? 0),
+);
+
+const hasFocusOvertime = computed(
+  () => (focusData.value?.stats.overtimeMs ?? 0) > 0,
+);
+
+const hasFocusBreak = computed(() => (focusData.value?.breakMs ?? 0) > 0);
+
 const focusRangeLabel = computed(() => {
   const range = focusData.value?.range;
   if (!range) return '';
@@ -145,6 +159,7 @@ const focusSlices = computed(() => {
     key: slice.key,
     label: slice.label,
     ms: slice.ms,
+    overtimeMs: slice.overtimeMs,
     count: slice.count,
     color: FOCUS_COLORS[index % FOCUS_COLORS.length] ?? FOCUS_COLORS[0],
     percent: (slice.ms / stats.totalMs) * 100,
@@ -399,6 +414,23 @@ onShow(() => {
           </view>
 
           <template v-else>
+            <view class="focus-summary">
+              <view class="focus-summary-item">
+                <text class="focus-summary-value">{{ focusTotalText }}</text>
+                <text class="focus-summary-label">专注</text>
+              </view>
+              <view v-if="hasFocusOvertime" class="focus-summary-item">
+                <text class="focus-summary-value focus-summary-flow"
+                  >+{{ focusOvertimeText }}</text
+                >
+                <text class="focus-summary-label">心流</text>
+              </view>
+              <view v-if="hasFocusBreak" class="focus-summary-item">
+                <text class="focus-summary-value">{{ focusBreakText }}</text>
+                <text class="focus-summary-label">休息</text>
+              </view>
+            </view>
+
             <view class="chart-block">
               <view class="chart-head">
                 <text class="chart-title">专注分布</text>
@@ -583,7 +615,7 @@ onShow(() => {
 }
 
 .chart-block:first-child {
-  margin-top: 0;
+  margin-top: 16px;
 }
 
 .chart-head {
@@ -696,6 +728,34 @@ onShow(() => {
 
 .focus-custom-sep {
   font-size: var(--ld-fs-note);
+  color: var(--ld-muted);
+}
+
+.focus-summary {
+  display: flex;
+  gap: 22px;
+  margin-top: 14px;
+}
+
+.focus-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.focus-summary-value {
+  font-size: var(--ld-fs-section);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ld-ink);
+}
+
+.focus-summary-flow {
+  color: var(--ld-accent);
+}
+
+.focus-summary-label {
+  font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
 }
 

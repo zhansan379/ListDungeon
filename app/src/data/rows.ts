@@ -169,6 +169,29 @@ export interface FocusSessionRow {
   local_date: string;
   tz: string;
   completed: number;
+  /** 计划时间之外继续工作的部分 */
+  overtime_ms: number;
+  /** 结束时会话给出的休息建议 */
+  suggested_break_ms: number;
+  created_at: number;
+  updated_at: number;
+  updated_by: string;
+  deleted_at: number | null;
+  rev: number;
+}
+
+export interface FocusBreakRow {
+  id: string;
+  task_id: string | null;
+  task_title: string;
+  suggested_ms: number;
+  planned_ms: number;
+  actual_ms: number;
+  started_at: number;
+  ended_at: number;
+  local_date: string;
+  tz: string;
+  completed: number;
   created_at: number;
   updated_at: number;
   updated_by: string;

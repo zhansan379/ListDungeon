@@ -6,19 +6,17 @@ import {
 } from '@/uni_modules/listdungeon-notify';
 // #endif
 
-interface ScheduledFocusNotification {
+import { shortenTitle } from '@/domain/focus';
+
+interface ScheduledNotification {
   at: number;
   cancel: () => void;
 }
 
-const scheduled = new Map<string, ScheduledFocusNotification>();
+const scheduled = new Map<string, ScheduledNotification>();
 
-/** 同一时间只有一个进行中的专注，常驻通知固定 id，方便开始/暂停/结束就地更新 */
+/** 同一时间只有一个进行中的专注/休息，常驻通知固定 id，方便就地更新 */
 const LIVE_ID = 'focus-live';
-
-function notificationId(timerId: string): string {
-  return `focus-${timerId}`;
-}
 
 function isAppRuntime(): boolean {
   return Boolean((globalThis as { plus?: unknown }).plus);
@@ -91,17 +89,15 @@ export function cancelFocusLive(): void {
   cancelNative(LIVE_ID);
 }
 
-/**
- * 倒计时结束通知：只在用户离开计时页/切后台时帮忙提醒。
- * 与任务提醒共用原生插件，但使用独立 id，不会互相取消。
- */
-export function scheduleFocusEnd(
+function scheduleEnd(
+  kind: 'rest' | 'break',
   timerId: string,
   at: number,
   title: string,
+  body: string,
 ): void {
-  cancelFocusEnd(timerId);
-  const id = notificationId(timerId);
+  const id = `focus-${kind}-${timerId}`;
+  cancelScheduled(id);
   const delay = at - Date.now();
   if (delay <= 0) return;
 
@@ -110,13 +106,13 @@ export function scheduleFocusEnd(
     try {
       nativeSchedule({
         id,
-        title: '专注完成',
-        body: `《${title.slice(0, 40)}》这一轮结束了`,
+        title,
+        body,
         timestamp: at,
         taskId: '',
         fail: () => undefined,
       });
-      scheduled.set(timerId, { at, cancel: () => cancelNative(id) });
+      scheduled.set(id, { at, cancel: () => cancelNative(id) });
     } catch {
       // 插件缺失时静默降级
     }
@@ -133,25 +129,57 @@ export function scheduleFocusEnd(
   if (delay > 2_147_483_647) return;
 
   const handle = setTimeout(() => {
-    scheduled.delete(timerId);
+    scheduled.delete(id);
     try {
-      new Notification('专注完成', {
-        body: `《${title.slice(0, 40)}》这一轮结束了`,
-        tag: id,
-      });
+      new Notification(title, { body, tag: id });
     } catch {
       // 页面隐藏时浏览器可能拒绝
     }
   }, delay);
-  scheduled.set(timerId, {
-    at,
-    cancel: () => clearTimeout(handle),
-  });
+  scheduled.set(id, { at, cancel: () => clearTimeout(handle) });
 }
 
-export function cancelFocusEnd(timerId: string): void {
-  const entry = scheduled.get(timerId);
+function cancelScheduled(id: string): void {
+  const entry = scheduled.get(id);
   if (!entry) return;
   entry.cancel();
-  scheduled.delete(timerId);
+  scheduled.delete(id);
+}
+
+/** 25 分钟到点的「可以休息了」提醒；不会撤掉常驻计时卡 */
+export function scheduleRestReminder(
+  timerId: string,
+  at: number,
+  taskTitle: string,
+): void {
+  scheduleEnd(
+    'rest',
+    timerId,
+    at,
+    '可以休息了',
+    `《${shortenTitle(taskTitle, 14)}》已经专注了一段时间，继续或休息都可以`,
+  );
+}
+
+export function cancelRestReminder(timerId: string): void {
+  cancelScheduled(`focus-rest-${timerId}`);
+}
+
+/** 休息结束提醒；到点后由原生 receiver 顺手撤掉「休息中」常驻卡 */
+export function scheduleBreakEnd(
+  timerId: string,
+  at: number,
+  taskTitle: string,
+): void {
+  scheduleEnd(
+    'break',
+    timerId,
+    at,
+    '休息结束',
+    `《${shortenTitle(taskTitle, 14)}》休息结束了，回来继续吧`,
+  );
+}
+
+export function cancelBreakEnd(timerId: string): void {
+  cancelScheduled(`focus-break-${timerId}`);
 }

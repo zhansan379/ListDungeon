@@ -44,6 +44,7 @@ function parseActive(raw: string | null | undefined): ActiveFocusTimer | null {
     }
     return {
       id: value.id,
+      phase: value.phase === 'break' ? 'break' : 'work',
       taskId: typeof value.taskId === 'string' ? value.taskId : null,
       taskTitle: value.taskTitle,
       tags: Array.isArray(value.tags)
@@ -56,6 +57,9 @@ function parseActive(raw: string | null | undefined): ActiveFocusTimer | null {
       segmentStart: isFiniteNumber(value.segmentStart)
         ? value.segmentStart
         : null,
+      sourceFocusMs: isFiniteNumber(value.sourceFocusMs)
+        ? value.sourceFocusMs
+        : undefined,
     };
   } catch {
     return null;
@@ -95,6 +99,9 @@ export async function writeActiveFocus(
 export interface FocusStatsSnapshot {
   range: ReturnType<typeof focusRange>;
   stats: FocusStats;
+  /** 同一范围内实际休息时长 */
+  breakMs: number;
+  breakCount: number;
 }
 
 function toSessionLike(row: FocusSessionRow): FocusSessionLike {
@@ -120,6 +127,7 @@ function toSessionLike(row: FocusSessionRow): FocusSessionLike {
     taskId: row.task_id,
     taskTitle: row.task_title,
     durationMs: Number(row.duration_ms) || 0,
+    overtimeMs: Number(row.overtime_ms) || 0,
     startedAt: Number(row.started_at),
     segments,
   };
@@ -155,9 +163,18 @@ export async function readFocusStats(
        ORDER BY started_at ASC`,
       [fromEpoch, toExclusive],
     );
+    const breaks = await tx.get<{ total: number | null; n: number }>(
+      `SELECT COALESCE(SUM(actual_ms), 0) AS total, COUNT(*) AS n
+       FROM focus_break
+       WHERE deleted_at IS NULL
+         AND started_at >= ? AND started_at < ?`,
+      [fromEpoch, toExclusive],
+    );
     return {
       range,
       stats: buildFocusStats(rows.map(toSessionLike), options.tz),
+      breakMs: Number(breaks?.total ?? 0),
+      breakCount: Number(breaks?.n ?? 0),
     };
   });
 }

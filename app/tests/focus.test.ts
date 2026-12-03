@@ -5,8 +5,12 @@ import {
   focusXpForDuration,
   formatFocusDuration,
   splitFocusHours,
+  suggestBreakMs,
 } from '../src/domain/focus';
-import { recordFocusSession } from '../src/data/commands/focusCommands';
+import {
+  recordFocusBreak,
+  recordFocusSession,
+} from '../src/data/commands/focusCommands';
 import { readFocusStats } from '../src/data/services/focusService';
 import { exportBundle, importBundle } from '../src/data/transfer/exportImport';
 import { readTodaySummary } from '../src/data/services/statsService';
@@ -61,6 +65,7 @@ describe('focus domain', () => {
       taskId: `t${index}`,
       taskTitle: `任务 ${index}`,
       durationMs: (index + 1) * MINUTE,
+      overtimeMs: 0,
       startedAt: T0 + index * MINUTE,
       segments: [
         { start: T0 + index * MINUTE, end: T0 + (index + 1) * MINUTE },
@@ -83,6 +88,7 @@ describe('focus domain', () => {
           taskId: 'task-mon-1',
           taskTitle: '背单词',
           durationMs: 10 * MINUTE,
+          overtimeMs: 0,
           startedAt: T0,
           segments: [{ start: T0, end: T0 + 10 * MINUTE }],
         },
@@ -91,6 +97,7 @@ describe('focus domain', () => {
           taskId: 'task-tue-2',
           taskTitle: '背单词',
           durationMs: 20 * MINUTE,
+          overtimeMs: 0,
           startedAt: T0 + 1440 * MINUTE,
           segments: [{ start: T0 + 1440 * MINUTE, end: T0 + 1460 * MINUTE }],
         },
@@ -112,6 +119,14 @@ describe('focus domain', () => {
     expect(formatFocusDuration(12 * MINUTE)).toBe('12 分钟');
     expect(formatFocusDuration(125 * MINUTE)).toBe('2 小时 5 分');
     expect(formatFocusDuration(120 * MINUTE)).toBe('2 小时');
+  });
+
+  it('suggests a proportional break between 5 and 30 minutes', () => {
+    expect(suggestBreakMs(4 * MINUTE)).toBe(5 * MINUTE);
+    expect(suggestBreakMs(30 * MINUTE)).toBe(6 * MINUTE);
+    expect(suggestBreakMs(50 * MINUTE)).toBe(10 * MINUTE);
+    expect(suggestBreakMs(90 * MINUTE)).toBe(18 * MINUTE);
+    expect(suggestBreakMs(4 * 60 * MINUTE)).toBe(30 * MINUTE);
   });
 });
 
@@ -262,5 +277,58 @@ describe('focus sessions', () => {
       totalMs: 90 * MINUTE,
       sessionCount: 2,
     });
+  });
+
+  it('counts overtime and records a proportional break separately', async () => {
+    const { db } = await openTestDb();
+    await recordFocusSession(db, ctxAt(T0 + 47 * MINUTE), {
+      taskId: 'a',
+      taskTitle: '写方案',
+      tags: [],
+      mode: 'countdown',
+      plannedMs: 25 * MINUTE,
+      startedAt: T0,
+      endedAt: T0 + 47 * MINUTE,
+      segments: [{ start: T0, end: T0 + 47 * MINUTE }],
+      suggestedBreakMs: 9 * MINUTE,
+    });
+    await recordFocusBreak(db, ctxAt(T0 + 56 * MINUTE), {
+      taskId: 'a',
+      taskTitle: '写方案',
+      suggestedMs: 9 * MINUTE,
+      plannedMs: 9 * MINUTE,
+      startedAt: T0 + 47 * MINUTE,
+      endedAt: T0 + 56 * MINUTE,
+      segments: [{ start: T0 + 47 * MINUTE, end: T0 + 56 * MINUTE }],
+    });
+
+    const snapshot = await readFocusStats(db, {
+      period: 'day',
+      today: '2026-11-29',
+      tz: 'Asia/Shanghai',
+    });
+    expect(snapshot.stats).toMatchObject({
+      totalMs: 47 * MINUTE,
+      overtimeMs: 22 * MINUTE,
+      sessionCount: 1,
+    });
+    expect(snapshot.stats.slices[0]).toMatchObject({
+      ms: 47 * MINUTE,
+      overtimeMs: 22 * MINUTE,
+    });
+    expect(snapshot.breakMs).toBe(9 * MINUTE);
+    expect(snapshot.breakCount).toBe(1);
+
+    const bundle = await exportBundle(db, ctxAt(T0 + 60 * MINUTE));
+    expect(bundle.data.focusBreak).toHaveLength(1);
+    const { db: target } = await openTestDb('dev-break');
+    await importBundle(target, bundle);
+    const imported = await readFocusStats(target, {
+      period: 'day',
+      today: '2026-11-29',
+      tz: 'Asia/Shanghai',
+    });
+    expect(imported.breakMs).toBe(9 * MINUTE);
+    expect(imported.stats.overtimeMs).toBe(22 * MINUTE);
   });
 });

@@ -1,7 +1,7 @@
 import type { RawSql } from '../driver';
 import { SCHEMA_V1 } from './schema';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -397,6 +397,48 @@ export async function migrate(raw: RawSql): Promise<void> {
       'INTEGER NOT NULL DEFAULT 0',
     );
     await writeVersion(raw, 19);
+  }
+
+  if (current < 20) {
+    // v20：心流 overtime 与按专注时长折算的休息。
+    // 休息单独建表，不计入专注时长/XP，统计里只做汇总。
+    await addColumnIfMissing(
+      raw,
+      'focus_session',
+      'overtime_ms',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await addColumnIfMissing(
+      raw,
+      'focus_session',
+      'suggested_break_ms',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await raw.exec(
+      `CREATE TABLE IF NOT EXISTS focus_break (
+         id           TEXT PRIMARY KEY,
+         task_id      TEXT,
+         task_title   TEXT NOT NULL,
+         suggested_ms INTEGER NOT NULL DEFAULT 0,
+         planned_ms   INTEGER NOT NULL,
+         actual_ms    INTEGER NOT NULL,
+         started_at   INTEGER NOT NULL,
+         ended_at     INTEGER NOT NULL,
+         local_date   TEXT NOT NULL,
+         tz           TEXT NOT NULL,
+         completed    INTEGER NOT NULL DEFAULT 0,
+         created_at   INTEGER NOT NULL,
+         updated_at   INTEGER NOT NULL,
+         updated_by   TEXT NOT NULL,
+         deleted_at   INTEGER,
+         rev          INTEGER NOT NULL DEFAULT 1
+       )`,
+    );
+    await raw.exec(
+      `CREATE INDEX IF NOT EXISTS ix_focus_break_started
+         ON focus_break(started_at)`,
+    );
+    await writeVersion(raw, 20);
   }
 }
 

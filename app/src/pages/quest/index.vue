@@ -342,6 +342,14 @@ const focusClock = computed(() =>
     : formatClock(focusElapsed.value),
 );
 
+const focusPillTitle = computed(() => {
+  const timer = focusActive.value;
+  if (!timer) return '';
+  return timer.phase === 'break'
+    ? `休息中 · ${timer.taskTitle}`
+    : timer.taskTitle;
+});
+
 /** 专注记录写入后刷新今日经验与等级 */
 watch(
   () => focus.lastResult,
@@ -525,7 +533,9 @@ const taskSheetItems = computed<ActionSheetItem[]>(() => {
       key: 'focus',
       label: focusActive.value
         ? sameTask
-          ? '查看专注'
+          ? focusActive.value.phase === 'break'
+            ? '查看休息'
+            : '查看专注'
           : '查看进行中的专注'
         : '开始专注',
       icon: 'play',
@@ -557,7 +567,13 @@ function openTaskActions(task: TaskListItem): void {
 }
 
 function openFocusPage(): void {
-  uni.navigateTo({ url: '/pages/quest/focus' });
+  uni.navigateTo({
+    url: '/pages/quest/focus',
+    fail: (error) => {
+      console.error('[ListDungeon] 打开专注页失败', error);
+      uni.showToast({ title: '打开专注页失败', icon: 'none' });
+    },
+  });
 }
 
 /** 没有进行中的专注时先弹配置面板；已有专注则直接回去看计时 */
@@ -901,7 +917,7 @@ onHide(() => {
         class="focus-pill-dot"
         :class="{ 'is-paused': focusActive.segmentStart === null }"
       />
-      <text class="focus-pill-title">{{ focusActive.taskTitle }}</text>
+      <text class="focus-pill-title">{{ focusPillTitle }}</text>
       <text class="focus-pill-time">{{ focusClock }}</text>
     </view>
 

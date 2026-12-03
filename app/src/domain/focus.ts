@@ -3,6 +3,8 @@ import { weekdayIndex } from './activityCalendar';
 
 export type FocusMode = 'countdown' | 'stopwatch';
 
+export type FocusPhase = 'work' | 'break';
+
 export type FocusPeriod = 'day' | 'week' | 'month' | 'custom';
 
 export interface FocusSegment {
@@ -13,6 +15,8 @@ export interface FocusSegment {
 /** 正在进行的专注；ActiveTimer 以 JSON 存在 meta 里，App 被杀后仍可恢复 */
 export interface ActiveFocusTimer {
   id: string;
+  /** work = 专注；break = 休息。休息不记录专注时长/XP */
+  phase: FocusPhase;
   taskId: string | null;
   taskTitle: string;
   tags: string[];
@@ -25,6 +29,8 @@ export interface ActiveFocusTimer {
   segments: FocusSegment[];
   /** 当前片段开始时间；null 表示暂停中 */
   segmentStart: number | null;
+  /** 休息是由哪一段专注换来的（仅 break 使用） */
+  sourceFocusMs?: number;
 }
 
 /**
@@ -39,8 +45,53 @@ export const FOCUS_XP_DAILY_CAP = 40;
 /** 少于 1 分钟的误触不写入历史 */
 export const FOCUS_MIN_RECORD_MS = 60 * 1000;
 
+/** 休息按实际专注的 1/5 计算，最短 5 分钟，最长 30 分钟 */
+export const BREAK_RATIO = 5;
+export const BREAK_MIN_MS = 5 * 60 * 1000;
+export const BREAK_MAX_MS = 30 * 60 * 1000;
+/** 单轮专注最多累计到 2 小时，避免忘记停止后记一整天 */
+export const FOCUS_MAX_OVERTIME_MS = 120 * 60 * 1000;
+
+export function suggestBreakMs(workMs: number): number {
+  const raw = Math.round(Math.max(0, workMs) / BREAK_RATIO);
+  return Math.min(BREAK_MAX_MS, Math.max(BREAK_MIN_MS, raw));
+}
+
+/** 倒计时计划时间之后继续工作的部分；正向计时没有 overtime */
+export function workOvertimeMs(
+  elapsedMs: number,
+  mode: FocusMode,
+  plannedMs: number,
+): number {
+  if (mode !== 'countdown' || plannedMs <= 0) return 0;
+  return Math.max(0, elapsedMs - plannedMs);
+}
+
+export function isFlowState(timer: ActiveFocusTimer, now: number): boolean {
+  if (timer.phase !== 'work' || timer.mode !== 'countdown') return false;
+  return activeElapsedMs(timer, now) >= timer.plannedMs;
+}
+
 export function segmentDuration(segment: FocusSegment): number {
   return Math.max(0, segment.end - segment.start);
+}
+
+/** 把片段裁到指定总时长，用于「单轮最多 2 小时」的防呆 */
+export function trimFocusSegments(
+  segments: readonly FocusSegment[],
+  maxMs: number,
+): FocusSegment[] {
+  const result: FocusSegment[] = [];
+  let remaining = Math.max(0, maxMs);
+  for (const segment of segments) {
+    if (remaining <= 0) break;
+    const length = segmentDuration(segment);
+    if (length <= 0) continue;
+    const take = Math.min(length, remaining);
+    result.push({ start: segment.start, end: segment.start + take });
+    remaining -= take;
+  }
+  return result;
 }
 
 export function activeElapsedMs(timer: ActiveFocusTimer, now: number): number {
@@ -137,6 +188,13 @@ export function formatHourRange(hour: number): string {
   return `${start}:00–${end}:00`;
 }
 
+/** 通知栏/专注页标题只显示前几个字，避免长任务名挤成一团 */
+export function shortenTitle(value: string, max = 14): string {
+  const text = value.trim();
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}…`;
+}
+
 export interface FocusRange {
   period: FocusPeriod;
   fromDate: string;
@@ -180,6 +238,7 @@ export interface FocusSessionLike {
   taskId: string | null;
   taskTitle: string;
   durationMs: number;
+  overtimeMs: number;
   startedAt: number;
   segments: FocusSegment[];
 }
@@ -188,11 +247,14 @@ export interface FocusSlice {
   key: string;
   label: string;
   ms: number;
+  overtimeMs: number;
   count: number;
 }
 
 export interface FocusStats {
   totalMs: number;
+  /** 其中计划时间之外继续工作的部分 */
+  overtimeMs: number;
   sessionCount: number;
   /** 按任务标题聚合，最多 6 项，余下合并为「其他」；周期任务按标题累计 */
   slices: FocusSlice[];
@@ -234,9 +296,20 @@ export function buildFocusStats(
     0,
   );
 
+  const totalOvertimeMs = sessions.reduce(
+    (sum, session) => sum + Math.max(0, session.overtimeMs),
+    0,
+  );
+
   const groups = new Map<
     string,
-    { label: string; ms: number; count: number; latest: number }
+    {
+      label: string;
+      ms: number;
+      overtimeMs: number;
+      count: number;
+      latest: number;
+    }
   >();
 
   for (const session of sessions) {
@@ -245,6 +318,7 @@ export function buildFocusStats(
     const existing = groups.get(key);
     if (existing) {
       existing.ms += Math.max(0, session.durationMs);
+      existing.overtimeMs += Math.max(0, session.overtimeMs);
       existing.count += 1;
       if (session.startedAt >= existing.latest) {
         existing.latest = session.startedAt;
@@ -254,6 +328,7 @@ export function buildFocusStats(
       groups.set(key, {
         label: session.taskTitle,
         ms: Math.max(0, session.durationMs),
+        overtimeMs: Math.max(0, session.overtimeMs),
         count: 1,
         latest: session.startedAt,
       });
@@ -265,6 +340,7 @@ export function buildFocusStats(
       key,
       label: value.label || '未命名任务',
       ms: value.ms,
+      overtimeMs: value.overtimeMs,
       count: value.count,
     }))
     .sort((a, b) => b.ms - a.ms || a.label.localeCompare(b.label));
@@ -276,6 +352,7 @@ export function buildFocusStats(
       key: '__other',
       label: '其他',
       ms: rest.reduce((sum, item) => sum + item.ms, 0),
+      overtimeMs: rest.reduce((sum, item) => sum + item.overtimeMs, 0),
       count: rest.reduce((sum, item) => sum + item.count, 0),
     });
   }
@@ -309,6 +386,7 @@ export function buildFocusStats(
 
   return {
     totalMs,
+    overtimeMs: totalOvertimeMs,
     sessionCount: sessions.length,
     slices,
     byHour,

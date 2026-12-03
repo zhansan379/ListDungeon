@@ -6,6 +6,7 @@ import type {
   CardRow,
   DeckGroupRow,
   DeckRow,
+  FocusBreakRow,
   FocusSessionRow,
   MemoryStateRow,
   ReviewRow,
@@ -33,6 +34,7 @@ export interface ExportBundle {
     review: ReviewRow[];
     actionEvent: ActionEventRow[];
     focusSession: FocusSessionRow[];
+    focusBreak: FocusBreakRow[];
   };
 }
 
@@ -79,6 +81,9 @@ export async function exportBundle(
       focusSession: await tx.all<FocusSessionRow>(
         'SELECT * FROM focus_session ORDER BY started_at ASC',
       ),
+      focusBreak: await tx.all<FocusBreakRow>(
+        'SELECT * FROM focus_break ORDER BY started_at ASC',
+      ),
     },
   }));
 }
@@ -115,6 +120,7 @@ export function parseBundle(json: string): ExportBundle {
     'review',
     'actionEvent',
     'focusSession',
+    'focusBreak',
   ];
   for (const key of keys) {
     const value = parsed.data[key];
@@ -325,9 +331,9 @@ async function importFocusSessions(
     await tx.exec(
       `INSERT INTO focus_session (
          id, task_id, task_title, tags, mode, planned_ms, started_at, ended_at,
-         duration_ms, segments, local_date, tz, completed,
-         created_at, updated_at, updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         duration_ms, segments, local_date, tz, completed, overtime_ms,
+         suggested_break_ms, created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         session.id,
         session.task_id,
@@ -342,11 +348,60 @@ async function importFocusSessions(
         session.local_date,
         session.tz,
         session.completed,
+        session.overtime_ms ?? 0,
+        session.suggested_break_ms ?? 0,
         session.created_at,
         session.updated_at,
         session.updated_by,
         session.deleted_at,
         session.rev,
+      ],
+    );
+    added += 1;
+  }
+
+  return { added, skipped };
+}
+
+async function importFocusBreaks(
+  tx: RawSql,
+  breaks: FocusBreakRow[],
+): Promise<ImmutableImportResult> {
+  let added = 0;
+  let skipped = 0;
+
+  for (const item of breaks) {
+    const existing = await tx.get<{ id: string }>(
+      'SELECT id FROM focus_break WHERE id = ?',
+      [item.id],
+    );
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
+    await tx.exec(
+      `INSERT INTO focus_break (
+         id, task_id, task_title, suggested_ms, planned_ms, actual_ms,
+         started_at, ended_at, local_date, tz, completed,
+         created_at, updated_at, updated_by, deleted_at, rev
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        item.id,
+        item.task_id,
+        item.task_title,
+        item.suggested_ms,
+        item.planned_ms,
+        item.actual_ms,
+        item.started_at,
+        item.ended_at,
+        item.local_date,
+        item.tz,
+        item.completed,
+        item.created_at,
+        item.updated_at,
+        item.updated_by,
+        item.deleted_at,
+        item.rev,
       ],
     );
     added += 1;
@@ -560,6 +615,7 @@ export async function importBundle(
       await tx.exec('DELETE FROM deck_group');
       await tx.exec('DELETE FROM task');
       await tx.exec('DELETE FROM focus_session');
+      await tx.exec('DELETE FROM focus_break');
       await tx.exec('DELETE FROM outbox');
       await tx.exec('DELETE FROM daily_stat');
     }
@@ -580,6 +636,10 @@ export async function importBundle(
       bundle.data.taskCompletion ?? [],
     );
     const focus = await importFocusSessions(tx, bundle.data.focusSession ?? []);
+    const focusBreaks = await importFocusBreaks(
+      tx,
+      bundle.data.focusBreak ?? [],
+    );
     const entitiesUpdated = await importEntities(tx, bundle.data);
     await importMemoryStates(tx, bundle.data.memoryState ?? []);
 
@@ -590,9 +650,13 @@ export async function importBundle(
       eventsAdded: events.added,
       reviewsAdded: reviews.added,
       completionsAdded: completions.added,
-      entitiesUpdated: entitiesUpdated + focus.added,
+      entitiesUpdated: entitiesUpdated + focus.added + focusBreaks.added,
       skipped:
-        events.skipped + reviews.skipped + completions.skipped + focus.skipped,
+        events.skipped +
+        reviews.skipped +
+        completions.skipped +
+        focus.skipped +
+        focusBreaks.skipped,
     };
   });
 }
