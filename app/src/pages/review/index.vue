@@ -308,7 +308,8 @@ onLoad((options) => {
 
 onShow(() => {
   bindKeydown();
-  void refreshCurrentCard();
+  // 本轮开始后可能在技能页删掉卡片/技能系，先清掉失效的卡再刷新内容
+  void review.dropDeletedCards().then(() => refreshCurrentCard());
 });
 
 onHide(() => {

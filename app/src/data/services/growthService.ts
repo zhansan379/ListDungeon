@@ -96,16 +96,18 @@ export async function readGrowth(
     const masteryRows = await tx.all<{ bucket: number; n: number }>(
       `SELECT
          CASE
-           WHEN review_count = 0 AND due_at IS NULL THEN 0
-           WHEN last_interval_days < 3 THEN 1
-           WHEN last_interval_days < 7 THEN 2
-           WHEN last_interval_days < 14 THEN 3
-           WHEN last_interval_days < 30 THEN 4
+           WHEN m.review_count = 0 AND m.due_at IS NULL THEN 0
+           WHEN m.last_interval_days < 3 THEN 1
+           WHEN m.last_interval_days < 7 THEN 2
+           WHEN m.last_interval_days < 14 THEN 3
+           WHEN m.last_interval_days < 30 THEN 4
            ELSE 5
          END AS bucket,
          COUNT(*) AS n
-       FROM memory_state
-       WHERE in_study_pool = 1
+       FROM memory_state m
+       JOIN card c ON c.id = m.card_id
+       WHERE c.deleted_at IS NULL
+         AND m.in_study_pool = 1
        GROUP BY bucket`,
     );
     const stabilityRows = await tx.all<{
@@ -166,10 +168,14 @@ export async function readGrowth(
 
     const due = await tx.get<{ due_now: number; due_7: number }>(
       `SELECT
-         (SELECT COUNT(*) FROM memory_state
-            WHERE due_at IS NOT NULL AND due_at <= ?) AS due_now,
-         (SELECT COUNT(*) FROM memory_state
-            WHERE due_at IS NOT NULL AND due_at <= ?) AS due_7`,
+         (SELECT COUNT(*) FROM memory_state m
+            JOIN card c ON c.id = m.card_id
+            WHERE c.deleted_at IS NULL
+              AND m.due_at IS NOT NULL AND m.due_at <= ?) AS due_now,
+         (SELECT COUNT(*) FROM memory_state m
+            JOIN card c ON c.id = m.card_id
+            WHERE c.deleted_at IS NULL
+              AND m.due_at IS NOT NULL AND m.due_at <= ?) AS due_7`,
       [options.now, options.now + 7 * DAY_MS],
     );
 

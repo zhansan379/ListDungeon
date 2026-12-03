@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCard,
   createDeck,
+  deleteDeck,
   recordReview,
 } from '../src/data/commands/skillCommands';
 import {
@@ -103,6 +104,38 @@ describe('readGrowth', () => {
     });
     expect(growth.memoryStabilities).toHaveLength(1);
     expect(growth.memoryStabilities[0]).toBeGreaterThan(0);
+  });
+
+  it('ignores cards from deleted decks in mastery and due counts', async () => {
+    const { db } = await openTestDb();
+    const deck = await createDeck(db, ctxAt(), { name: '英语词汇' });
+    const card = await createCard(db, ctxAt(), {
+      deckId: deck.id,
+      front: '什么是间隔效应？',
+      back: '分散复习更容易形成长期记忆。',
+    });
+    await recordReview(db, ctxAt(T0), { cardId: card.id, rating: 'good' });
+
+    let growth = await readGrowth(db, {
+      today: '2026-11-29',
+      now: T0 + 1_000,
+      days: 30,
+    });
+    expect(growth.mastery[1]).toBe(1);
+    expect(growth.dueNext7).toBe(1);
+    expect(growth.memoryStabilities).toHaveLength(1);
+
+    await deleteDeck(db, ctxAt(T0 + 2_000), deck.id);
+
+    growth = await readGrowth(db, {
+      today: '2026-11-29',
+      now: T0 + 3_000,
+      days: 30,
+    });
+    expect(growth.mastery).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(growth.dueToday).toBe(0);
+    expect(growth.dueNext7).toBe(0);
+    expect(growth.memoryStabilities).toEqual([]);
   });
 
   it('separates first-time cards from reviews by day', async () => {
