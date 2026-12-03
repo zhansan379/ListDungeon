@@ -13,6 +13,10 @@ import { createPlusDriver } from './db-app';
 import { createSqlJsDriver, getStoredDatabaseBytes } from './db-h5';
 // #endif
 
+// #ifdef H5
+import { seedMockDataIfNeeded } from '../dev/mockData';
+// #endif
+
 let opening: Promise<AppDatabase> | null = null;
 
 async function createDriver(name: string): Promise<SqlDriver> {
@@ -31,10 +35,15 @@ async function createDriver(name: string): Promise<SqlDriver> {
 
 async function openDatabase(): Promise<AppDatabase> {
   const driver = await createDriver(DATABASE_NAME);
-  return AppDatabase.open(driver, {
+  const db = await AppDatabase.open(driver, {
     deviceId: getDeviceId(),
     appVersion: '0.1.0',
   });
+  // #ifdef H5
+  // 本地 H5 预览时注入中文演示数据（仅 DEV，兼容旧数据不覆盖）
+  await seedMockDataIfNeeded(db);
+  // #endif
+  return db;
 }
 
 /**
