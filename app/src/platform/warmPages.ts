@@ -33,9 +33,13 @@ function plusApi(): PlusLike | undefined {
   return (globalThis as { plus?: PlusLike }).plus;
 }
 
-/** 启动图改为手动关闭后，先挂一个兜底定时器，任何异常都能关掉它。 */
+/**
+ * 启动图改为手动关闭后，先挂一个兜底定时器，任何异常都能关掉它。
+ * 注意：这里的兜底不判断 plus —— 启动图必须由 closeSplash() 手动收，
+ * manifest 里 splashscreen.autoclose 必须是 false（true 时启动图会自己关，
+ * 预热就会当着用户面切换页面）。
+ */
 export function holdSplash(): void {
-  if (!plusApi()) return;
   if (splashTimer) clearTimeout(splashTimer);
   splashTimer = setTimeout(closeSplash, SPLASH_MAX_MS);
 }

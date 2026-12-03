@@ -142,6 +142,8 @@ function hideNativeTabBar(): void {
 }
 
 onLaunch(() => {
+  // 启动图必须在 onLaunch 就挂上兜底：预热没跑完也要能自己收起
+  holdSplash();
   hideNativeTabBar();
   resetSceneryForLaunch();
   const plus = currentPlus();
