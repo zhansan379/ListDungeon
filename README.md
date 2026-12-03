@@ -108,6 +108,10 @@ docs/               PRD、架构、动效、i18n、验证与截图
 - [国际化](docs/i18n.md)
 - [真机验证清单](docs/m0-device-verification.md)
 
+## License
+
+代码以 [MIT](LICENSE) 协议开源。内置题库、场景插画和字体遵循各自授权，说明保存在 `docs/`。
+
 ---
 
 <p align="center">

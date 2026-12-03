@@ -2,6 +2,7 @@
   "name": "listdungeon-app",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "ListDungeon · 待办任务与卡片复习",
   "engines": {
     "node": ">=24"

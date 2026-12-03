@@ -108,6 +108,10 @@ docs/               PRD, architecture, motion, i18n, verification, screenshots
 - [Internationalization](docs/i18n.md)
 - [Device verification checklist](docs/m0-device-verification.md)
 
+## License
+
+Code is released under the [MIT](LICENSE) license. Built-in deck content, scenery, and fonts keep their own licenses; details live under `docs/`.
+
 ---
 
 <p align="center">
