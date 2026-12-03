@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onShow } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ArchiveCalendar from '@/components/ArchiveCalendar.vue';
 import LevelUpDialog from '@/components/LevelUpDialog.vue';
 import LdToast from '@/components/LdToast.vue';
 import QuestTaskRow from '@/components/QuestTaskRow.vue';
+import TagFilterBar from '@/components/TagFilterBar.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
 import ActionSheet from '@/components/pixel/ActionSheet.vue';
@@ -14,6 +15,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
+import { parseTaskTags } from '@/domain/taskMeta';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
@@ -31,6 +33,14 @@ const zone = getTimeZone();
 const todayDate = localDate(Date.now(), zone);
 const selectedDate = ref(todayDate);
 const activeFilter = ref<CalendarFilter>('all');
+const activeTags = ref<string[]>([]);
+
+onLoad((query) => {
+  const filter = query?.filter;
+  if (filter === 'open' || filter === 'done' || filter === 'all') {
+    activeFilter.value = filter;
+  }
+});
 
 const filterTabs = computed<
   Array<{ key: CalendarFilter; label: string; count: number }>
@@ -52,7 +62,7 @@ const filterTabs = computed<
   },
 ]);
 
-const filteredTasks = computed(() => {
+const statusTasks = computed(() => {
   if (activeFilter.value === 'open') {
     return tasks.value.filter((task) => task.status !== 'done');
   }
@@ -61,6 +71,38 @@ const filteredTasks = computed(() => {
   }
   return tasks.value;
 });
+
+const tagOptions = computed(() => {
+  const counts = new Map<string, number>();
+  for (const task of statusTasks.value) {
+    for (const tag of parseTaskTags(task.tags)) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort(
+      (a, b) =>
+        b.count - a.count || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
+    );
+});
+
+const filteredTasks = computed(() => {
+  if (activeTags.value.length === 0) return statusTasks.value;
+  return statusTasks.value.filter((task) =>
+    parseTaskTags(task.tags).some((tag) => activeTags.value.includes(tag)),
+  );
+});
+
+function isTagActive(tag: string): boolean {
+  return activeTags.value.includes(tag);
+}
+
+function toggleTag(tag: string): void {
+  activeTags.value = isTagActive(tag)
+    ? activeTags.value.filter((item) => item !== tag)
+    : [...activeTags.value, tag];
+}
 
 function taskDate(task: TaskListItem): string | null {
   if (task.status === 'done') {
@@ -120,10 +162,6 @@ function rowVariant(task: TaskListItem): 'open' | 'done' {
   return task.status === 'done' ? 'done' : 'open';
 }
 
-function openHistory(): void {
-  uni.navigateTo({ url: '/pages/quest/history' });
-}
-
 function goBack(): void {
   uni.navigateBack({
     fail: () => uni.switchTab({ url: '/pages/quest/index' }),
@@ -164,9 +202,6 @@ onShow(() => {
         <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
         <text class="back-text">{{ ui.labels.appTitle }}</text>
       </view>
-      <text class="history-link" @click="openHistory">{{
-        t('quest.calendar.history')
-      }}</text>
     </view>
 
     <view class="calendar-title-row">
@@ -187,6 +222,14 @@ onShow(() => {
       </view>
     </view>
 
+    <TagFilterBar
+      v-if="tagOptions.length > 0"
+      class="calendar-filter"
+      :options="tagOptions"
+      :active="activeTags"
+      @toggle="toggleTag"
+    />
+
     <view v-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
       <PixelButton variant="ghost" @click="quest.loadAll()">{{
@@ -199,7 +242,11 @@ onShow(() => {
     </view>
 
     <view v-else-if="filteredTasks.length === 0" class="empty">
-      {{ t('quest.calendar.noAny') }}
+      {{
+        activeTags.length > 0
+          ? t('quest.history.noTagRecords')
+          : t('quest.calendar.noAny')
+      }}
     </view>
 
     <template v-else>
@@ -293,11 +340,8 @@ onShow(() => {
   gap: 2px;
 }
 
-.history-link {
-  font-size: var(--ld-fs-note);
-  color: var(--ld-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.calendar-filter {
+  margin: 12px 0 0;
 }
 
 .calendar-title-row {
@@ -349,12 +393,12 @@ onShow(() => {
 .calendar-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding-bottom: 6px;
   border-bottom: var(--ld-stroke-w) solid var(--ld-stroke);
 }
 
 .calendar-date {
+  flex: 1;
   font-size: var(--ld-fs-body);
   font-weight: 700;
 }

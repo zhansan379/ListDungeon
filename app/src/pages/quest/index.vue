@@ -257,7 +257,7 @@ function openCalendar(): void {
 }
 
 function openHistory(): void {
-  uni.navigateTo({ url: '/pages/quest/history' });
+  uni.navigateTo({ url: '/pages/quest/calendar?filter=done' });
 }
 
 function futureLabel(task: TaskListItem): string {

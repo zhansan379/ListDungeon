@@ -19,12 +19,6 @@
       }
     },
     {
-      "path": "pages/quest/history",
-      "style": {
-        "navigationBarTitleText": "已完成档案"
-      }
-    },
-    {
       "path": "pages/quest/editor",
       "style": {
         "navigationBarTitleText": "任务"
