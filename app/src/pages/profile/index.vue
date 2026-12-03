@@ -37,7 +37,7 @@ import {
   pickBackupFile,
   readLastBackupAt,
 } from '@/platform/backup';
-import { closeDatabase, getDatabase, getDatabaseBytes } from '@/platform/db';
+import { getDatabase, getDatabaseBytes } from '@/platform/db';
 import {
   cancelBreakEnd,
   cancelFocusLive,
@@ -377,13 +377,11 @@ async function clearData(): Promise<void> {
       icon: 'none',
       duration: 1200,
     });
-    // 重启才会重新建库并清空 Pinia 缓存；重启前先释放 plus.sqlite 连接，
-    // 否则新运行时会报 -1402 Same Name Already Open。
+    // 重启 App 才会重建数据库连接和 Pinia 状态；先主动收起 toast，
+    // 否则原生等待框会留在重启后的界面上（它的关闭定时器随旧运行时销毁）。
     setTimeout(() => {
-      void (async () => {
-        await closeDatabase();
-        restartApp();
-      })();
+      uni.hideToast();
+      restartApp();
     }, 600);
   } catch (error) {
     busy.value = '';
