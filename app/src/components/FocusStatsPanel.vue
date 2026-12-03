@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
+import ChartPlaceholder from '@/components/ChartPlaceholder.vue';
 import {
   formatFocusDuration,
   formatHourRange,
@@ -50,6 +51,7 @@ const overtimeText = computed(() =>
 const breakText = computed(() => formatFocusDuration(data.value?.breakMs ?? 0));
 const hasOvertime = computed(() => (data.value?.stats.overtimeMs ?? 0) > 0);
 const hasBreak = computed(() => (data.value?.breakMs ?? 0) > 0);
+const hasFocusData = computed(() => (data.value?.stats.totalMs ?? 0) > 0);
 
 const slices = computed(() => {
   const stats = data.value?.stats;
@@ -148,15 +150,30 @@ function changeTo(event: { detail: { value: string } }): void {
       <text class="error-text">{{ error }}</text>
     </view>
 
-    <view v-else-if="loading && !data" class="empty-small">
-      {{ t('focus.stats.loading') }}
-    </view>
+    <template v-else-if="loading && !data">
+      <view class="focus-summary focus-skeleton">
+        <view v-for="item in 3" :key="item" class="focus-summary-item">
+          <view class="sk-line is-value" />
+          <view class="sk-line is-label" />
+        </view>
+      </view>
 
-    <view v-else-if="!data || data.stats.totalMs <= 0" class="empty-small">
-      {{ t('focus.stats.empty') }}
-    </view>
+      <view class="chart-block">
+        <view class="chart-head">
+          <text class="chart-title">{{ t('focus.stats.distribution') }}</text>
+        </view>
+        <ChartPlaceholder variant="donut" mode="loading" />
+      </view>
 
-    <template v-else>
+      <view class="focus-hours">
+        <view class="focus-hours-head">
+          <text class="focus-hours-title">{{ t('focus.stats.hours') }}</text>
+        </view>
+        <ChartPlaceholder variant="hours" mode="loading" />
+      </view>
+    </template>
+
+    <template v-else-if="hasFocusData">
       <view class="focus-summary">
         <view class="focus-summary-item">
           <text class="focus-summary-value">{{ totalText }}</text>
@@ -223,6 +240,22 @@ function changeTo(event: { detail: { value: string } }): void {
             >{{ label }}</text
           >
         </view>
+      </view>
+    </template>
+
+    <template v-else>
+      <view class="chart-block">
+        <view class="chart-head">
+          <text class="chart-title">{{ t('focus.stats.distribution') }}</text>
+        </view>
+        <ChartPlaceholder variant="donut" :message="t('focus.stats.empty')" />
+      </view>
+
+      <view class="focus-hours">
+        <view class="focus-hours-head">
+          <text class="focus-hours-title">{{ t('focus.stats.hours') }}</text>
+        </view>
+        <ChartPlaceholder variant="hours" />
       </view>
     </template>
   </view>
@@ -449,5 +482,21 @@ function changeTo(event: { detail: { value: string } }): void {
 .hour-axis-label {
   font-size: var(--ld-fs-micro);
   color: var(--ld-muted);
+}
+
+.focus-skeleton .sk-line {
+  height: 10px;
+  background-color: var(--ld-track);
+  border-radius: var(--ld-radius);
+}
+
+.focus-skeleton .sk-line.is-value {
+  width: 54px;
+  height: 18px;
+}
+
+.focus-skeleton .sk-line.is-label {
+  width: 32px;
+  height: 10px;
 }
 </style>

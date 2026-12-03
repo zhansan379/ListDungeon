@@ -4,6 +4,7 @@ import { onShow } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ActivityCalendar from '@/components/ActivityCalendar.vue';
+import ChartPlaceholder from '@/components/ChartPlaceholder.vue';
 import FocusStatsPanel from '@/components/FocusStatsPanel.vue';
 import MemoryCurveChart from '@/components/MemoryCurveChart.vue';
 import PixelButton from '@/components/pixel/PixelButton.vue';
@@ -128,7 +129,55 @@ onShow(() => {
     <text class="ld-eyebrow">GROWTH</text>
     <text class="ld-title">{{ t('growth.title') }}</text>
 
-    <view v-if="loading && !data" class="empty">{{ t('growth.loading') }}</view>
+    <view v-if="loading && !data" class="growth-skeleton">
+      <view v-if="ui.showXp" class="hud skeleton-hud">
+        <view class="sk-line is-title" />
+        <view class="sk-track">
+          <view class="sk-fill" />
+        </view>
+        <view class="sk-row">
+          <view class="sk-line is-note" />
+          <view class="sk-line is-note" />
+        </view>
+      </view>
+
+      <view v-else class="hud hud-plain skeleton-hud">
+        <view class="sk-row">
+          <view class="sk-line is-note" />
+          <view class="sk-line is-note" />
+        </view>
+      </view>
+
+      <view class="section">
+        <view class="section-head">
+          <text class="section-title">{{ t('growth.activeCalendar') }}</text>
+          <text class="section-hint">{{ t('growth.last3Months') }}</text>
+        </view>
+        <ChartPlaceholder variant="calendar" mode="loading" />
+      </view>
+
+      <view class="section">
+        <view class="source-tabs">
+          <view v-for="tab in sourceTabs" :key="tab.key" class="source-tab">
+            <text class="source-tab-text">{{ tab.label }}</text>
+          </view>
+        </view>
+
+        <view class="chart-block">
+          <view class="chart-head">
+            <text class="chart-title">{{ t('growth.studyVolume') }}</text>
+          </view>
+          <ChartPlaceholder variant="bars" mode="loading" />
+        </view>
+
+        <view class="chart-block">
+          <view class="chart-head">
+            <text class="chart-title">{{ t('growth.forgettingCurve') }}</text>
+          </view>
+          <ChartPlaceholder variant="line" mode="loading" />
+        </view>
+      </view>
+    </view>
 
     <view v-else-if="error" class="error-box">
       <text class="error-text">{{ error }}</text>
@@ -230,47 +279,44 @@ onShow(() => {
         </view>
 
         <view v-if="activeSource === 'study'" class="source-panel">
-          <template v-if="hasStudy || memoryCurve.points.length > 0">
-            <view class="chart-block">
-              <view class="chart-head">
-                <text class="chart-title">{{ t('growth.studyVolume') }}</text>
-              </view>
-              <StudyChart
-                v-if="hasStudy"
-                :days="data.study"
-                :today="data.today.localDate"
-              />
-              <view v-else class="empty-small">
-                {{ ui.labels.emptyStudyRecords }}
-              </view>
+          <view class="chart-block">
+            <view class="chart-head">
+              <text class="chart-title">{{ t('growth.studyVolume') }}</text>
             </view>
+            <StudyChart
+              v-if="hasStudy"
+              :days="data.study"
+              :today="data.today.localDate"
+            />
+            <ChartPlaceholder
+              v-else
+              variant="bars"
+              :message="ui.labels.emptyStudyRecords"
+            />
+          </view>
 
-            <view class="chart-block">
-              <view class="chart-head">
-                <text class="chart-title">{{
-                  t('growth.forgettingCurve')
-                }}</text>
-                <text class="chart-hint">
-                  {{
-                    memoryCurve.sampleCount > 0
-                      ? t('growth.basedOn', {
-                          count: memoryCurve.sampleCount,
-                        })
-                      : t('growth.noLearnedCards')
-                  }}
-                </text>
-              </view>
-              <MemoryCurveChart
-                v-if="memoryCurve.points.length > 0"
-                :curve="memoryCurve"
-              />
-              <view v-else class="empty-small">
-                {{ t('growth.curveEmpty') }}
-              </view>
+          <view class="chart-block">
+            <view class="chart-head">
+              <text class="chart-title">{{ t('growth.forgettingCurve') }}</text>
+              <text class="chart-hint">
+                {{
+                  memoryCurve.sampleCount > 0
+                    ? t('growth.basedOn', {
+                        count: memoryCurve.sampleCount,
+                      })
+                    : t('growth.noLearnedCards')
+                }}
+              </text>
             </view>
-          </template>
-          <view v-else class="empty-small">
-            {{ ui.labels.emptyStudyRecords }}
+            <MemoryCurveChart
+              v-if="memoryCurve.points.length > 0"
+              :curve="memoryCurve"
+            />
+            <ChartPlaceholder
+              v-else
+              variant="line"
+              :message="t('growth.curveEmpty')"
+            />
           </view>
         </view>
 
@@ -440,5 +486,46 @@ onShow(() => {
 
 .is-focus {
   background-color: var(--ld-warn);
+}
+
+.skeleton-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sk-line {
+  height: 12px;
+  background-color: var(--ld-track);
+  border-radius: var(--ld-radius);
+}
+
+.sk-line.is-title {
+  width: 42%;
+  height: 20px;
+}
+
+.sk-line.is-note {
+  width: 30%;
+  height: 10px;
+}
+
+.sk-track {
+  height: 12px;
+  overflow: hidden;
+  background-color: var(--ld-track);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+}
+
+.sk-fill {
+  width: 42%;
+  height: 100%;
+  background-color: var(--ld-line);
+}
+
+.sk-row {
+  display: flex;
+  justify-content: space-between;
 }
 </style>
