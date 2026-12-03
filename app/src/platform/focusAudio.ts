@@ -20,12 +20,12 @@ const CHIME_SRC: Record<FocusChime, string> = {
 
 const MUSIC_VOLUME = 0.8;
 const CHIME_VOLUME = 0.62;
-const FADE_STEP_MS = 60;
 const PLAY_RETRY_MS = 500;
 const PLAY_MAX_RETRY = 3;
 /** 连点合并窗口：窗口内只应用最后一次目标状态 */
-const MUSIC_DEBOUNCE_MS = 80;
-const CHIME_DEBOUNCE_MS = 60;
+const MUSIC_DEBOUNCE_MS = 60;
+/** 播放途中被原生暂停后，稍等再补播，避免和正在启动的播放器抢 play */
+const RESUME_RETRY_MS = 300;
 
 interface AudioHandle {
   ctx: UniApp.InnerAudioContext;
@@ -38,15 +38,12 @@ interface AudioHandle {
   playing: boolean;
   retries: number;
   retryTimer: ReturnType<typeof setTimeout> | null;
-  fadeTimer: ReturnType<typeof setInterval> | null;
 }
 
 let enabled = true;
 let desiredKind: TrackKind | null = null;
 let musicPaused = false;
 let musicTimer: ReturnType<typeof setTimeout> | null = null;
-let chimeTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingChime: FocusChime | null = null;
 
 const tracks = new Map<TrackKind, AudioHandle>();
 const chimes = new Map<FocusChime, AudioHandle>();
@@ -71,14 +68,9 @@ function clearRetry(handle: AudioHandle): void {
   handle.retryTimer = null;
 }
 
-function clearFade(handle: AudioHandle): void {
-  if (handle.fadeTimer === null) return;
-  clearInterval(handle.fadeTimer);
-  handle.fadeTimer = null;
-}
-
 function setVolume(handle: AudioHandle, value: number): void {
   const next = Math.max(0, Math.min(1, value));
+  if (handle.volume === next) return;
   handle.volume = next;
   try {
     handle.ctx.volume = next;
@@ -97,7 +89,7 @@ function callPlay(handle: AudioHandle): void {
 
 /**
  * 播放没有按预期生效时补一次 play。App 端常见的是 play 被随后的 pause 覆盖，
- * 或者原生播放器还在准备阶段吞掉了这次调用。
+ * 或者原生播放器还在准备阶段吞掉了这次调用。已经有声音时不再调用，避免重复 play 打断播放。
  */
 function scheduleRetry(handle: AudioHandle, delay: number): void {
   if (!handle.wantPlay || handle.playing) return;
@@ -109,6 +101,8 @@ function scheduleRetry(handle: AudioHandle, delay: number): void {
   handle.retryTimer = setTimeout(() => {
     handle.retryTimer = null;
     if (!handle.wantPlay || handle.playing) return;
+    // paused === false 说明原生其实在播，只是事件没回来，不再补播
+    if (handle.ctx.paused === false) return;
     handle.retries += 1;
     callPlay(handle);
     scheduleRetry(handle, PLAY_RETRY_MS);
@@ -136,32 +130,6 @@ function setWantPlay(handle: AudioHandle, want: boolean): void {
   }
 }
 
-function fadeTo(
-  handle: AudioHandle,
-  target: number,
-  durationMs: number,
-  done?: () => void,
-): void {
-  clearFade(handle);
-  const from = handle.volume;
-  if (Math.abs(target - from) < 0.02) {
-    setVolume(handle, target);
-    done?.();
-    return;
-  }
-  const steps = Math.max(1, Math.round(durationMs / FADE_STEP_MS));
-  let step = 0;
-  handle.fadeTimer = setInterval(() => {
-    step += 1;
-    const progress = Math.min(1, step / steps);
-    setVolume(handle, from + (target - from) * progress);
-    if (progress >= 1) {
-      clearFade(handle);
-      done?.();
-    }
-  }, FADE_STEP_MS);
-}
-
 function createHandle(
   src: string,
   options: { name: string; loop: boolean; volume: number },
@@ -177,7 +145,6 @@ function createHandle(
     playing: false,
     retries: 0,
     retryTimer: null,
-    fadeTimer: null,
   };
   ctx.src = src;
   ctx.loop = options.loop;
@@ -198,17 +165,17 @@ function createHandle(
   ctx.onPause(() => {
     handle.playing = false;
     // 目标仍是播放（比如播放途中被随后的 pause 覆盖）时补一次 play
-    if (handle.wantPlay) scheduleRetry(handle, 80);
+    if (handle.wantPlay) scheduleRetry(handle, RESUME_RETRY_MS);
   });
   ctx.onStop(() => {
     handle.playing = false;
-    if (handle.wantPlay) scheduleRetry(handle, 80);
+    if (handle.wantPlay) scheduleRetry(handle, RESUME_RETRY_MS);
   });
   ctx.onEnded(() => {
     handle.playing = false;
     if (handle.loop && handle.wantPlay) {
       // loop 音理论上不会 ended，兜底重播
-      scheduleRetry(handle, 80);
+      scheduleRetry(handle, RESUME_RETRY_MS);
       return;
     }
     handle.wantPlay = false;
@@ -250,22 +217,25 @@ function chimeFor(kind: FocusChime): AudioHandle {
 }
 
 function silence(handle: AudioHandle): void {
-  clearFade(handle);
   setVolume(handle, 0);
   setWantPlay(handle, false);
 }
 
 function applyMusic(): void {
   // 首次播放时按需创建播放器（懒加载，避免没开声音也建原生实例）
-  if (enabled && !musicPaused && desiredKind) trackFor(desiredKind);
+  if (desiredKind && !musicPaused) trackFor(desiredKind);
   for (const [kind, handle] of tracks) {
-    const active = enabled && !musicPaused && desiredKind === kind;
+    const active = !musicPaused && desiredKind === kind;
     if (active) {
+      // 声音开关只调音量不暂停：App 端 pause 后再 play 有短暂静音，
+      // 静默播放可以让再次开启立即出声
+      setVolume(handle, enabled ? MUSIC_VOLUME : 0);
       setWantPlay(handle, true);
-      fadeTo(handle, MUSIC_VOLUME, handle.playing ? 600 : 900);
-    } else {
-      fadeTo(handle, 0, 320, () => setWantPlay(handle, false));
+      continue;
     }
+    if (!handle.wantPlay && !handle.playing) continue;
+    setVolume(handle, 0);
+    setWantPlay(handle, false);
   }
 }
 
@@ -291,30 +261,29 @@ function triggerChime(kind: FocusChime): void {
 }
 
 export function setSoundEnabled(value: boolean): void {
+  if (enabled === value) return;
   enabled = value;
-  if (value) {
-    scheduleMusicApply();
-    return;
-  }
 
   if (musicTimer !== null) {
     clearTimeout(musicTimer);
     musicTimer = null;
   }
-  if (chimeTimer !== null) {
-    clearTimeout(chimeTimer);
-    chimeTimer = null;
-  }
-  pendingChime = null;
 
-  for (const handle of tracks.values()) silence(handle);
+  if (value) {
+    // 恢复音量即可，播放器一直在静默播放，不需要重新 play
+    applyMusic();
+    return;
+  }
+
+  // 关闭声音只静音，不暂停：避免开启时 pause→play 的原生恢复延迟和竞态
+  for (const handle of tracks.values()) setVolume(handle, 0);
   for (const handle of chimes.values()) setWantPlay(handle, false);
 }
 
 export function playMusic(kind: TrackKind): void {
-  if (!enabled) return;
   desiredKind = kind;
   musicPaused = false;
+  if (!enabled) return;
   scheduleMusicApply();
 }
 
@@ -325,9 +294,9 @@ export function pauseMusic(): void {
 }
 
 export function resumeMusic(): void {
-  if (!enabled || !desiredKind || !musicPaused) return;
+  if (!desiredKind || !musicPaused) return;
   musicPaused = false;
-  scheduleMusicApply(0);
+  if (enabled) scheduleMusicApply(0);
 }
 
 export function stopMusic(): void {
@@ -342,13 +311,5 @@ export function stopMusic(): void {
 
 export function playChime(kind: FocusChime): void {
   if (!enabled) return;
-  pendingChime = kind;
-  if (chimeTimer !== null) return;
-  chimeTimer = setTimeout(() => {
-    chimeTimer = null;
-    const target = pendingChime;
-    pendingChime = null;
-    if (!target || !enabled) return;
-    triggerChime(target);
-  }, CHIME_DEBOUNCE_MS);
+  triggerChime(kind);
 }

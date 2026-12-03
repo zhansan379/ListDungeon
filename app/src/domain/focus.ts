@@ -29,6 +29,8 @@ export interface ActiveFocusTimer {
   segments: FocusSegment[];
   /** 当前片段开始时间；null 表示暂停中 */
   segmentStart: number | null;
+  /** 最后一次确认 App 仍在前台/运行的时间，App 被杀后按它收尾 */
+  lastSeenAt?: number;
   /** 休息是由哪一段专注换来的（仅 break 使用） */
   sourceFocusMs?: number;
 }
@@ -141,6 +143,21 @@ export function countdownEndAt(timer: ActiveFocusTimer, now: number): number {
   );
   const remainingBefore = Math.max(0, timer.plannedMs - before);
   return Math.min(now, timer.segmentStart + remainingBefore);
+}
+
+/**
+ * App 被杀后重新启动时，上一次计时按「最后一次还活着的时间」结束。
+ * 没有心跳记录的老数据退回到最后一个片段/开始时间，避免把关闭期间算进专注。
+ */
+export function abandonedFocusEndAt(
+  timer: ActiveFocusTimer,
+  now: number,
+): number {
+  const lastKnown =
+    timer.lastSeenAt ??
+    timer.segments[timer.segments.length - 1]?.end ??
+    timer.startedAt;
+  return Math.min(now, Math.max(timer.startedAt, lastKnown));
 }
 
 export function focusXpForDuration(

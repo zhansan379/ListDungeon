@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  abandonedFocusEndAt,
   buildFocusStats,
   focusRange,
   focusXpForDuration,
   formatFocusDuration,
   splitFocusHours,
   suggestBreakMs,
+  type ActiveFocusTimer,
 } from '../src/domain/focus';
 import {
   recordFocusBreak,
   recordFocusSession,
 } from '../src/data/commands/focusCommands';
-import { readFocusStats } from '../src/data/services/focusService';
+import {
+  readActiveFocus,
+  readFocusStats,
+  writeActiveFocus,
+} from '../src/data/services/focusService';
 import { exportBundle, importBundle } from '../src/data/transfer/exportImport';
 import { readTodaySummary } from '../src/data/services/statsService';
 import { MINUTE, T0, ctxAt, openTestDb } from './helpers/testDb';
@@ -330,5 +336,56 @@ describe('focus sessions', () => {
     });
     expect(imported.breakMs).toBe(9 * MINUTE);
     expect(imported.stats.overtimeMs).toBe(22 * MINUTE);
+  });
+});
+
+describe('abandoned focus session', () => {
+  const timer: ActiveFocusTimer = {
+    id: 'focus-1',
+    phase: 'work',
+    taskId: 'task-1',
+    taskTitle: '写代码',
+    tags: [],
+    mode: 'stopwatch',
+    plannedMs: 0,
+    startedAt: T0,
+    segments: [],
+    segmentStart: T0,
+    lastSeenAt: T0 + 25 * MINUTE,
+  };
+
+  it('ends at the last seen time instead of the relaunch time', () => {
+    // 关闭 3 小时后才启动：只应记到最后活跃的 25 分钟
+    expect(abandonedFocusEndAt(timer, T0 + 180 * MINUTE)).toBe(
+      T0 + 25 * MINUTE,
+    );
+  });
+
+  it('falls back to the last segment when the timer predates heartbeats', () => {
+    expect(
+      abandonedFocusEndAt(
+        {
+          ...timer,
+          lastSeenAt: undefined,
+          segmentStart: T0 + 20 * MINUTE,
+          segments: [{ start: T0, end: T0 + 20 * MINUTE }],
+        },
+        T0 + 90 * MINUTE,
+      ),
+    ).toBe(T0 + 20 * MINUTE);
+  });
+
+  it('never ends before the timer started or after now', () => {
+    expect(
+      abandonedFocusEndAt({ ...timer, lastSeenAt: T0 - MINUTE }, T0 + MINUTE),
+    ).toBe(T0);
+    expect(abandonedFocusEndAt(timer, T0 + 5 * MINUTE)).toBe(T0 + 5 * MINUTE);
+  });
+
+  it('round-trips lastSeenAt through the active timer meta', async () => {
+    const { db } = await openTestDb('focus-last-seen');
+    await writeActiveFocus(db, timer);
+    const restored = await readActiveFocus(db);
+    expect(restored?.lastSeenAt).toBe(timer.lastSeenAt);
   });
 });

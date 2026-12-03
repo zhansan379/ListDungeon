@@ -143,7 +143,18 @@ describe('focus audio', () => {
     expect(chime.plays).toBe(1);
   });
 
-  it('关闭时立即静音并暂停', async () => {
+  it('开启后立即按目标音量播放，不做淡入', async () => {
+    const { contexts } = installUni();
+    const audio = await loadAudio();
+
+    audio.playMusic('work');
+    vi.advanceTimersByTime(80);
+    const work = findBySrc(contexts, 'focus-work');
+    expect(work.playing).toBe(true);
+    expect(work.volume).toBe(0.8);
+  });
+
+  it('关闭时只静音不暂停，再次开启立即出声且不重新 play', async () => {
     const { contexts } = installUni();
     const audio = await loadAudio();
 
@@ -151,11 +162,19 @@ describe('focus audio', () => {
     vi.advanceTimersByTime(200);
     const work = findBySrc(contexts, 'focus-work');
     expect(work.playing).toBe(true);
+    expect(work.volume).toBe(0.8);
 
     audio.setSoundEnabled(false);
     vi.advanceTimersByTime(20);
-    expect(work.pauses).toBeGreaterThanOrEqual(1);
+    expect(work.pauses).toBe(0);
+    expect(work.playing).toBe(true);
     expect(work.volume).toBe(0);
+
+    audio.setSoundEnabled(true);
+    vi.advanceTimersByTime(20);
+    expect(work.plays).toBe(1);
+    expect(work.volume).toBe(0.8);
+    expect(work.playing).toBe(true);
   });
 
   it('play 被原生吞掉后会重试', async () => {
@@ -184,7 +203,7 @@ describe('focus audio', () => {
 
     // 模拟原生把后到的 pause 生效，覆盖了刚才的 play
     work.emitPause();
-    vi.advanceTimersByTime(200);
+    vi.advanceTimersByTime(400);
     expect(work.plays).toBeGreaterThanOrEqual(2);
     expect(work.playing).toBe(true);
   });

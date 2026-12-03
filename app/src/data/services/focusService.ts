@@ -57,6 +57,9 @@ function parseActive(raw: string | null | undefined): ActiveFocusTimer | null {
       segmentStart: isFiniteNumber(value.segmentStart)
         ? value.segmentStart
         : null,
+      lastSeenAt: isFiniteNumber(value.lastSeenAt)
+        ? value.lastSeenAt
+        : undefined,
       sourceFocusMs: isFiniteNumber(value.sourceFocusMs)
         ? value.sourceFocusMs
         : undefined,

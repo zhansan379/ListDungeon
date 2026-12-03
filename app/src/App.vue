@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onLaunch, onShow } from '@dcloudio/uni-app';
+import { onHide, onLaunch, onShow } from '@dcloudio/uni-app';
 import { getDeviceTimeZone } from '@/domain/time';
 import { getDatabase } from '@/platform/db';
 import {
@@ -181,6 +181,11 @@ onShow(() => {
   if (typeof Notification !== 'undefined') {
     startReminderSync();
   }
+});
+
+onHide(() => {
+  // 记录最后一次还活着的时间：进程被杀后下次启动按它收尾
+  focusStore.flushSeen();
 });
 </script>
 
