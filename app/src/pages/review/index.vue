@@ -337,6 +337,7 @@ onHide(() => {
         name="arrow-left"
         glyph="‹"
         :size="20"
+        @click="goBack"
       />
       <view class="ld-appbar-title is-interactive">
         <view class="deck-switch" @click="openDeckSwitch">
