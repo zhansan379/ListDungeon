@@ -9,6 +9,8 @@ app/unpackage/
 # 本地工具与系统文件
 .hbuilderx/
 app/.hbuilderx/
+# HBuilderX 打包时校验原生资源用的 static 副本（scripts/sync-icons.mjs 生成）
+app/static/
 .DS_Store
 Thumbs.db
 *.log

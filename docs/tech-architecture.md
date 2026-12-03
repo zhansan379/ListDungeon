@@ -870,6 +870,6 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 下一阶段待办：
 
-1. 按 `m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
+1. 按 `docs/m0-device-verification.md` 补测原生通知、文件分享、字体与 Markdown 渲染。
 2. 卡片编辑器支持光标处插入与本地图片。
 3. P1：云同步、等级称号。

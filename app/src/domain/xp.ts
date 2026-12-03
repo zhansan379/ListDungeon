@@ -21,26 +21,3 @@ export function xpForDifficultyValue(value: string): number {
 export function xpForReview(): number {
   return REVIEW_XP;
 }
-
-export interface XpSourceTotals {
-  task: number;
-  review: number;
-  focus: number;
-  other: number;
-}
-
-/**
- * 经验来源占一段进度条的百分比。
- *
- * 分母固定为四项绝对值之和，负值（例如撤销后产生的「其他调整 -12 XP」）
- * 也占自己的一段，不会被吞掉；数值本身保持正负号由调用方展示。
- */
-export function xpSourcePercent(value: number, totals: XpSourceTotals): number {
-  const total =
-    Math.abs(totals.task) +
-    Math.abs(totals.review) +
-    Math.abs(totals.focus) +
-    Math.abs(totals.other);
-  if (total <= 0) return 0;
-  return Math.min(100, (Math.abs(value) / total) * 100);
-}

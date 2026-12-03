@@ -18,4 +18,4 @@ App icon: "Scroll Unfurled" by Lorc (game-icons.net), CC BY 3.0
 
 ## 其他素材
 
-背景图见 `scenery-credits.md`。
+背景图见 `docs/scenery-credits.md`。

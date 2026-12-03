@@ -52,6 +52,19 @@ export function getDatabase(): Promise<AppDatabase> {
   return opening;
 }
 
+/** 关闭当前连接并清空缓存，供「清空数据」后重启前调用。 */
+export async function closeDatabase(): Promise<void> {
+  const current = opening;
+  opening = null;
+  if (!current) return;
+  try {
+    const db = await current;
+    await db.close();
+  } catch (error) {
+    console.warn('[ListDungeon] 关闭数据库失败', error);
+  }
+}
+
 /** 数据库实际占用字节数，读不到时返回 0。 */
 export async function getDatabaseBytes(): Promise<number> {
   // #ifdef APP-PLUS

@@ -93,8 +93,16 @@ export function createPlusDriver(name = 'listdungeon'): SqlDriver {
           name,
           path: `_doc/${name}.db`,
           success: () => resolve(),
-          fail: (error: unknown) =>
-            reject(new Error(`SQLITE_OPEN_FAILED: ${describeError(error)}`)),
+          fail: (error: unknown) => {
+            const message = describeError(error);
+            // 重启 App 时旧连接可能还挂在同一进程里，plus.sqlite 按 name 操作，
+            // 已打开就继续复用，避免 DB_OPEN_FAILED: -1402 Same Name Already Open。
+            if (/same name already open|-1402/i.test(message)) {
+              resolve();
+              return;
+            }
+            reject(new Error(`SQLITE_OPEN_FAILED: ${message}`));
+          },
         });
       }).catch((error) => {
         opening = null;

@@ -13,14 +13,7 @@
             "alwaysShowBeforeRender" : false,
             "waiting" : false,
             "autoclose" : false,
-            "delay" : 0,
-            "androidStyle" : "default",
-            "android" : {
-                "hdpi" : "static/splash/paper/480x762.9.png",
-                "xhdpi" : "static/splash/paper/720x1242.9.png",
-                "xxhdpi" : "static/splash/paper/1080x1882.9.png",
-                "xxxhdpi" : "static/splash/paper/1440x2560.9.png"
-            }
+            "delay" : 0
         },
         "modules" : {
             "SQLite" : {}
@@ -32,6 +25,15 @@
                     "xhdpi" : "static/icons/96x96.png",
                     "xxhdpi" : "static/icons/144x144.png",
                     "xxxhdpi" : "static/icons/192x192.png"
+                }
+            },
+            "splashscreen" : {
+                "androidStyle" : "default",
+                "android" : {
+                    "hdpi" : "static/splash/paper/480x762.9.png",
+                    "xhdpi" : "static/splash/paper/720x1242.9.png",
+                    "xxhdpi" : "static/splash/paper/1080x1882.9.png",
+                    "xxxhdpi" : "static/splash/paper/1440x2560.9.png"
                 }
             },
             "android" : {

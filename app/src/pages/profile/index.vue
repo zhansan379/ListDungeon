@@ -37,7 +37,7 @@ import {
   pickBackupFile,
   readLastBackupAt,
 } from '@/platform/backup';
-import { getDatabase, getDatabaseBytes } from '@/platform/db';
+import { closeDatabase, getDatabase, getDatabaseBytes } from '@/platform/db';
 import {
   cancelBreakEnd,
   cancelFocusLive,
@@ -377,8 +377,14 @@ async function clearData(): Promise<void> {
       icon: 'none',
       duration: 1200,
     });
-    // 重启才会重新建库并清空 Pinia 缓存，避免各页残留旧列表
-    setTimeout(restartApp, 600);
+    // 重启才会重新建库并清空 Pinia 缓存；重启前先释放 plus.sqlite 连接，
+    // 否则新运行时会报 -1402 Same Name Already Open。
+    setTimeout(() => {
+      void (async () => {
+        await closeDatabase();
+        restartApp();
+      })();
+    }, 600);
   } catch (error) {
     busy.value = '';
     dataMessage.value = t('settings.clearDataFailed', {
@@ -662,6 +668,11 @@ onUnmounted(clearFocusScrollTimer);
               : t('settings.importFile')
           }}
         </PixelButton>
+      </view>
+
+      <text v-if="dataMessage" class="data-message">{{ dataMessage }}</text>
+
+      <view class="data-danger">
         <PixelButton
           variant="danger"
           block
@@ -675,8 +686,6 @@ onUnmounted(clearFocusScrollTimer);
           }}
         </PixelButton>
       </view>
-
-      <text v-if="dataMessage" class="data-message">{{ dataMessage }}</text>
     </view>
 
     <InfoSheet
@@ -1185,5 +1194,11 @@ onUnmounted(clearFocusScrollTimer);
   font-size: var(--ld-fs-note);
   line-height: 1.5;
   color: var(--ld-success);
+}
+
+.data-danger {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--ld-line);
 }
 </style>
