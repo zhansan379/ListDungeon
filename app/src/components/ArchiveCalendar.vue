@@ -30,8 +30,10 @@ const props = withDefaults(
     compact?: boolean;
     /** 开启四象限后，任务条左侧显示象限色条 */
     showQuadrant?: boolean;
+    /** 没有任何任务时也显示当前月，并允许自由翻月 */
+    alwaysShow?: boolean;
   }>(),
-  { compact: false, showQuadrant: false },
+  { compact: false, showQuadrant: false, alwaysShow: false },
 );
 
 const weekdays = computed(() => monthWeekdays());
@@ -76,7 +78,14 @@ const emit = defineEmits<{
   'update:selectedDate': [value: string];
 }>();
 
-const visibleMonth = ref(props.selectedDate ? monthOf(props.selectedDate) : '');
+const todayMonth = computed(() => monthOf(props.today));
+const visibleMonth = ref(
+  props.selectedDate
+    ? monthOf(props.selectedDate)
+    : props.alwaysShow
+      ? todayMonth.value
+      : '',
+);
 
 const monthBounds = computed(() => {
   let min = '';
@@ -90,7 +99,11 @@ const monthBounds = computed(() => {
 });
 
 const monthGrid = computed(() =>
-  buildMonthGrid(visibleMonth.value || monthBounds.value.max || ''),
+  buildMonthGrid(
+    visibleMonth.value ||
+      monthBounds.value.max ||
+      (props.alwaysShow ? todayMonth.value : ''),
+  ),
 );
 
 const calendarWeeks = computed<CalendarDay[][]>(() =>
@@ -103,16 +116,17 @@ const calendarWeeks = computed<CalendarDay[][]>(() =>
   ),
 );
 
-const canPrevMonth = computed(
-  () =>
-    Boolean(monthBounds.value.min) &&
-    visibleMonth.value > monthBounds.value.min,
+// 没有任务时没有可参照的数据区间，仅在 alwaysShow 下允许自由翻月
+const canPrevMonth = computed(() =>
+  monthBounds.value.min
+    ? visibleMonth.value > monthBounds.value.min
+    : props.alwaysShow,
 );
 
-const canNextMonth = computed(
-  () =>
-    Boolean(monthBounds.value.max) &&
-    visibleMonth.value < monthBounds.value.max,
+const canNextMonth = computed(() =>
+  monthBounds.value.max
+    ? visibleMonth.value < monthBounds.value.max
+    : props.alwaysShow,
 );
 
 function latestDateInMonth(month: string): string {
@@ -129,12 +143,20 @@ function defaultDateForMonth(month: string): string {
   if (monthOf(props.today) === month && props.tasksByDate.has(props.today)) {
     return props.today;
   }
-  return latestDateInMonth(month);
+  const latest = latestDateInMonth(month);
+  if (latest) return latest;
+  return props.alwaysShow ? `${month}-01` : '';
 }
 
 function moveMonth(delta: number): void {
-  const next = shiftMonth(visibleMonth.value, delta);
-  if (next < monthBounds.value.min || next > monthBounds.value.max) return;
+  const current = visibleMonth.value || todayMonth.value;
+  const next = shiftMonth(current, delta);
+  const bounds = monthBounds.value;
+  if (bounds.min && bounds.max) {
+    if (next < bounds.min || next > bounds.max) return;
+  } else if (!props.alwaysShow) {
+    return;
+  }
   visibleMonth.value = next;
   emit('update:selectedDate', defaultDateForMonth(next));
 }
@@ -155,6 +177,13 @@ watch(
   () => {
     const bounds = monthBounds.value;
     if (!bounds.max) {
+      if (props.alwaysShow) {
+        visibleMonth.value = todayMonth.value;
+        if (monthOf(props.selectedDate) !== todayMonth.value) {
+          emit('update:selectedDate', props.today);
+        }
+        return;
+      }
       visibleMonth.value = '';
       return;
     }

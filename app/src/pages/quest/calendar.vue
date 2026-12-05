@@ -165,10 +165,6 @@ const tasksByDate = computed(() => {
   return map;
 });
 
-const datedCount = computed(
-  () => filteredTasks.value.filter((task) => taskDate(task) !== null).length,
-);
-
 const unscheduledTasks = computed(() =>
   filteredTasks.value.filter(
     (task) => task.status !== 'done' && !taskDate(task),
@@ -384,23 +380,23 @@ onShow(() => {
       {{ t('common.loadingDb') }}
     </view>
 
-    <view v-else-if="filteredTasks.length === 0" class="empty">
-      {{
-        activeTags.length > 0
-          ? t('quest.history.noTagRecords')
-          : t('quest.calendar.noAny')
-      }}
-    </view>
-
     <template v-else>
       <ArchiveCalendar
-        v-if="datedCount > 0"
+        always-show
         :tasks-by-date="tasksByDate"
         :selected-date="selectedDate"
         :today="todayDate"
         :show-quadrant="quadrantEnabled"
         @update:selected-date="selectedDate = $event"
       />
+
+      <view v-if="filteredTasks.length === 0" class="empty">
+        {{
+          activeTags.length > 0
+            ? t('quest.history.noTagRecords')
+            : t('quest.calendar.noAny')
+        }}
+      </view>
 
       <view v-if="selectedTasks.length > 0" class="calendar-group">
         <view class="calendar-head">
