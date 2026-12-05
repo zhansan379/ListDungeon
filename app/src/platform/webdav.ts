@@ -86,7 +86,7 @@ export function webdavRequest(
         header,
         data: init.body,
         dataType: 'text',
-        timeout: 45_000,
+        timeout: 120_000,
         success: (response) => {
           resolve({
             status: Number(response.statusCode) || 0,

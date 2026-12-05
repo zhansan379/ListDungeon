@@ -169,6 +169,7 @@ export async function recordReview(
         review.device_id,
       ],
     );
+    await enqueue(tx, 'entity', `review:${review.id}`, ctx.now);
 
     if (eligible) {
       const seq = await nextSeq(tx, ctx.deviceId);
