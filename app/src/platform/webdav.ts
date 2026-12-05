@@ -18,11 +18,29 @@ export interface WebDavAuth {
   password: string;
 }
 
+const BASE64_ALPHABET =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/**
+ * App 端没有 btoa，账号和应用密码都是 ASCII，直接用纯 JS Base64。
+ */
 function basicAuthHeader(username: string, password: string): string {
-  const bytes = new TextEncoder().encode(`${username}:${password}`);
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `Basic ${btoa(binary)}`;
+  const raw = `${username}:${password}`;
+  let result = '';
+  for (let index = 0; index < raw.length; index += 3) {
+    const first = raw.charCodeAt(index);
+    const second = index + 1 < raw.length ? raw.charCodeAt(index + 1) : 0;
+    const third = index + 2 < raw.length ? raw.charCodeAt(index + 2) : 0;
+    result += BASE64_ALPHABET[first >> 2] ?? '';
+    result += BASE64_ALPHABET[((first & 3) << 4) | (second >> 4)] ?? '';
+    result +=
+      index + 1 < raw.length
+        ? (BASE64_ALPHABET[((second & 15) << 2) | (third >> 6)] ?? '')
+        : '=';
+    result +=
+      index + 2 < raw.length ? (BASE64_ALPHABET[third & 63] ?? '') : '=';
+  }
+  return `Basic ${result}`;
 }
 
 function readEtag(
