@@ -96,6 +96,9 @@ const quest = {
     noTasks: 'No tasks on this day',
     noAny: 'No tasks yet',
     history: 'Completed archive',
+    rotateLandscape: 'Landscape',
+    rotatePortrait: 'Portrait',
+    rotateUnsupported: 'Screen rotation is not supported here',
   },
   history: {
     title: 'Completed archive',

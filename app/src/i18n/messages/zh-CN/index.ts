@@ -1,6 +1,7 @@
 import common from './common';
 import components from './components';
 import domain from './domain';
+import festivals from './festivals';
 import focus from './focus';
 import growth from './growth';
 import mottos from './mottos';
@@ -22,6 +23,7 @@ const zhCN = {
   components,
   domain,
   platform,
+  festivals,
 };
 
 export type Messages = typeof zhCN;

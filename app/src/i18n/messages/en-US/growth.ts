@@ -18,7 +18,7 @@ const growth = {
   xpSource: 'XP sources',
   validActions: 'Effective actions',
   activeCalendar: 'Activity calendar',
-  last3Months: 'Last 3 months',
+  last12Months: 'Last 12 months',
   studyVolume: 'Study volume',
   forgettingCurve: 'Forgetting curve',
   basedOn: 'Based on {count} studied cards',

@@ -95,6 +95,9 @@ const quest = {
     noTasks: '这一天没有任务',
     noAny: '还没有任务',
     history: '已完成档案',
+    rotateLandscape: '横屏查看',
+    rotatePortrait: '竖屏查看',
+    rotateUnsupported: '当前环境不支持旋转屏幕',
   },
   history: {
     title: '已完成档案',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import ArchiveCalendar from '@/components/ArchiveCalendar.vue';
@@ -16,6 +16,12 @@ import { usePageTheme } from '@/composables/usePageTheme';
 import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
+import {
+  calendarStamp,
+  isRecurringCalendarTask,
+  occurrenceMatchesCalendarDate,
+} from '@/domain/calendarTasks';
+import { festivalOf } from '@/domain/festivals';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
@@ -105,32 +111,55 @@ function toggleTag(tag: string): void {
 }
 
 function taskDate(task: TaskListItem): string | null {
-  if (task.status === 'done') {
-    const stamp = task.completed_at ?? task.due_at ?? task.start_at;
-    return stamp ? localDate(stamp, zone) : null;
-  }
-  // 有截止日就按截止日归档；只有开始日的任务也进日历，避免日历变空。
-  const stamp = task.due_at ?? task.start_at;
-  return stamp ? localDate(stamp, zone) : null;
+  // 已完成按完成日；未完成按 截止日 ?? 开始日，与桌面端统一。
+  const stamp =
+    task.status === 'done'
+      ? calendarStamp(task, 'completed', zone)
+      : calendarStamp(task, 'due', zone);
+  return stamp === null ? null : localDate(stamp, zone);
 }
+
+/** 重复任务投影窗口：从今天起向后一年，往回不投影，避免和历史实例重复。 */
+const PROJECTION_DAYS = 365;
+
+const recurringCandidates = computed(() =>
+  activeFilter.value === 'done'
+    ? []
+    : filteredTasks.value.filter((task) => isRecurringCalendarTask(task)),
+);
 
 const tasksByDate = computed(() => {
   const map = new Map<string, TaskListItem[]>();
+  const push = (date: string, task: TaskListItem): void => {
+    const list = map.get(date);
+    if (list) {
+      if (!list.some((item) => item.id === task.id)) list.push(task);
+    } else {
+      map.set(date, [task]);
+    }
+  };
+
   for (const task of filteredTasks.value) {
     const date = taskDate(task);
-    if (!date) continue;
-    const list = map.get(date);
-    if (list) list.push(task);
-    else map.set(date, [task]);
+    if (date) push(date, task);
   }
+
+  const candidates = recurringCandidates.value;
+  if (candidates.length > 0) {
+    const end = shiftLocalDate(todayDate, PROJECTION_DAYS);
+    for (let date = todayDate; date <= end; date = shiftLocalDate(date, 1)) {
+      for (const task of candidates) {
+        if (occurrenceMatchesCalendarDate(task, date, zone)) push(date, task);
+      }
+    }
+  }
+
   return map;
 });
 
-const datedCount = computed(() => {
-  let count = 0;
-  for (const list of tasksByDate.value.values()) count += list.length;
-  return count;
-});
+const datedCount = computed(
+  () => filteredTasks.value.filter((task) => taskDate(task) !== null).length,
+);
 
 const unscheduledTasks = computed(() =>
   filteredTasks.value.filter(
@@ -159,6 +188,8 @@ function dateLabel(date: string): string {
 const selectedLabel = computed(() =>
   selectedDate.value ? dateLabel(selectedDate.value) : '',
 );
+
+const selectedFestival = computed(() => festivalOf(selectedDate.value));
 
 function rowVariant(task: TaskListItem): 'open' | 'done' {
   return task.status === 'done' ? 'done' : 'open';
@@ -192,7 +223,91 @@ function onTaskSheetSelect(key: string): void {
   selectTaskAction(key);
 }
 
+type PlusScreen = { lockOrientation?: (orientation: string) => void };
+
+function plusScreen(): PlusScreen | null {
+  const plusApi = (globalThis as { plus?: { screen?: PlusScreen } }).plus;
+  return plusApi?.screen ?? null;
+}
+
+const isLandscape = ref(false);
+/** 只有用户在本页点过旋转才在离开时恢复竖屏，避免打断系统自动旋转 */
+let rotatedByButton = false;
+
+function readOrientation(): void {
+  const info = uni.getWindowInfo
+    ? uni.getWindowInfo()
+    : uni.getSystemInfoSync();
+  const width = Number(info.windowWidth) || 0;
+  const height = Number(info.windowHeight) || 0;
+  if (width > 0 && height > 0) isLandscape.value = width > height;
+}
+
+const rotateLabel = computed(() =>
+  isLandscape.value
+    ? t('quest.calendar.rotatePortrait')
+    : t('quest.calendar.rotateLandscape'),
+);
+
+function notifyRotateUnsupported(): void {
+  uni.showToast({
+    title: t('quest.calendar.rotateUnsupported'),
+    icon: 'none',
+  });
+}
+
+/** 任务日历在横屏下格子更宽，能同时看到更多任务标题。 */
+function toggleOrientation(): void {
+  // #ifdef APP-PLUS
+  const screen = plusScreen();
+  if (!screen?.lockOrientation) {
+    notifyRotateUnsupported();
+    return;
+  }
+  const next = isLandscape.value ? 'portrait-primary' : 'landscape-primary';
+  try {
+    screen.lockOrientation(next);
+    rotatedByButton = true;
+    // 以 resize 回调为准，这里先给出即时反馈
+    isLandscape.value = next === 'landscape-primary';
+  } catch {
+    notifyRotateUnsupported();
+  }
+  // #endif
+  // #ifndef APP-PLUS
+  notifyRotateUnsupported();
+  // #endif
+}
+
+onMounted(() => {
+  readOrientation();
+  const api = uni as unknown as {
+    onWindowResize?: (handler: () => void) => void;
+  };
+  api.onWindowResize?.(readOrientation);
+});
+
+onUnmounted(() => {
+  const api = uni as unknown as {
+    offWindowResize?: (handler: () => void) => void;
+  };
+  api.offWindowResize?.(readOrientation);
+});
+
+onUnload(() => {
+  // #ifdef APP-PLUS
+  if (!rotatedByButton) return;
+  try {
+    plusScreen()?.lockOrientation?.('portrait-primary');
+  } catch {
+    // 恢复失败不影响页面返回
+  }
+  rotatedByButton = false;
+  // #endif
+});
+
 onShow(() => {
+  readOrientation();
   void quest.loadAll();
 });
 </script>
@@ -203,6 +318,15 @@ onShow(() => {
       <view class="back" @click="goBack">
         <ThemeIcon name="arrow-left" glyph="‹" :size="16" />
         <text class="back-text">{{ ui.labels.appTitle }}</text>
+      </view>
+      <view
+        class="rotate-entry"
+        :class="{ 'is-active': isLandscape }"
+        :title="rotateLabel"
+        :aria-label="rotateLabel"
+        @click="toggleOrientation"
+      >
+        <ThemeIcon name="rotate" glyph="⟳" :size="18" tone="current" />
       </view>
     </view>
 
@@ -254,7 +378,6 @@ onShow(() => {
     <template v-else>
       <ArchiveCalendar
         v-if="datedCount > 0"
-        compact
         :tasks-by-date="tasksByDate"
         :selected-date="selectedDate"
         :today="todayDate"
@@ -264,6 +387,9 @@ onShow(() => {
       <view v-if="selectedTasks.length > 0" class="calendar-group">
         <view class="calendar-head">
           <text class="calendar-date">{{ selectedLabel }}</text>
+          <text v-if="selectedFestival" class="calendar-festival">{{
+            selectedFestival
+          }}</text>
           <text class="calendar-count">{{ selectedTasks.length }}</text>
         </view>
         <QuestTaskRow
@@ -342,6 +468,31 @@ onShow(() => {
   gap: 2px;
 }
 
+.rotate-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--ld-text-soft);
+  transition: color var(--ld-dur-feedback) var(--ld-ease-feedback);
+}
+
+.rotate-entry.is-active {
+  color: var(--ld-accent);
+}
+
+.rotate-entry:active {
+  opacity: 0.6;
+}
+
+/* 横屏时放宽页面，月历七列能铺开显示更多标题 */
+@media (orientation: landscape) {
+  .calendar-page {
+    max-width: 920px;
+  }
+}
+
 .calendar-filter {
   margin: 12px 0 0;
 }
@@ -403,6 +554,13 @@ onShow(() => {
   flex: 1;
   font-size: var(--ld-fs-body);
   font-weight: 700;
+}
+
+.calendar-festival {
+  flex-shrink: 0;
+  margin-right: 8px;
+  font-size: var(--ld-fs-note);
+  color: var(--ld-muted);
 }
 
 .calendar-count {

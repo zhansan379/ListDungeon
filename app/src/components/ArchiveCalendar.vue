@@ -9,9 +9,11 @@ import {
   shiftMonth,
   type MonthCell,
 } from '@/domain/monthGrid';
+import { festivalOf } from '@/domain/festivals';
 
 interface CalendarDay extends MonthCell {
   tasks: TaskListItem[];
+  festival: string | null;
 }
 
 const props = withDefaults(
@@ -53,6 +55,7 @@ const calendarWeeks = computed<CalendarDay[][]>(() =>
     week.map((cell) => ({
       ...cell,
       tasks: props.tasksByDate.get(cell.date) ?? [],
+      festival: festivalOf(cell.date),
     })),
   ),
 );
@@ -177,7 +180,12 @@ watch(
         }"
         @click="selectDay(cell)"
       >
-        <text class="cal-day-num">{{ cell.day }}</text>
+        <view class="cal-day-head">
+          <text class="cal-day-num">{{ cell.day }}</text>
+          <text v-if="cell.festival" class="cal-festival">{{
+            cell.festival
+          }}</text>
+        </view>
         <template v-if="cell.tasks.length > 0">
           <view v-if="compact" class="cal-compact">
             <view class="cal-dot" />
@@ -185,12 +193,18 @@ watch(
               cell.tasks.length
             }}</text>
           </view>
-          <view v-else class="cal-pill">
-            <text class="cal-pill-text">{{ cell.tasks[0].title }}</text>
-            <text v-if="cell.tasks.length > 1" class="cal-pill-more"
-              >+{{ cell.tasks.length - 1 }}</text
+          <template v-else>
+            <view
+              v-for="task in cell.tasks.slice(0, 2)"
+              :key="task.id"
+              class="cal-pill"
             >
-          </view>
+              <text class="cal-pill-text">{{ task.title }}</text>
+            </view>
+            <text v-if="cell.tasks.length > 2" class="cal-pill-more"
+              >+{{ cell.tasks.length - 2 }}</text
+            >
+          </template>
         </template>
       </view>
     </view>
@@ -256,9 +270,28 @@ watch(
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 58px;
+  min-height: 68px;
   padding: 4px 3px 3px;
   border-right: 1px solid var(--ld-line);
+}
+
+.cal-day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cal-festival {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--ld-fs-micro);
+  line-height: 1.2;
+  color: var(--ld-muted);
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .cal-cell:last-child {
@@ -300,6 +333,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 2px;
+  width: 100%;
   margin-top: 2px;
   padding: 1px 3px;
   overflow: hidden;
@@ -319,10 +353,13 @@ watch(
 }
 
 .cal-pill-more {
+  display: block;
   flex-shrink: 0;
+  margin-top: 2px;
   font-size: var(--ld-fs-micro);
   line-height: 1.3;
   color: var(--ld-accent-deep);
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
@@ -350,6 +387,12 @@ watch(
 
 .cal-cell.is-outside .cal-dot,
 .cal-cell.is-outside .cal-dot-count {
+  opacity: 0.45;
+}
+
+.cal-cell.is-outside .cal-festival,
+.cal-cell.is-outside .cal-pill,
+.cal-cell.is-outside .cal-pill-more {
   opacity: 0.45;
 }
 </style>
