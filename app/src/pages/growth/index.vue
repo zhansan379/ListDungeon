@@ -160,7 +160,7 @@ onShow(() => {
       <view class="section">
         <view class="section-head">
           <text class="section-title">{{ t('growth.activeCalendar') }}</text>
-          <text class="section-hint">{{ t('growth.last12Months') }}</text>
+          <text class="section-hint">{{ t('growth.last3Months') }}</text>
         </view>
         <ChartPlaceholder variant="calendar" mode="loading" />
       </view>
@@ -268,13 +268,9 @@ onShow(() => {
       <view class="section">
         <view class="section-head">
           <text class="section-title">{{ t('growth.activeCalendar') }}</text>
-          <text class="section-hint">{{ t('growth.last12Months') }}</text>
+          <text class="section-hint">{{ t('growth.last3Months') }}</text>
         </view>
-        <ActivityCalendar
-          :days="data.days"
-          :today="data.today.localDate"
-          :months="12"
-        />
+        <ActivityCalendar :days="data.days" :today="data.today.localDate" />
       </view>
 
       <view class="section">

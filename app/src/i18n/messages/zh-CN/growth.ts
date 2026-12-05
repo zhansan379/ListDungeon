@@ -18,7 +18,7 @@ const growth = {
   xpSource: '经验来源',
   validActions: '有效行动',
   activeCalendar: '活跃日历',
-  last12Months: '最近一年',
+  last3Months: '最近 3 个月',
   studyVolume: '学习量',
   forgettingCurve: '遗忘曲线',
   basedOn: '基于 {count} 张已学卡片',

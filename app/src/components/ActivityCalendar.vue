@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   buildActivityCalendar,
@@ -18,6 +18,7 @@ const props = withDefaults(
   { months: 3 },
 );
 
+const GAP = 4;
 const LABEL_W = 14;
 const LABEL_GAP = 6;
 const PANEL_PAD = 14;
@@ -33,47 +34,19 @@ const calendar = computed(() =>
   }),
 );
 
-/** 一年视图格子更小；读取窗口宽度随横竖屏变化。 */
-const isYearView = computed(() => (props.months ?? 3) >= 12);
-const gapSize = computed(() => (isYearView.value ? 2 : 4));
-
-const windowWidth = ref(375);
-function readWindowWidth(): void {
-  const info = uni.getWindowInfo ? uni.getWindowInfo() : { windowWidth: 375 };
-  windowWidth.value = info.windowWidth || 375;
-}
-
-onMounted(() => {
-  readWindowWidth();
-  const api = uni as unknown as {
-    onWindowResize?: (handler: () => void) => void;
-  };
-  api.onWindowResize?.(readWindowWidth);
-});
-
-onUnmounted(() => {
-  const api = uni as unknown as {
-    offWindowResize?: (handler: () => void) => void;
-  };
-  api.offWindowResize?.(readWindowWidth);
-});
-
-/** 格子按一屏宽度均分；一年视图最小 6px（超出可横向滚动），多月视图最多 24px。 */
+/** 格子按一屏宽度均分，最多 20px，避免周数少时过胖。 */
 const cellSize = computed(() => {
-  const pageWidth = Math.min(windowWidth.value || 375, 560) - 32;
+  const info = uni.getWindowInfo ? uni.getWindowInfo() : { windowWidth: 375 };
+  const pageWidth = Math.min(info.windowWidth || 375, 560) - 32;
   const available = pageWidth - PANEL_PAD * 2 - LABEL_W - LABEL_GAP;
   const count = Math.max(1, calendar.value.weeks.length);
-  const raw = Math.floor((available - (count - 1) * gapSize.value) / count);
-  return isYearView.value
-    ? Math.max(6, Math.min(raw, 10))
-    : Math.max(10, Math.min(raw, 24));
+  const raw = Math.floor((available - (count - 1) * GAP) / count);
+  return Math.max(10, Math.min(raw, 24));
 });
 
 const gridWidth = computed(() => {
   const count = Math.max(1, calendar.value.weeks.length);
-  return (
-    LABEL_W + LABEL_GAP + count * cellSize.value + (count - 1) * gapSize.value
-  );
+  return LABEL_W + LABEL_GAP + count * cellSize.value + (count - 1) * GAP;
 });
 
 const selected = ref<CalendarCell | null>(null);
@@ -101,77 +74,70 @@ function pick(cell: CalendarCell | null): void {
 
 <template>
   <view class="ld-panel cal-panel">
-    <scroll-view
-      class="cal-scroll"
-      :scroll-x="isYearView"
-      :show-scrollbar="false"
-    >
-      <view class="cal" :style="{ width: `${gridWidth}px` }">
+    <view class="cal" :style="{ width: `${gridWidth}px` }">
+      <view
+        class="cal-months"
+        :style="{
+          paddingLeft: `${LABEL_W + LABEL_GAP}px`,
+          gap: `${GAP}px`,
+        }"
+      >
         <view
-          class="cal-months"
-          :style="{
-            paddingLeft: `${LABEL_W + LABEL_GAP}px`,
-            gap: `${gapSize}px`,
-          }"
+          v-for="week in calendar.weeks"
+          :key="`month-${week.key}`"
+          class="cal-month"
+          :style="{ width: `${cellSize}px` }"
+        >
+          <text v-if="week.monthLabel" class="cal-month-text">
+            {{ week.monthLabel }}
+          </text>
+        </view>
+      </view>
+
+      <view class="cal-body">
+        <view
+          class="cal-weekdays"
+          :style="{ width: `${LABEL_W}px`, gap: `${GAP}px` }"
         >
           <view
-            v-for="week in calendar.weeks"
-            :key="`month-${week.key}`"
-            class="cal-month"
-            :style="{ width: `${cellSize}px` }"
+            v-for="(label, index) in weekdays"
+            :key="label"
+            class="cal-weekday"
+            :style="{ height: `${cellSize}px` }"
           >
-            <text v-if="week.monthLabel" class="cal-month-text">
-              {{ week.monthLabel }}
+            <text v-if="index % 2 === 0" class="cal-weekday-text">
+              {{ label }}
             </text>
           </view>
         </view>
 
-        <view class="cal-body">
+        <view
+          class="cal-weeks"
+          :style="{ marginLeft: `${LABEL_GAP}px`, gap: `${GAP}px` }"
+        >
           <view
-            class="cal-weekdays"
-            :style="{ width: `${LABEL_W}px`, gap: `${gapSize}px` }"
+            v-for="week in calendar.weeks"
+            :key="week.key"
+            class="cal-week"
+            :style="{ gap: `${GAP}px` }"
           >
             <view
-              v-for="(label, index) in weekdays"
-              :key="label"
-              class="cal-weekday"
-              :style="{ height: `${cellSize}px` }"
-            >
-              <text v-if="index % 2 === 0" class="cal-weekday-text">
-                {{ label }}
-              </text>
-            </view>
-          </view>
-
-          <view
-            class="cal-weeks"
-            :style="{ marginLeft: `${LABEL_GAP}px`, gap: `${gapSize}px` }"
-          >
-            <view
-              v-for="week in calendar.weeks"
-              :key="week.key"
-              class="cal-week"
-              :style="{ gap: `${gapSize}px` }"
-            >
-              <view
-                v-for="(cell, index) in week.cells"
-                :key="`${week.key}-${index}`"
-                class="cal-cell"
-                :class="[
-                  cell ? `is-level-${cell.level}` : 'is-blank',
-                  {
-                    'is-picked':
-                      !!cell && selected?.localDate === cell.localDate,
-                  },
-                ]"
-                :style="{ width: `${cellSize}px`, height: `${cellSize}px` }"
-                @click="pick(cell)"
-              />
-            </view>
+              v-for="(cell, index) in week.cells"
+              :key="`${week.key}-${index}`"
+              class="cal-cell"
+              :class="[
+                cell ? `is-level-${cell.level}` : 'is-blank',
+                {
+                  'is-picked': !!cell && selected?.localDate === cell.localDate,
+                },
+              ]"
+              :style="{ width: `${cellSize}px`, height: `${cellSize}px` }"
+              @click="pick(cell)"
+            />
           </view>
         </view>
       </view>
-    </scroll-view>
+    </view>
 
     <view class="cal-foot">
       <text class="cal-info">{{ info }}</text>
@@ -193,11 +159,6 @@ function pick(cell: CalendarCell | null): void {
 .cal-panel {
   margin-top: 10px;
   padding: 12px 14px 10px;
-}
-
-.cal-scroll {
-  width: 100%;
-  white-space: nowrap;
 }
 
 .cal {
