@@ -122,7 +122,7 @@ describe('repeating tasks', () => {
     expect(open[0]?.repeat_rule).toBe('custom:2:day');
   });
 
-  it('keeps the deadline offset when spawning the next instance', async () => {
+  it('stops the series once the next start passes the due date', async () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), {
       title: '每周复盘',
@@ -133,9 +133,32 @@ describe('repeating tasks', () => {
 
     await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
 
-    const open = await listTaskItems(db, 'open');
-    expect(open).toHaveLength(1);
-    expect(open[0]?.start_at).toBe(T0 + 7 * DAY);
-    expect(open[0]?.due_at).toBe(T0 + 9 * DAY);
+    // 下一期在 7 天后，已经超过 2 天后的截止日，不再生成实例
+    expect(await listTaskItems(db, 'open')).toHaveLength(0);
+  });
+
+  it('keeps the due date as the series end for generated instances', async () => {
+    const { db } = await openTestDb();
+    const task = await createTask(db, ctxAt(), {
+      title: '每周复盘',
+      repeatRule: 'weekly',
+      startAt: T0,
+      dueAt: T0 + 10 * DAY,
+    });
+
+    await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
+
+    const first = await listTaskItems(db, 'open');
+    expect(first).toHaveLength(1);
+    expect(first[0]?.start_at).toBe(T0 + 7 * DAY);
+    // 截止日是整条重复的结束日，不随期次平移
+    expect(first[0]?.due_at).toBe(T0 + 10 * DAY);
+
+    await completeTask(db, ctxAt(T0 + 7 * DAY + 1_000), {
+      taskId: first[0]?.id ?? '',
+    });
+
+    // 下一期 14 天后已超过结束日
+    expect(await listTaskItems(db, 'open')).toHaveLength(0);
   });
 });

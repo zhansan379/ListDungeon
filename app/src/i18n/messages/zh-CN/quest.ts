@@ -98,6 +98,7 @@ const quest = {
     rotateLandscape: '横屏查看',
     rotatePortrait: '竖屏查看',
     rotateUnsupported: '当前环境不支持旋转屏幕',
+    repeatCurrentOnly: '重复任务只能完成当前这一期',
   },
   history: {
     title: '已完成档案',
@@ -107,6 +108,7 @@ const quest = {
     yesterday: '昨天',
     monthDay: '{month}月{day}日',
     yearMonth: '{year}年{label}',
+    todayMark: '今',
     editTask: '编辑任务',
     deleteTask: '删除任务',
     noTagRecords: '没有带这些标签的完成记录。',

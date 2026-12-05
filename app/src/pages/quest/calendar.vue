@@ -17,45 +17,45 @@ import { useTaskActions } from '@/composables/useTaskActions';
 import type { TaskListItem } from '@/data/services/taskService';
 import { parseTaskTags } from '@/domain/taskMeta';
 import {
+  calendarRangeOf,
   calendarStamp,
   isRecurringCalendarTask,
   occurrenceMatchesCalendarDate,
 } from '@/domain/calendarTasks';
 import { festivalOf } from '@/domain/festivals';
+import { isRepeatingRule } from '@/domain/repeat';
 import { localDate, shiftLocalDate } from '@/domain/time';
 import { getTimeZone } from '@/platform/device';
 import { useQuestStore } from '@/stores/quest';
+import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useUiModeStore } from '@/stores/uiMode';
 
-type CalendarFilter = 'all' | 'open' | 'done';
+type CalendarFilter = 'open' | 'done';
 
 const theme = usePageTheme();
 const quest = useQuestStore();
+const questView = useQuestViewPrefsStore();
 const ui = useUiModeStore();
 const { t } = useI18n();
 const { tasks, loading, busy, error, toast } = storeToRefs(quest);
+const quadrantEnabled = computed(() => questView.quadrantEnabled);
 
 const zone = getTimeZone();
 const todayDate = localDate(Date.now(), zone);
 const selectedDate = ref(todayDate);
-const activeFilter = ref<CalendarFilter>('all');
+const activeFilter = ref<CalendarFilter>('open');
 const activeTags = ref<string[]>([]);
 
 onLoad((query) => {
   const filter = query?.filter;
-  if (filter === 'open' || filter === 'done' || filter === 'all') {
-    activeFilter.value = filter;
-  }
+  // 兼容旧链接：?filter=all 或未传时都落到待完成
+  if (filter === 'done') activeFilter.value = 'done';
+  else if (filter === 'open') activeFilter.value = 'open';
 });
 
 const filterTabs = computed<
   Array<{ key: CalendarFilter; label: string; count: number }>
 >(() => [
-  {
-    key: 'all',
-    label: t('quest.calendar.all'),
-    count: tasks.value.length,
-  },
   {
     key: 'open',
     label: t('quest.calendar.open'),
@@ -68,15 +68,11 @@ const filterTabs = computed<
   },
 ]);
 
-const statusTasks = computed(() => {
-  if (activeFilter.value === 'open') {
-    return tasks.value.filter((task) => task.status !== 'done');
-  }
-  if (activeFilter.value === 'done') {
-    return tasks.value.filter((task) => task.status === 'done');
-  }
-  return tasks.value;
-});
+const statusTasks = computed(() =>
+  activeFilter.value === 'done'
+    ? tasks.value.filter((task) => task.status === 'done')
+    : tasks.value.filter((task) => task.status !== 'done'),
+);
 
 const tagOptions = computed(() => {
   const counts = new Map<string, number>();
@@ -114,8 +110,8 @@ function taskDate(task: TaskListItem): string | null {
   // 已完成按完成日；未完成按 截止日 ?? 开始日，与桌面端统一。
   const stamp =
     task.status === 'done'
-      ? calendarStamp(task, 'completed', zone)
-      : calendarStamp(task, 'due', zone);
+      ? calendarStamp(task, 'completed')
+      : calendarStamp(task, 'due');
   return stamp === null ? null : localDate(stamp, zone);
 }
 
@@ -140,6 +136,18 @@ const tasksByDate = computed(() => {
   };
 
   for (const task of filteredTasks.value) {
+    // 单次任务的开始→截止区间展开到每一天，日历里画成跨日期色块
+    const range = calendarRangeOf(task, zone);
+    if (range) {
+      for (
+        let date = range.start;
+        date <= range.end;
+        date = shiftLocalDate(date, 1)
+      ) {
+        push(date, task);
+      }
+      continue;
+    }
     const date = taskDate(task);
     if (date) push(date, task);
   }
@@ -203,6 +211,15 @@ function goBack(): void {
 
 function onRowClick(task: TaskListItem): void {
   if (busy.value) return;
+  if (isRepeatingRule(task.repeat_rule) && selectedDate.value > todayDate) {
+    // 重复任务的各期共享同一份配置，但完成只作用于当前这一期：
+    // 点未来投影格不应当把今天（或当前未完成的一期）勾掉。
+    uni.showToast({
+      title: t('quest.calendar.repeatCurrentOnly'),
+      icon: 'none',
+    });
+    return;
+  }
   void quest.toggleTask(task);
 }
 
@@ -381,6 +398,7 @@ onShow(() => {
         :tasks-by-date="tasksByDate"
         :selected-date="selectedDate"
         :today="todayDate"
+        :show-quadrant="quadrantEnabled"
         @update:selected-date="selectedDate = $event"
       />
 
@@ -399,7 +417,7 @@ onShow(() => {
           :variant="rowVariant(task)"
           :busy="busy"
           :show-xp="ui.showXp"
-          :show-quadrant="true"
+          :show-quadrant="quadrantEnabled"
           @click="onRowClick(task)"
           @menu="openTaskActions(task)"
           @step-toggle="quest.toggleStep"
@@ -420,7 +438,7 @@ onShow(() => {
           variant="open"
           :busy="busy"
           :show-xp="ui.showXp"
-          :show-quadrant="true"
+          :show-quadrant="quadrantEnabled"
           @click="onRowClick(task)"
           @menu="openTaskActions(task)"
           @step-toggle="quest.toggleStep"

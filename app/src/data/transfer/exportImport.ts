@@ -446,10 +446,10 @@ async function importEntities(
     if (await localWins(tx, 'task', task)) continue;
     await tx.exec(
       `INSERT OR REPLACE INTO task (
-         id, title, note, difficulty, tags, quadrant, start_at, due_at,
+         id, title, note, difficulty, tags, quadrant, color, start_at, due_at,
          remind_at, repeat_rule, status, sort_order, created_at, updated_at,
          updated_by, deleted_at, rev
-       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         task.id,
         task.title,
@@ -457,6 +457,7 @@ async function importEntities(
         task.difficulty,
         task.tags ?? '[]',
         task.quadrant ?? null,
+        task.color ?? '',
         task.start_at ?? null,
         task.due_at,
         task.remind_at ?? null,

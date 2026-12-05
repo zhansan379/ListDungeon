@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
 import {
@@ -10,6 +11,10 @@ import {
   type MonthCell,
 } from '@/domain/monthGrid';
 import { festivalOf } from '@/domain/festivals';
+import { taskColorOf } from '@/domain/taskColor';
+import { parseQuadrant } from '@/domain/quadrant';
+import { calendarSpanOn } from '@/domain/calendarTasks';
+import { getTimeZone } from '@/platform/device';
 
 interface CalendarDay extends MonthCell {
   tasks: TaskListItem[];
@@ -23,11 +28,49 @@ const props = withDefaults(
     today: string;
     /** 紧凑模式：格子里只显示圆点和数量，不铺任务标题 */
     compact?: boolean;
+    /** 开启四象限后，任务条左侧显示象限色条 */
+    showQuadrant?: boolean;
   }>(),
-  { compact: false },
+  { compact: false, showQuadrant: false },
 );
 
 const weekdays = computed(() => monthWeekdays());
+const { t } = useI18n();
+const zone = getTimeZone();
+
+function spanOn(task: TaskListItem, date: string) {
+  return calendarSpanOn(task, date, zone);
+}
+
+function taskColorClass(task: TaskListItem): string {
+  return `task-color-${taskColorOf(task.color, task.id)}`;
+}
+
+/** 任务条左侧的小色条：红 / 蓝 / 黄 / 灰对应四象限。 */
+function quadrantBarClass(task: TaskListItem): string {
+  if (!props.showQuadrant) return '';
+  const quadrant = parseQuadrant(task.quadrant);
+  return quadrant ? `is-${quadrant}` : '';
+}
+
+function pillClass(task: TaskListItem, date: string): string[] {
+  const span = spanOn(task, date);
+  return [taskColorClass(task), span ? `is-span is-span-${span}` : ''];
+}
+
+function showPillTitle(task: TaskListItem, date: string): boolean {
+  const span = spanOn(task, date);
+  return span === null || span === 'start';
+}
+
+/** 色块任务排在当天最前，保证跨格子的栏目位置稳定。 */
+function sortCellTasks(tasks: TaskListItem[], date: string): TaskListItem[] {
+  return [...tasks].sort((a, b) => {
+    const sa = spanOn(a, date) ? 0 : 1;
+    const sb = spanOn(b, date) ? 0 : 1;
+    return sa - sb;
+  });
+}
 
 const emit = defineEmits<{
   'update:selectedDate': [value: string];
@@ -54,7 +97,7 @@ const calendarWeeks = computed<CalendarDay[][]>(() =>
   monthGrid.value.weeks.map((week) =>
     week.map((cell) => ({
       ...cell,
-      tasks: props.tasksByDate.get(cell.date) ?? [],
+      tasks: sortCellTasks(props.tasksByDate.get(cell.date) ?? [], cell.date),
       festival: festivalOf(cell.date),
     })),
   ),
@@ -182,7 +225,10 @@ watch(
       >
         <view class="cal-day-head">
           <text class="cal-day-num">{{ cell.day }}</text>
-          <text v-if="cell.festival" class="cal-festival">{{
+          <text v-if="cell.date === today" class="cal-today-tag">{{
+            t('quest.history.todayMark')
+          }}</text>
+          <text v-else-if="cell.festival" class="cal-festival">{{
             cell.festival
           }}</text>
         </view>
@@ -198,8 +244,19 @@ watch(
               v-for="task in cell.tasks.slice(0, 2)"
               :key="task.id"
               class="cal-pill"
+              :class="pillClass(task, cell.date)"
+              :title="task.title"
             >
-              <text class="cal-pill-text">{{ task.title }}</text>
+              <view
+                v-if="showPillTitle(task, cell.date) && quadrantBarClass(task)"
+                class="cal-pill-bar"
+                :class="quadrantBarClass(task)"
+              />
+              <text
+                v-if="showPillTitle(task, cell.date)"
+                class="cal-pill-text"
+                >{{ task.title }}</text
+              >
             </view>
             <text v-if="cell.tasks.length > 2" class="cal-pill-more"
               >+{{ cell.tasks.length - 2 }}</text
@@ -294,6 +351,16 @@ watch(
   text-overflow: ellipsis;
 }
 
+.cal-today-tag {
+  flex: none;
+  padding: 0 3px;
+  font-size: var(--ld-fs-micro);
+  line-height: 1.4;
+  color: var(--ld-on-accent);
+  background-color: var(--ld-accent);
+  border-radius: 2px;
+}
+
 .cal-cell:last-child {
   border-right: none;
 }
@@ -341,15 +408,106 @@ watch(
   border-radius: 3px;
 }
 
+/* 跨日期色块：中间格不显示标题，只保留连续的底色；左右多伸出一段盖住格线与留白 */
+.cal-pill.is-span {
+  position: relative;
+  z-index: 1;
+  width: calc(100% + 12px);
+  min-height: 15px;
+  margin-right: -6px;
+  margin-left: -6px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-radius: 0;
+}
+
+.cal-pill.is-span-start {
+  width: calc(100% + 9px);
+  margin-right: -6px;
+  margin-left: -3px;
+  padding-left: 6px;
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+
+.cal-pill.is-span-end {
+  width: calc(100% + 9px);
+  margin-right: -3px;
+  margin-left: -6px;
+  padding-right: 6px;
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+}
+
 .cal-pill-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   font-size: var(--ld-fs-micro);
   line-height: 1.3;
-  color: var(--ld-accent-deep);
+  color: var(--ld-ink);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* 任务条左侧的象限色条 */
+.cal-pill-bar {
+  flex: none;
+  align-self: stretch;
+  width: 3px;
+  min-height: 10px;
+  margin-right: 4px;
+  background-color: var(--ld-q4);
+  border-radius: 1px;
+}
+
+.cal-pill-bar.is-q1 {
+  background-color: var(--ld-q1);
+}
+
+.cal-pill-bar.is-q2 {
+  background-color: var(--ld-q2);
+}
+
+.cal-pill-bar.is-q3 {
+  background-color: var(--ld-q3);
+}
+
+.cal-pill-bar.is-q4 {
+  background-color: var(--ld-q4);
+}
+
+/* 任务色：创建时随机分配，日历里用于区分任务 */
+.cal-pill.task-color-c1 {
+  background-color: var(--ld-task-c1);
+}
+
+.cal-pill.task-color-c2 {
+  background-color: var(--ld-task-c2);
+}
+
+.cal-pill.task-color-c3 {
+  background-color: var(--ld-task-c3);
+}
+
+.cal-pill.task-color-c4 {
+  background-color: var(--ld-task-c4);
+}
+
+.cal-pill.task-color-c5 {
+  background-color: var(--ld-task-c5);
+}
+
+.cal-pill.task-color-c6 {
+  background-color: var(--ld-task-c6);
+}
+
+.cal-pill.task-color-c7 {
+  background-color: var(--ld-task-c7);
+}
+
+.cal-pill.task-color-c8 {
+  background-color: var(--ld-task-c8);
 }
 
 .cal-pill-more {

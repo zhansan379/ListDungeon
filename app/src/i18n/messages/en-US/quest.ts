@@ -99,6 +99,7 @@ const quest = {
     rotateLandscape: 'Landscape',
     rotatePortrait: 'Portrait',
     rotateUnsupported: 'Screen rotation is not supported here',
+    repeatCurrentOnly: 'Only the current occurrence can be completed',
   },
   history: {
     title: 'Completed archive',
@@ -108,6 +109,7 @@ const quest = {
     yesterday: 'Yesterday',
     monthDay: '{month}/{day}',
     yearMonth: '{year} {label}',
+    todayMark: 'T',
     editTask: 'Edit task',
     deleteTask: 'Delete task',
     noTagRecords: 'No completed records with these tags.',
