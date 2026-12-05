@@ -1,6 +1,7 @@
 import type { AppDatabase } from '@/data/sqlite/appDatabase';
 import type { RawSql } from '@/data/driver';
 import { t } from '@/i18n';
+import { reminderLedgerAction } from './reminderLedger';
 import { currentUiText } from './uiPrefs';
 
 // #ifdef APP-PLUS
@@ -368,20 +369,21 @@ async function runSync(
 
   const ledger = usingApp ? await readLedger(db) : {};
 
-  // 原生插件支持精确取消：改时间或删任务时，先撤掉旧通知
+  // 原生插件支持精确取消：只撤销「还没到点、但任务已删除/改期」的提醒。
+  // 已到点触发过的提醒不能再 cancel：原生 cancel 会连通知栏里的通知一起撤掉，
+  // 表现为通知闪一下就消失，铃声也被截断。
   if (usingApp) {
     for (const [id, remindAt] of Object.entries(ledger)) {
-      const next = active.get(id);
-      if (next === undefined || next !== remindAt) {
-        if (nativeUsable) {
-          try {
-            nativeNotify?.cancel({ id });
-          } catch {
-            nativeUsable = false;
-          }
+      const action = reminderLedgerAction(remindAt, active.get(id), now);
+      if (action === 'keep') continue;
+      if (action === 'cancel' && nativeUsable) {
+        try {
+          nativeNotify?.cancel({ id });
+        } catch {
+          nativeUsable = false;
         }
-        delete ledger[id];
       }
+      delete ledger[id];
     }
   }
 

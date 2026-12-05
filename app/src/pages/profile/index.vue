@@ -45,7 +45,7 @@ import {
   cancelFocusLive,
   cancelRestReminder,
 } from '@/platform/focusNotify';
-import { syncReminders } from '@/platform/reminder';
+import { openNotificationSettings, syncReminders } from '@/platform/reminder';
 import { restartApp } from '@/platform/restart';
 import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
@@ -208,6 +208,11 @@ function openMottos(): void {
 
 function openTags(): void {
   uni.navigateTo({ url: '/pages/profile/tags' });
+}
+
+function openReminderSettings(): void {
+  if (openNotificationSettings()) return;
+  uni.showToast({ title: t('settings.reminderOpenFailed'), icon: 'none' });
 }
 
 function formatBytes(bytes: number): string {
@@ -578,6 +583,21 @@ onUnmounted(clearFocusScrollTimer);
           :class="{ 'is-on': questView.quadrantEnabled }"
         >
           <view class="setting-switch-knob" />
+        </view>
+      </view>
+      <view class="setting-row" @click="openReminderSettings">
+        <text class="setting-label">{{ t('settings.reminder') }}</text>
+        <view class="setting-value">
+          <text class="setting-value-text">{{
+            t('settings.reminderSystemSettings')
+          }}</text>
+          <ThemeIcon
+            class="setting-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+            tone="muted"
+          />
         </view>
       </view>
     </view>
@@ -1037,6 +1057,11 @@ onUnmounted(clearFocusScrollTimer);
 .setting-value {
   display: flex;
   align-items: center;
+}
+
+.setting-value-text {
+  font-size: var(--ld-fs-body-sm);
+  color: var(--ld-muted);
 }
 
 .setting-tag {

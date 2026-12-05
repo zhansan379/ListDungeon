@@ -46,6 +46,10 @@ const settings = {
   tagColorPurple: 'Purple',
   tagsEmpty: 'No tags yet. Add one to a task and it will show up here.',
   quadrant: 'Four quadrants',
+  reminder: 'Reminders',
+  reminderSystemSettings: 'Notification settings',
+  reminderOpenFailed:
+    'Could not open system settings. Open the app notification settings manually.',
   reviewSection: 'Review',
   reviewModeButtons: 'Button rating',
   reviewModeGesture: 'Swipe gestures',
