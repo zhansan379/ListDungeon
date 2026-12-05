@@ -83,6 +83,7 @@ Settings → Data → Cloud sync accepts a WebDAV URL (Jianguoyun: `https://dav.
 - Remote file: `ListDungeon/listdungeon-sync.json`
 - Sync from desktop once first, or create the `ListDungeon` folder in the cloud drive beforehand
 - Optional passphrase uses the same format as desktop (PBKDF2 + AES-GCM)
+- Encryption depends on runtime WebCrypto; if the app reports it is unavailable, leave the passphrase empty on both sides and sync in plain text
 - Only tasks, skills, reviews and focus records are synced; theme preferences stay per device
 
 ## Tech stack
