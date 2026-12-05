@@ -765,7 +765,7 @@ M3 阶段实测，超出先砍素材再砍字体。
 
 - 内存 Repository 与 SQLite Repository 跑同一套测试。
 - Node 端用 `better-sqlite3` 直接执行同一份 DDL，保证 SQL 语法与索引行为一致。
-- 迁移测试：v1 → v2 不丢数据。
+- 迁移策略：预发布阶段不做历史版本兼容，`user_version` 与 `SCHEMA_VERSION` 不一致时直接重建本地库（见 `data/sqlite/migrate.ts`）。
 
 ### 12.3 集成与端到端
 
