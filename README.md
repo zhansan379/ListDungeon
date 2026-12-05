@@ -85,6 +85,7 @@ npm run build:app
 - 兼容：首次同步会先导入旧版的 `ListDungeon/listdungeon-sync.json`
 - 首次使用请先在桌面端同步一次，或提前在网盘里建好 `ListDungeon` 文件夹
 - 加密口令可选，格式与桌面端一致（PBKDF2 + AES-GCM）
+- 加密依赖运行时的 WebCrypto；如果 App 提示「当前环境不支持加密」，先把两端口令留空使用明文同步
 - 只同步任务、技能、复习与专注记录；主题等界面偏好仍按设备保存
 
 ## 技术栈
