@@ -80,7 +80,9 @@ Import `app/dist/build/app` into HBuilderX and use a custom base. Before the fir
 
 Settings → Data → Cloud sync accepts a WebDAV URL (Jianguoyun: `https://dav.jianguoyun.com/dav`), account and app password. Press **Sync now** to merge with the desktop app.
 
-- Remote file: `ListDungeon/listdungeon-sync.json`
+- Remote layout: `listdungeon-devices.json` plus one `listdungeon-<device id>.manifest.json` / `.snapshot.json` / `.changes-<seq>.json` per device
+- Incremental: only unsynced local changes are uploaded; every 50 changes or 2 MB is compacted into a snapshot
+- Compatibility: the first sync imports the legacy `ListDungeon/listdungeon-sync.json`
 - Sync from desktop once first, or create the `ListDungeon` folder in the cloud drive beforehand
 - Optional passphrase uses the same format as desktop (PBKDF2 + AES-GCM)
 - Only tasks, skills, reviews and focus records are synced; theme preferences stay per device

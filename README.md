@@ -80,7 +80,9 @@ npm run build:app
 
 设置 → 数据 → 云同步 填 WebDAV 地址（坚果云 `https://dav.jianguoyun.com/dav`）、账号与应用密码，点「立即同步」即可和桌面端合并数据。
 
-- 同步文件：`ListDungeon/listdungeon-sync.json`
+- 远端布局：`listdungeon-devices.json` + 每台设备一个 `listdungeon-<设备 id>.manifest.json` / `.snapshot.json` / `.changes-<序号>.json`
+- 增量：只上传本机未同步的改动；每 50 条变更或 2 MB 压缩一次快照
+- 兼容：首次同步会先导入旧版的 `ListDungeon/listdungeon-sync.json`
 - 首次使用请先在桌面端同步一次，或提前在网盘里建好 `ListDungeon` 文件夹
 - 加密口令可选，格式与桌面端一致（PBKDF2 + AES-GCM）
 - 只同步任务、技能、复习与专注记录；主题等界面偏好仍按设备保存
