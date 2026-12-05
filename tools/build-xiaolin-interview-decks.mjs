@@ -2,7 +2,7 @@
  * 抓取小林coding「面试八股题」整站题目：
  *   - flashcards/xiaolin-interview/<slug>.json  每页一个导入包
  *   - flashcards/xiaolin-interview/<slug>.md    同内容 Markdown
- *   - app/src/data/builtinDecksXiaolin.ts       内置牌组数据（生成物）
+ *   - app/src/static/builtin/xiaolin-decks.json 内置牌组数据（生成物，运行时按需读取）
  *
  * 用法：
  *   node tools/build-xiaolin-interview-decks.mjs [indexUrl]
@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url';
 import {
   buildBundle,
   extractPage,
-  renderBuiltinTs,
   slugify,
 } from './lib/xiaolin.mjs';
 
@@ -57,7 +56,8 @@ const NAME_OVERRIDE = {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = join(root, 'flashcards', 'xiaolin-interview');
-const tsPath = join(root, 'app', 'src', 'data', 'builtinDecksXiaolin.ts');
+const builtinDir = join(root, 'app', 'src', 'static', 'builtin');
+const builtinPath = join(builtinDir, 'xiaolin-decks.json');
 const metaPath = join(root, 'app', 'src', 'data', 'builtinDeckMeta.ts');
 
 function extractLinks(html) {
@@ -147,15 +147,9 @@ async function main() {
     );
   }
 
-  await writeFile(
-    tsPath,
-    renderBuiltinTs({
-      exportName: 'XIAOLIN_INTERVIEW_DECKS',
-      decks,
-      source: indexUrl,
-    }),
-    'utf8',
-  );
+  // 放进 static：运行时按需读取，避免全量题库进入 app-service.js 的冷启动解析。
+  await mkdir(builtinDir, { recursive: true });
+  await writeFile(builtinPath, JSON.stringify(decks), 'utf8');
 
   // 轻量元数据给 stores/skill.ts 做来源回填，避免把全量卡片打进技能首页 chunk。
   const metaLines = decks.map(
@@ -167,7 +161,7 @@ async function main() {
     [
       '/**',
       ' * 内置牌组轻量元数据：只给 stores/skill.ts 做来源回填，',
-      ' * 完整卡片内容见 builtinDecksXiaolin.ts（按需加载）。',
+      ' * 完整卡片内容见 app/src/static/builtin/xiaolin-decks.json（运行时按需读取）。',
       ' */',
       'export interface BuiltinDeckMeta {',
       '  id: string;',
@@ -202,7 +196,7 @@ async function main() {
   console.log('');
   console.log(`共 ${decks.length} 个牌组、${totalCards} 张卡`);
   console.log(`导入包: ${outDir}`);
-  console.log(`内置数据: ${tsPath}`);
+  console.log(`内置数据: ${builtinPath}`);
 }
 
 main().catch((error) => {

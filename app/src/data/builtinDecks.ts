@@ -1,5 +1,3 @@
-import { XIAOLIN_INTERVIEW_DECKS } from './builtinDecksXiaolin';
-
 export interface BuiltinCard {
   front: string;
   back: string;
@@ -97,5 +95,3 @@ export const BUILTIN_CATEGORIES: BuiltinCategory[] = [
     ],
   },
 ];
-
-export const BUILTIN_DECKS: BuiltinDeck[] = [...XIAOLIN_INTERVIEW_DECKS];

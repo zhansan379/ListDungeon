@@ -11,11 +11,8 @@ import ThemeIcon from '@/components/ThemeIcon.vue';
 import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useUiModeStore } from '@/stores/uiMode';
-import {
-  BUILTIN_DECKS,
-  type BuiltinCard,
-  type BuiltinDeck,
-} from '@/data/builtinDecks';
+import { type BuiltinCard, type BuiltinDeck } from '@/data/builtinDecks';
+import { loadBuiltinDecks } from '@/data/builtinDecksLoader';
 import {
   deleteCard,
   setCardStudyPool,
@@ -83,12 +80,18 @@ async function load(): Promise<void> {
   if (builtinDeckId.value) {
     loading.value = true;
     error.value = '';
-    const deck =
-      BUILTIN_DECKS.find((item) => item.id === builtinDeckId.value) ?? null;
-    builtinDeck.value = deck;
-    builtinCard.value = deck?.cards[builtinIndex.value] ?? null;
-    deckName.value = deck?.name ?? '';
-    loading.value = false;
+    try {
+      const decks = await loadBuiltinDecks();
+      const deck =
+        decks.find((item) => item.id === builtinDeckId.value) ?? null;
+      builtinDeck.value = deck;
+      builtinCard.value = deck?.cards[builtinIndex.value] ?? null;
+      deckName.value = deck?.name ?? '';
+    } catch (errorValue) {
+      error.value = messageOf(errorValue);
+    } finally {
+      loading.value = false;
+    }
     return;
   }
 

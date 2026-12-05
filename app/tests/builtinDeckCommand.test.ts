@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_DECKS } from '../src/data/builtinDecks';
+import { BUILTIN_DECKS } from './helpers/builtinDecks';
 import { createDeckFromBuiltin } from '../src/data/commands/skillCommands';
 import { openTestDb, ctxAt } from './helpers/testDb';
 

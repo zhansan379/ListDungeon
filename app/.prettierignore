@@ -2,6 +2,6 @@ dist/
 node_modules/
 unpackage/
 src/uni_modules/
-src/data/builtinDecksXiaolin.ts
+src/static/builtin/xiaolin-decks.json
 src/data/builtinDeckMeta.ts
 package-lock.json

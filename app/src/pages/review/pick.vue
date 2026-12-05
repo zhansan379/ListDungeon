@@ -101,7 +101,6 @@ async function loadCandidates(): Promise<void> {
 
 async function joinSelected(): Promise<void> {
   if (submitting.value) return;
-  showOverModal.value = false;
   submitting.value = true;
   try {
     const added = await review.appendNewCards(selectedIds.value);

@@ -4,13 +4,11 @@ import { onShow } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import { usePageTheme } from '@/composables/usePageTheme';
 import ThemeIcon from '@/components/ThemeIcon.vue';
-import {
-  BUILTIN_CATEGORIES,
-  BUILTIN_DECKS,
-  type BuiltinDeck,
-} from '@/data/builtinDecks';
+import { BUILTIN_CATEGORIES, type BuiltinDeck } from '@/data/builtinDecks';
+import { loadBuiltinDecks } from '@/data/builtinDecksLoader';
 import { useSkillStore } from '@/stores/skill';
 import { useUiModeStore } from '@/stores/uiMode';
+import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 
 const theme = usePageTheme();
@@ -22,6 +20,10 @@ const activeCategory = ref('all');
 const activeSub = ref('all');
 const addingId = ref('');
 const addedIds = ref<string[]>([]);
+/** 内置题库不再打进启动包，进入本页时才从 static 读取。 */
+const decks = ref<BuiltinDeck[]>([]);
+const decksLoading = ref(true);
+const decksError = ref('');
 
 const categories = BUILTIN_CATEGORIES;
 const currentCategory = computed(
@@ -33,7 +35,7 @@ const subs = computed(() => currentCategory.value?.subs ?? []);
 
 const filteredDecks = computed(() => {
   const keyword = query.value.trim().toLowerCase();
-  return BUILTIN_DECKS.filter((deck) => {
+  return decks.value.filter((deck) => {
     if (
       activeCategory.value !== 'all' &&
       deck.category !== activeCategory.value
@@ -94,17 +96,31 @@ function openBuiltin(item: BuiltinDeck): void {
   uni.navigateTo({ url: `/pages/skill/builtin?deckId=${item.id}` });
 }
 
+async function loadDecks(): Promise<void> {
+  decksLoading.value = true;
+  decksError.value = '';
+  try {
+    decks.value = await loadBuiltinDecks();
+  } catch (errorValue) {
+    decksError.value = messageOf(errorValue);
+  } finally {
+    decksLoading.value = false;
+  }
+}
+
 onShow(() => {
-  void skill.loadDecks().then(() => {
+  void (async () => {
+    await loadDecks();
+    await skill.loadDecks();
     const sourceIds = new Set(
       skill.decks
         .map((entry) => entry.deck.builtin_id)
         .filter((id): id is string => Boolean(id)),
     );
-    addedIds.value = BUILTIN_DECKS.filter((item) => sourceIds.has(item.id)).map(
-      (item) => item.id,
-    );
-  });
+    addedIds.value = decks.value
+      .filter((item) => sourceIds.has(item.id))
+      .map((item) => item.id);
+  })();
 });
 </script>
 
@@ -194,7 +210,13 @@ onShow(() => {
         </view>
       </view>
 
-      <view v-if="filteredDecks.length === 0" class="empty">
+      <view v-if="decksLoading" class="empty">
+        {{ t('common.loading') }}
+      </view>
+      <view v-else-if="decksError" class="empty" @click="loadDecks">
+        {{ t('common.loadFailed') }}
+      </view>
+      <view v-else-if="filteredDecks.length === 0" class="empty">
         {{ ui.labels.noBuiltinMatch }}
       </view>
     </view>

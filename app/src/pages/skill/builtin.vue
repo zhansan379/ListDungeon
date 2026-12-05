@@ -8,10 +8,11 @@ import { useBuiltinDeckActions } from '@/composables/useBuiltinDeckActions';
 import { usePageTheme } from '@/composables/usePageTheme';
 import {
   BUILTIN_CATEGORIES,
-  BUILTIN_DECKS,
   type BuiltinCard,
   type BuiltinDeck,
 } from '@/data/builtinDecks';
+import { loadBuiltinDecks } from '@/data/builtinDecksLoader';
+import { messageOf } from '@/utils/error';
 import { navigateBackOr } from '@/utils/navigation';
 import { useUiModeStore } from '@/stores/uiMode';
 
@@ -20,9 +21,27 @@ const ui = useUiModeStore();
 const { t } = useI18n();
 const deckId = ref('');
 
-const deck = computed<BuiltinDeck | null>(
-  () => BUILTIN_DECKS.find((item) => item.id === deckId.value) ?? null,
-);
+/** 内置题库按需读取，不随启动包一起解析。 */
+const deck = ref<BuiltinDeck | null>(null);
+const loading = ref(true);
+const loadError = ref('');
+
+async function loadDeck(): Promise<void> {
+  if (!deckId.value) {
+    loading.value = false;
+    return;
+  }
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const decks = await loadBuiltinDecks();
+    deck.value = decks.find((item) => item.id === deckId.value) ?? null;
+  } catch (errorValue) {
+    loadError.value = messageOf(errorValue);
+  } finally {
+    loading.value = false;
+  }
+}
 
 const {
   adding,
@@ -102,6 +121,8 @@ function openExisting(): void {
 
 onLoad((options) => {
   deckId.value = typeof options?.deckId === 'string' ? options.deckId : '';
+  // 题库是异步读的：onShow 早于读取完成，等 deck 就位后再查一次是否已添加。
+  void loadDeck().then(() => refreshExisting());
 });
 
 onShow(() => {
@@ -127,7 +148,11 @@ onShow(() => {
       </view>
     </view>
 
-    <view v-if="!deck" class="empty">{{ ui.labels.deckMissing }}</view>
+    <view v-if="loading" class="empty">{{ t('common.loading') }}</view>
+    <view v-else-if="loadError" class="empty">{{
+      t('common.loadFailed')
+    }}</view>
+    <view v-else-if="!deck" class="empty">{{ ui.labels.deckMissing }}</view>
 
     <template v-else>
       <view class="builtin-head">

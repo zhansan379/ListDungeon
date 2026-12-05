@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_CATEGORIES, BUILTIN_DECKS } from '../src/data/builtinDecks';
+import { BUILTIN_CATEGORIES } from '../src/data/builtinDecks';
+import { BUILTIN_DECKS } from './helpers/builtinDecks';
 
 describe('builtin deck catalog', () => {
   it('keeps every deck inside a known category and subcategory', () => {

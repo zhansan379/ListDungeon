@@ -1,6 +1,6 @@
 /**
  * 内置牌组轻量元数据：只给 stores/skill.ts 做来源回填，
- * 完整卡片内容见 builtinDecksXiaolin.ts（按需加载）。
+ * 完整卡片内容见 app/src/static/builtin/xiaolin-decks.json（运行时按需读取）。
  */
 export interface BuiltinDeckMeta {
   id: string;

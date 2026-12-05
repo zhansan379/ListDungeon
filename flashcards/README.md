@@ -11,7 +11,7 @@
 | `xiaolin-interview/<slug>.json` | 每个页面一个导入包（牌组 + 章节 + 卡片 + 记忆状态） |
 | `xiaolin-interview/<slug>.md` | 同内容的 Markdown，直接阅读或再加工 |
 | `xiaolin-interview/README.md` | 牌组索引表（章节数、卡片数） |
-| `app/src/data/builtinDecksXiaolin.ts` | 内置牌组数据（生成物），App 里一键添加，不占导入步骤 |
+| `app/src/static/builtin/xiaolin-decks.json` | 内置牌组数据（生成物），运行时按需读取，App 里一键添加，不占导入步骤 |
 
 ## 牌组
 
