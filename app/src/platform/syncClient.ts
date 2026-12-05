@@ -70,7 +70,9 @@ export async function testWebDavConnection(
   });
 }
 
-export async function runWebDavSync(): Promise<IncrementalSyncResult> {
+let syncPromise: Promise<IncrementalSyncResult> | null = null;
+
+async function performWebDavSync(): Promise<IncrementalSyncResult> {
   const config = readWebDavConfig();
   const db = await getDatabase();
   return syncIncremental({
@@ -79,6 +81,15 @@ export async function runWebDavSync(): Promise<IncrementalSyncResult> {
     config,
     request: (init) => webdavRequest(init, config),
   });
+}
+
+/** 多个入口可能同时触发；共享同一个进行中的 Promise。 */
+export function runWebDavSync(): Promise<IncrementalSyncResult> {
+  if (syncPromise) return syncPromise;
+  syncPromise = performWebDavSync().finally(() => {
+    syncPromise = null;
+  });
+  return syncPromise;
 }
 
 export async function loadWebDavSyncState(): Promise<WebDavSyncState> {
