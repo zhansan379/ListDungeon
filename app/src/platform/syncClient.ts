@@ -1,0 +1,85 @@
+import {
+  DEFAULT_WEBDAV_FOLDER,
+  DEFAULT_WEBDAV_SERVER,
+  normalizeWebDavConfig,
+  readWebDavSyncState,
+  syncWithWebDav,
+  testWebDav,
+  type WebDavConfig,
+  type WebDavSyncResult,
+  type WebDavSyncState,
+} from '@/data/transfer/webdavSync';
+import { makeCommandContext } from './appContext';
+import { getDatabase } from './db';
+import { webdavRequest } from './webdav';
+
+/**
+ * 同步配置存放在 uni storage。
+ * 应用密码是明文保存的，只适合个人设备；后续可以换成 Android Keystore。
+ */
+export const WEBDAV_SETTINGS_KEY = 'listdungeon.webdav';
+
+const defaultConfig = normalizeWebDavConfig({
+  server: DEFAULT_WEBDAV_SERVER,
+  folder: DEFAULT_WEBDAV_FOLDER,
+});
+
+function parseStoredConfig(value: unknown): Partial<WebDavConfig> | null {
+  if (value && typeof value === 'object') {
+    return value as Partial<WebDavConfig>;
+  }
+  if (typeof value === 'string' && value) {
+    try {
+      return JSON.parse(value) as Partial<WebDavConfig>;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function readWebDavConfig(): WebDavConfig {
+  let stored: Partial<WebDavConfig> | null = null;
+  try {
+    stored = parseStoredConfig(uni.getStorageSync(WEBDAV_SETTINGS_KEY));
+  } catch {
+    stored = null;
+  }
+  if (!stored) return { ...defaultConfig };
+  return normalizeWebDavConfig({ ...defaultConfig, ...stored });
+}
+
+export function saveWebDavConfig(config: Partial<WebDavConfig>): WebDavConfig {
+  const normalized = normalizeWebDavConfig(config);
+  try {
+    uni.setStorageSync(WEBDAV_SETTINGS_KEY, normalized);
+  } catch {
+    // 存储失败不影响本次同步
+  }
+  return normalized;
+}
+
+export async function testWebDavConnection(
+  config: WebDavConfig,
+): Promise<{ folderReady: boolean; fileExists: boolean }> {
+  return testWebDav({
+    config,
+    request: (init) => webdavRequest(init, config),
+  });
+}
+
+export async function runWebDavSync(): Promise<WebDavSyncResult> {
+  const config = readWebDavConfig();
+  const db = await getDatabase();
+  return syncWithWebDav({
+    db,
+    ctx: makeCommandContext(),
+    config,
+    request: (init) => webdavRequest(init, config),
+  });
+}
+
+export async function loadWebDavSyncState(): Promise<WebDavSyncState> {
+  const db = await getDatabase();
+  return readWebDavSyncState(db);
+}

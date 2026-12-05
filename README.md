@@ -76,6 +76,15 @@ npm run build:app
 - 已替换为真实 DCloud AppID
 - `@dcloudio/*` 保持在 `3.0.0-5020620260917001`（编译器 5.26）
 
+## 云同步（WebDAV）
+
+设置 → 数据 → 云同步 填 WebDAV 地址（坚果云 `https://dav.jianguoyun.com/dav`）、账号与应用密码，点「立即同步」即可和桌面端合并数据。
+
+- 同步文件：`ListDungeon/listdungeon-sync.json`
+- 首次使用请先在桌面端同步一次，或提前在网盘里建好 `ListDungeon` 文件夹
+- 加密口令可选，格式与桌面端一致（PBKDF2 + AES-GCM）
+- 只同步任务、技能、复习与专注记录；主题等界面偏好仍按设备保存
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -85,7 +94,7 @@ npm run build:app
 | 调度 | FSRS-6，保留 MVP 间隔降级 |
 | 国际化 | vue-i18n，中 / 英即时切换 |
 | 提醒 | UTS 原生插件，Android / iOS |
-| 同步（预留） | Spring Boot 3 + PostgreSQL，事件幂等入库与游标拉取 |
+| 同步 | WebDAV（坚果云）单文件合并，支持加密；Spring Boot + PostgreSQL 方案保留 |
 
 ## 目录
 

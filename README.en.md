@@ -76,6 +76,15 @@ Import `app/dist/build/app` into HBuilderX and use a custom base. Before the fir
 - replace the placeholder with a real DCloud AppID
 - keep `@dcloudio/*` at `3.0.0-5020620260917001` (compiler 5.26)
 
+## Cloud sync (WebDAV)
+
+Settings → Data → Cloud sync accepts a WebDAV URL (Jianguoyun: `https://dav.jianguoyun.com/dav`), account and app password. Press **Sync now** to merge with the desktop app.
+
+- Remote file: `ListDungeon/listdungeon-sync.json`
+- Sync from desktop once first, or create the `ListDungeon` folder in the cloud drive beforehand
+- Optional passphrase uses the same format as desktop (PBKDF2 + AES-GCM)
+- Only tasks, skills, reviews and focus records are synced; theme preferences stay per device
+
 ## Tech stack
 
 | Layer | Choice |
@@ -85,7 +94,7 @@ Import `app/dist/build/app` into HBuilderX and use a custom base. Before the fir
 | Scheduling | FSRS-6 with an MVP interval fallback |
 | i18n | vue-i18n, instant Chinese / English switching |
 | Reminders | UTS native plugin, Android / iOS |
-| Sync (reserved) | Spring Boot 3 + PostgreSQL, idempotent events and cursor pull |
+| Sync | WebDAV (Jianguoyun) single-file merge with optional encryption; Spring Boot + PostgreSQL plan kept |
 
 ## Layout
 

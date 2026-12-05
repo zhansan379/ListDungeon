@@ -39,6 +39,14 @@ import {
   pickBackupFile,
   readLastBackupAt,
 } from '@/platform/backup';
+import {
+  loadWebDavSyncState,
+  readWebDavConfig,
+  runWebDavSync,
+  saveWebDavConfig,
+  testWebDavConnection,
+} from '@/platform/syncClient';
+import { SyncError, type WebDavConfig } from '@/data/transfer/webdavSync';
 import { getDatabase, getDatabaseBytes } from '@/platform/db';
 import {
   cancelBreakEnd,
@@ -57,6 +65,11 @@ const dataError = ref('');
 const stats = reactive({ task: 0, card: 0, review: 0 });
 const sizeText = ref('—');
 const lastBackupText = ref('—');
+const webdav = reactive<WebDavConfig>(readWebDavConfig());
+const syncBusy = ref<'' | 'test' | 'sync'>('');
+const syncMessage = ref('');
+const syncError = ref('');
+const syncLastText = ref('—');
 
 const settingsStore = useSettingsStore();
 const reviewPrefs = useReviewPrefsStore();
@@ -247,6 +260,116 @@ function refreshBackupTime(): void {
   lastBackupText.value = last ? formatTime(last) : t('settings.neverBackedUp');
 }
 
+function persistWebDav(): void {
+  saveWebDavConfig(webdav);
+}
+
+function syncErrorTextFromCode(code: string): string {
+  switch (code) {
+    case 'SYNC_NOT_CONFIGURED':
+      return t('settings.syncErrNotConfigured');
+    case 'SYNC_SERVER_INVALID':
+      return t('settings.syncErrServer');
+    case 'SYNC_AUTH_FAILED':
+    case 'SYNC_FORBIDDEN':
+      return t('settings.syncErrAuth');
+    case 'SYNC_QUOTA_EXCEEDED':
+      return t('settings.syncErrQuota');
+    case 'SYNC_SERVER_ERROR':
+    case 'SYNC_HTTP_ERROR':
+      return t('settings.syncErrHttp');
+    case 'SYNC_PASSPHRASE_REQUIRED':
+      return t('settings.syncErrPassRequired');
+    case 'SYNC_DECRYPT_FAILED':
+      return t('settings.syncErrDecrypt');
+    case 'SYNC_CRYPTO_UNAVAILABLE':
+      return t('settings.syncErrCrypto');
+    case 'SYNC_CONFLICT':
+      return t('settings.syncErrConflict');
+    case 'SYNC_FORMAT_INVALID':
+    case 'SYNC_VERSION_UNSUPPORTED':
+      return t('settings.syncErrData');
+    default:
+      return code;
+  }
+}
+
+function syncErrorText(error: unknown): string {
+  if (error instanceof SyncError) {
+    if (error.status === 409) return t('settings.syncErrFolderMissing');
+    return syncErrorTextFromCode(error.code);
+  }
+  const message = messageOf(error);
+  if (message.startsWith('IMPORT_')) return t('settings.syncErrData');
+  if (message.startsWith('WEBDAV_')) return t('settings.syncErrNetwork');
+  return message;
+}
+
+async function refreshSyncState(): Promise<void> {
+  try {
+    const state = await loadWebDavSyncState();
+    syncLastText.value = state.lastSyncAt
+      ? formatTime(state.lastSyncAt)
+      : t('settings.syncNever');
+    if (state.lastError) {
+      syncError.value = syncErrorTextFromCode(state.lastError);
+    }
+  } catch {
+    // 同步状态读不到时保持空态
+  }
+}
+
+async function testSync(): Promise<void> {
+  if (busy.value || syncBusy.value) return;
+  persistWebDav();
+  syncBusy.value = 'test';
+  syncMessage.value = t('settings.syncTesting');
+  syncError.value = '';
+  try {
+    const result = await testWebDavConnection({ ...webdav });
+    syncMessage.value = result.fileExists
+      ? t('settings.syncTestOkFile')
+      : t('settings.syncTestOk');
+  } catch (error) {
+    syncMessage.value = '';
+    syncError.value = syncErrorText(error);
+  } finally {
+    syncBusy.value = '';
+  }
+}
+
+async function syncNow(): Promise<void> {
+  if (busy.value || syncBusy.value) return;
+  persistWebDav();
+  syncBusy.value = 'sync';
+  syncMessage.value = t('settings.syncing');
+  syncError.value = '';
+  try {
+    const result = await runWebDavSync();
+    if (result.pushed) {
+      syncMessage.value = result.pulled
+        ? t('settings.syncDoneBoth')
+        : t('settings.syncDonePush');
+    } else if (result.pulled) {
+      syncMessage.value = t('settings.syncDonePull');
+    } else {
+      syncMessage.value = t('settings.syncDoneNoop');
+    }
+    syncLastText.value = formatTime(Date.now());
+    await refreshData();
+    await reloadTaskTags();
+    await quest.refresh();
+    const db = await getDatabase();
+    void syncReminders(db).catch(() => undefined);
+  } catch (error) {
+    syncMessage.value = '';
+    syncError.value = syncErrorText(error);
+    await refreshSyncState();
+  } finally {
+    syncBusy.value = '';
+  }
+}
+
 function importErrorText(error: unknown): string {
   if (error instanceof SyntaxError) return t('settings.errNotJson');
   const message = messageOf(error);
@@ -425,6 +548,7 @@ function refreshOverview(): void {
 
 onMounted(() => {
   refreshBackupTime();
+  void refreshSyncState();
   refreshOverview();
   void settingsStore.load();
 });
@@ -450,7 +574,10 @@ onShow(() => {
   }
 });
 
-onHide(clearFocusScrollTimer);
+onHide(() => {
+  clearFocusScrollTimer();
+  persistWebDav();
+});
 
 onUnmounted(clearFocusScrollTimer);
 </script>
@@ -727,6 +854,105 @@ onUnmounted(clearFocusScrollTimer);
           }}
         </PixelButton>
       </view>
+    </view>
+
+    <view class="ld-panel">
+      <text class="ld-panel-title">{{ t('settings.syncTitle') }}</text>
+      <text class="sync-hint">{{ t('settings.syncHint') }}</text>
+
+      <view class="sync-field">
+        <text class="sync-label">{{ t('settings.syncServer') }}</text>
+        <input
+          v-model="webdav.server"
+          class="sync-input"
+          :placeholder="t('settings.syncServerPlaceholder')"
+          confirm-type="done"
+          @blur="persistWebDav"
+        />
+      </view>
+      <view class="sync-field">
+        <text class="sync-label">{{ t('settings.syncUsername') }}</text>
+        <input
+          v-model="webdav.username"
+          class="sync-input"
+          confirm-type="done"
+          @blur="persistWebDav"
+        />
+      </view>
+      <view class="sync-field">
+        <text class="sync-label">{{ t('settings.syncPassword') }}</text>
+        <input
+          v-model="webdav.password"
+          class="sync-input"
+          :password="true"
+          confirm-type="done"
+          @blur="persistWebDav"
+        />
+      </view>
+      <view class="sync-field">
+        <text class="sync-label">{{ t('settings.syncFolder') }}</text>
+        <input
+          v-model="webdav.folder"
+          class="sync-input"
+          confirm-type="done"
+          @blur="persistWebDav"
+        />
+      </view>
+      <view class="sync-field">
+        <text class="sync-label">{{ t('settings.syncPassphrase') }}</text>
+        <input
+          v-model="webdav.passphrase"
+          class="sync-input"
+          :password="true"
+          :placeholder="t('settings.syncPassphrasePlaceholder')"
+          confirm-type="done"
+          @blur="persistWebDav"
+        />
+      </view>
+
+      <view class="data-row sync-last">
+        <text class="data-row-label">{{ t('settings.syncLast') }}</text>
+        <text class="data-row-value">{{ syncLastText }}</text>
+      </view>
+
+      <text v-if="syncError" class="setting-error">{{ syncError }}</text>
+      <text v-if="syncMessage" class="data-message">{{ syncMessage }}</text>
+
+      <view class="data-actions">
+        <PixelButton
+          variant="ghost"
+          block
+          :disabled="
+            busy !== '' ||
+            syncBusy !== '' ||
+            !webdav.username ||
+            !webdav.password
+          "
+          @click="testSync"
+        >
+          {{
+            syncBusy === 'test'
+              ? t('settings.syncTesting')
+              : t('settings.syncTest')
+          }}
+        </PixelButton>
+        <PixelButton
+          block
+          :disabled="
+            busy !== '' ||
+            syncBusy !== '' ||
+            !webdav.username ||
+            !webdav.password
+          "
+          @click="syncNow"
+        >
+          {{
+            syncBusy === 'sync' ? t('settings.syncing') : t('settings.syncNow')
+          }}
+        </PixelButton>
+      </view>
+
+      <text class="sync-hint">{{ t('settings.syncHintBottom') }}</text>
     </view>
 
     <InfoSheet
@@ -1246,5 +1472,42 @@ onUnmounted(clearFocusScrollTimer);
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px dashed var(--ld-line);
+}
+
+/* ---------- WebDAV 云同步 ---------- */
+
+.sync-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--ld-fs-note);
+  line-height: 1.5;
+  color: var(--ld-muted);
+}
+
+.sync-field {
+  margin-top: 12px;
+}
+
+.sync-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--ld-fs-caption);
+  color: var(--ld-muted);
+}
+
+.sync-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background-color: var(--ld-surface);
+  border: var(--ld-stroke-w) solid var(--ld-stroke);
+  border-radius: var(--ld-radius);
+  font-size: var(--ld-fs-body);
+  color: var(--ld-ink);
+}
+
+.sync-last {
+  margin-top: 14px;
 }
 </style>
