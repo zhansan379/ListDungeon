@@ -334,20 +334,31 @@ function onRemindSelect(key: string): void {
   }
 }
 
+/** 当前这一分钟的整点时间，用来做自定义提醒的初始值。 */
+function currentMinute(): number {
+  const date = new Date();
+  date.setSeconds(0, 0);
+  return date.getTime();
+}
+
 /** 自定义提醒用 uv-datetime-picker 抽屉，避开原生日期/时间控件 */
 function openCustomReminder(): void {
-  // 没设过提醒、或原提醒已过期时，默认给一个近期时间
+  // 已有未来提醒就沿用；否则默认停在当前时间，而不是固定的偏移量
   remindDraft.value =
     remindAt.value !== null && remindAt.value > Date.now()
       ? remindAt.value
-      : Date.now() + 30 * 60 * 1000;
+      : currentMinute();
   // 等提醒菜单退场，避免两个弹层同时播放动画
   setTimeout(() => remindPickerRef.value?.open(), 220);
 }
 
 function onRemindConfirm(event: { value: number | string }): void {
-  const value = Number(event?.value);
+  let value = Number(event?.value);
   if (!Number.isFinite(value)) return;
+  // 分钟级选择可能落在当前分钟的开头（已经过去），顺延到下一分钟，保证提醒能触发
+  if (value <= Date.now()) {
+    value = (Math.floor(Date.now() / 60_000) + 1) * 60_000;
+  }
   remindAt.value = value;
 }
 
