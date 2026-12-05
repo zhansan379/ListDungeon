@@ -112,6 +112,12 @@
       }
     },
     {
+      "path": "pages/profile/tags",
+      "style": {
+        "navigationBarTitleText": "标签"
+      }
+    },
+    {
       "path": "pages/review/index",
       "style": {
         "navigationBarTitleText": "训练"

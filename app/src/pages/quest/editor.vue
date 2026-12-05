@@ -10,6 +10,7 @@ import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useUiModeStore } from '@/stores/uiMode';
+import { colorOfTag, reloadTaskTags } from '@/composables/useTaskTags';
 import {
   createTask,
   updateTask,
@@ -71,13 +72,12 @@ const quadrant = ref<Quadrant | null>(null);
 const tags = ref<string[]>([]);
 const tagDraft = ref('');
 const tagUsage = ref<TaskTagUsage[]>([]);
+const startDate = ref('');
 const dueDate = ref('');
 const remindAt = ref<number | null>(null);
 const repeatRule = ref('none');
 const repeatMode = ref<RepeatMode>('none');
 const repeatDays = ref<number[]>([]);
-const rangeStart = ref('');
-const rangeEnd = ref('');
 const note = ref('');
 const steps = ref<StepDraft[]>([]);
 const stepDraft = ref('');
@@ -107,13 +107,7 @@ const tagSuggestions = computed(() =>
 
 const tagLimitReached = computed(() => tags.value.length >= MAX_TASK_TAGS);
 
-const repeatModes: RepeatMode[] = [
-  'none',
-  'daily',
-  'weekly',
-  'monthly',
-  'range',
-];
+const repeatModes: RepeatMode[] = ['none', 'daily', 'weekly', 'monthly'];
 
 const REPEAT_I18N: Record<RepeatMode, string> = {
   none: 'domain.repeatNone',
@@ -173,8 +167,7 @@ const repeatIndex = computed(() => {
   return index < 0 ? 0 : index;
 });
 
-/** 日期字段的含义跟着重复状态走：有重复是周期开始日，无重复是这条待办的可用日。 */
-const isRepeating = computed(() => repeatMode.value !== 'none');
+/** 日期字段的含义跟着重复状态走：开始日决定任务什么时候轮到你。 */
 
 const WEEKDAY_LABELS = computed(() => [
   t('quest.editor.weekday0'),
@@ -208,8 +201,16 @@ function formatShortDate(epoch: number, zone: string): string {
 }
 
 const dueDateLabel = computed(() => {
-  if (!dueDate.value) return t('quest.editor.today');
+  if (!dueDate.value) return t('quest.editor.noDeadline');
   return formatShortDate(localDateToEpoch(dueDate.value, 0, 0), getTimeZone());
+});
+
+const startDateLabel = computed(() => {
+  if (!startDate.value) return t('quest.editor.today');
+  return formatShortDate(
+    localDateToEpoch(startDate.value, 0, 0),
+    getTimeZone(),
+  );
 });
 
 /** 周几多选：每周。 */
@@ -217,46 +218,6 @@ const showWeekdayPicker = computed(() => repeatMode.value === 'weekly');
 
 /** 几号多选：每月。 */
 const showMonthDayPicker = computed(() => repeatMode.value === 'monthly');
-
-/** 范围模式：左侧日期字段直接显示区间，点开第三方日历选择 */
-const calendarRef = ref<{ open: () => void } | null>(null);
-const calendarDefault = computed<[string, string]>(() => [
-  rangeStart.value || todayString(),
-  rangeEnd.value || todayString(),
-]);
-
-const rangeLabel = computed(() => {
-  if (!rangeStart.value || !rangeEnd.value) {
-    return t('quest.editor.pickRange');
-  }
-  return `${shortDate(rangeStart.value)} → ${shortDate(rangeEnd.value)}`;
-});
-
-function shortDate(date: string): string {
-  const [year, month, day] = date.split('-');
-  if (!year || !month || !day) return date;
-  const today = localDate(Date.now(), getTimeZone());
-  return year === today.slice(0, 4) ? `${month}-${day}` : date;
-}
-
-function todayString(): string {
-  return localDate(Date.now(), getTimeZone());
-}
-
-function openRangePicker(): void {
-  calendarRef.value?.open();
-}
-
-function onRangeConfirm(event: {
-  range?: { before?: string; after?: string };
-}): void {
-  const start = event?.range?.before ?? '';
-  const end = event?.range?.after ?? '';
-  if (!start || !end) return;
-  rangeStart.value = start <= end ? start : end;
-  rangeEnd.value = start <= end ? end : start;
-  syncRepeatRule();
-}
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -285,27 +246,25 @@ function fillForm(task: TaskListItem | null): void {
   quadrant.value = parseQuadrant(task?.quadrant);
   tags.value = parseTaskTags(task?.tags);
   tagDraft.value = '';
+  startDate.value = task?.start_at
+    ? localDate(task.start_at, getTimeZone())
+    : '';
   dueDate.value = task?.due_at ? localDate(task.due_at, getTimeZone()) : '';
   remindAt.value = task?.remind_at ?? null;
   const zone = getTimeZone();
   const todayStart = localDateToEpoch(localDate(Date.now(), zone), 0, 0);
   const rawRule = task?.repeat_rule ?? 'none';
-  const anchor = task?.due_at ?? todayStart;
+  const anchor = task?.start_at ?? task?.due_at ?? todayStart;
   const parsed = parseRepeatSpec(
     rawRule === 'custom' ? 'custom:1:day' : rawRule,
     anchor,
     zone,
   );
   const spec = toEditableSpec(parsed, anchor, zone);
-  rangeStart.value = '';
-  rangeEnd.value = '';
-  if (spec) {
+  // 日期范围已从重复选项移除；旧数据进编辑器时按「不重复」展示。
+  if (spec && spec.mode !== 'range') {
     repeatMode.value = spec.mode;
     repeatDays.value = spec.days;
-    if (spec.mode === 'range') {
-      rangeStart.value = spec.start;
-      rangeEnd.value = spec.end;
-    }
   } else {
     repeatMode.value = 'none';
     repeatDays.value = [];
@@ -340,6 +299,10 @@ async function loadTask(): Promise<void> {
 
 function onDueChange(event: { detail: { value: string } }): void {
   dueDate.value = event.detail.value;
+}
+
+function onStartChange(event: { detail: { value: string } }): void {
+  startDate.value = event.detail.value;
 }
 
 function chooseReminder(): void {
@@ -445,7 +408,7 @@ function toEditableSpec(
 /** 开始日（含未设置时的今天）作为多选项的默认锚点。 */
 function anchorEpoch(): number {
   const zone = getTimeZone();
-  if (dueDate.value) return localDateToEpoch(dueDate.value, 0, 0);
+  if (startDate.value) return localDateToEpoch(startDate.value, 0, 0);
   return localDateToEpoch(localDate(Date.now(), zone), 0, 0);
 }
 
@@ -463,28 +426,8 @@ function modeUnit(value: RepeatMode): CustomRepeatUnit {
   return 'day';
 }
 
-/** 范围默认从锚点开始，先给一周 */
-function ensureRange(): void {
-  if (rangeStart.value && rangeEnd.value) return;
-  const zone = getTimeZone();
-  const start = dueDate.value || localDate(Date.now(), zone);
-  rangeStart.value = start;
-  rangeEnd.value = shiftLocalDate(start, 6);
-}
-
+/** 重复只有无/每天/每周/每月；日期范围入口已移除。 */
 function syncRepeatRule(): void {
-  if (repeatMode.value === 'range') {
-    ensureRange();
-    repeatRule.value = encodeRepeatSpec({
-      mode: 'range',
-      unit: 'day',
-      interval: 1,
-      days: [],
-      start: rangeStart.value,
-      end: rangeEnd.value,
-    });
-    return;
-  }
   repeatRule.value = encodeRepeatSpec({
     mode: repeatMode.value,
     unit: modeUnit(repeatMode.value),
@@ -498,7 +441,6 @@ function syncRepeatRule(): void {
 function selectRepeatMode(value: RepeatMode): void {
   if (value !== repeatMode.value) {
     repeatDays.value = defaultDays(modeUnit(value));
-    if (value === 'range') ensureRange();
   }
   repeatMode.value = value;
   syncRepeatRule();
@@ -569,19 +511,26 @@ async function submit(): Promise<void> {
     const db = await getDatabase();
     const zone = getTimeZone();
     const todayStart = localDateToEpoch(localDate(Date.now(), zone), 0, 0);
-    // 范围任务以范围起点为准；其他模式用日期字段，并让首期对齐到选中的星期几/几号
-    const rawDue = dueDate.value ? localDateToEpoch(dueDate.value, 0, 0) : null;
-    const start =
-      repeatMode.value === 'range'
-        ? rangeStart.value
-          ? localDateToEpoch(rangeStart.value, 0, 0)
-          : todayStart
-        : (rawDue ?? todayStart);
+    // 开始日决定任务什么时候进入待完成；截止日只用于展示与排序。
+    const startRaw = startDate.value
+      ? localDateToEpoch(startDate.value, 0, 0)
+      : null;
+    const dueRaw = dueDate.value ? localDateToEpoch(dueDate.value, 0, 0) : null;
+    const baseStart = startRaw ?? todayStart;
     const aligned =
       repeatMode.value === 'none'
         ? null
-        : firstOccurrence(repeatRule.value, start, zone);
-    const dueAt = repeatMode.value === 'none' ? rawDue : (aligned ?? start);
+        : firstOccurrence(repeatRule.value, baseStart, zone);
+    const startAt =
+      repeatMode.value === 'none' ? startRaw : (aligned ?? baseStart);
+    const dueAt = dueRaw;
+    if (startAt !== null && dueAt !== null && dueAt < startAt) {
+      uni.showToast({
+        title: t('quest.editor.deadlineBeforeStart'),
+        icon: 'none',
+      });
+      return;
+    }
     const stepInputs: TaskStepInput[] = steps.value
       .filter((step) => step.title.trim())
       .map((step) => ({
@@ -599,6 +548,7 @@ async function submit(): Promise<void> {
         difficulty: difficulty.value,
         quadrant: quadrantInput,
         tags: tags.value,
+        startAt,
         dueAt,
         remindAt: remindAt.value,
         repeatRule: repeatRule.value,
@@ -612,6 +562,7 @@ async function submit(): Promise<void> {
         difficulty: difficulty.value,
         quadrant: quadrantInput,
         tags: tags.value,
+        startAt,
         dueAt,
         remindAt: remindAt.value,
         repeatRule: repeatRule.value,
@@ -620,9 +571,10 @@ async function submit(): Promise<void> {
       });
     }
 
-    if (dueAt !== null && dueAt > Date.now()) {
+    void reloadTaskTags();
+    if (startAt !== null && startAt > Date.now()) {
       uni.showToast({
-        title: t('quest.editor.startsAt', { label: startLabel(dueAt) }),
+        title: t('quest.editor.startsAt', { label: startLabel(startAt) }),
         icon: 'none',
       });
     }
@@ -816,81 +768,87 @@ onUnmounted(() => {
       <view class="form-section">
         <view class="field-grid">
           <view class="field-col">
-            <text class="field-label">{{
-              repeatMode === 'range'
-                ? t('quest.editor.dateRange')
-                : isRepeating
-                  ? t('quest.editor.startFrom')
-                  : t('quest.editor.when')
-            }}</text>
+            <text class="field-label">{{ t('quest.editor.startDate') }}</text>
             <view class="pill-row">
-              <view
-                v-if="repeatMode === 'range'"
-                class="form-pill"
-                :class="{ 'is-empty': !rangeStart }"
-                @click="openRangePicker"
+              <picker
+                class="field-picker"
+                mode="date"
+                :value="startDate"
+                @change="onStartChange"
               >
-                <text class="pill-text">{{ rangeLabel }}</text>
-                <ThemeIcon
-                  class="pill-arrow"
-                  name="chevron-right"
-                  glyph="›"
-                  :size="14"
-                />
-              </view>
-              <template v-else>
-                <picker
-                  class="field-picker"
-                  mode="date"
-                  :value="dueDate"
-                  @change="onDueChange"
-                >
-                  <view class="form-pill" :class="{ 'is-empty': !dueDate }">
-                    <text class="pill-text">{{ dueDateLabel }}</text>
-                    <ThemeIcon
-                      class="pill-arrow"
-                      name="chevron-right"
-                      glyph="›"
-                      :size="14"
-                    />
-                  </view>
-                </picker>
-                <view v-if="dueDate" class="pill-clear" @click="dueDate = ''">
-                  <text class="pill-clear-legacy editor-legacy">×</text>
-                  <PixelIcon
-                    class="editor-pixel"
-                    name="close"
-                    :size="12"
-                    tone="danger"
+                <view class="form-pill" :class="{ 'is-empty': !startDate }">
+                  <text class="pill-text">{{ startDateLabel }}</text>
+                  <ThemeIcon
+                    class="pill-arrow"
+                    name="chevron-right"
+                    glyph="›"
+                    :size="14"
                   />
                 </view>
-              </template>
+              </picker>
+              <view v-if="startDate" class="pill-clear" @click="startDate = ''">
+                <text class="pill-clear-legacy editor-legacy">×</text>
+                <PixelIcon
+                  class="editor-pixel"
+                  name="close"
+                  :size="12"
+                  tone="danger"
+                />
+              </view>
             </view>
           </view>
           <view class="field-col">
-            <text class="field-label">{{
-              t('quest.editor.fieldReminder')
-            }}</text>
-            <view
-              class="form-pill"
-              :class="{ 'is-empty': remindAt === null }"
-              @click="chooseReminder"
-            >
-              <view class="pill-icon editor-line icon-alarm" />
-              <PixelIcon
-                name="alarm"
-                :size="14"
-                tone="muted"
-                class="pill-icon editor-pixel"
-              />
-              <text class="pill-text">{{ reminderText(remindAt) }}</text>
-              <ThemeIcon
-                class="pill-arrow"
-                name="chevron-right"
-                glyph="›"
-                :size="14"
-              />
+            <text class="field-label">{{ t('quest.editor.deadline') }}</text>
+            <view class="pill-row">
+              <picker
+                class="field-picker"
+                mode="date"
+                :value="dueDate"
+                @change="onDueChange"
+              >
+                <view class="form-pill" :class="{ 'is-empty': !dueDate }">
+                  <text class="pill-text">{{ dueDateLabel }}</text>
+                  <ThemeIcon
+                    class="pill-arrow"
+                    name="chevron-right"
+                    glyph="›"
+                    :size="14"
+                  />
+                </view>
+              </picker>
+              <view v-if="dueDate" class="pill-clear" @click="dueDate = ''">
+                <text class="pill-clear-legacy editor-legacy">×</text>
+                <PixelIcon
+                  class="editor-pixel"
+                  name="close"
+                  :size="12"
+                  tone="danger"
+                />
+              </view>
             </view>
+          </view>
+        </view>
+        <view class="field-col field-reminder">
+          <text class="field-label">{{ t('quest.editor.fieldReminder') }}</text>
+          <view
+            class="form-pill"
+            :class="{ 'is-empty': remindAt === null }"
+            @click="chooseReminder"
+          >
+            <view class="pill-icon editor-line icon-alarm" />
+            <PixelIcon
+              name="alarm"
+              :size="14"
+              tone="muted"
+              class="pill-icon editor-pixel"
+            />
+            <text class="pill-text">{{ reminderText(remindAt) }}</text>
+            <ThemeIcon
+              class="pill-arrow"
+              name="chevron-right"
+              glyph="›"
+              :size="14"
+            />
           </view>
         </view>
       </view>
@@ -979,6 +937,7 @@ onUnmounted(() => {
         <view class="form-card tag-card">
           <view v-if="tags.length" class="tag-list">
             <view v-for="(tag, index) in tags" :key="tag" class="tag-chip">
+              <view class="tag-dot" :class="`is-${colorOfTag(tag)}`" />
               {{ tag }}
               <ThemeIcon
                 class="tag-remove"
@@ -1029,6 +988,7 @@ onUnmounted(() => {
                   :size="12"
                   tone="muted"
                 />
+                <view class="tag-dot" :class="`is-${colorOfTag(item.tag)}`" />
                 <text>{{ item.tag }}</text>
               </view>
             </view>
@@ -1063,18 +1023,6 @@ onUnmounted(() => {
       :cancel-text="t('common.cancel')"
       :round="16"
       @confirm="onRemindConfirm"
-    />
-
-    <uv-calendars
-      ref="calendarRef"
-      mode="range"
-      :date="calendarDefault"
-      :clear-date="false"
-      :allow-same-day="true"
-      :show-month="false"
-      :start-text="t('quest.editor.rangeStart')"
-      :end-text="t('quest.editor.rangeEnd')"
-      @confirm="onRangeConfirm"
     />
   </view>
 </template>
@@ -1163,6 +1111,10 @@ onUnmounted(() => {
 
 .field-col + .field-col {
   margin-left: 10px;
+}
+
+.field-reminder {
+  margin-top: 6px;
 }
 
 .pill-row {
@@ -1301,7 +1253,7 @@ onUnmounted(() => {
 }
 
 .repeat-track .seg-indicator {
-  width: calc((100% - 8px) / 5);
+  width: calc((100% - 8px) / 4);
 }
 
 .repeat-track .seg-label {
@@ -1390,6 +1342,11 @@ onUnmounted(() => {
   background-color: var(--ld-bg-alt);
   border: 1px solid var(--ld-line);
   border-radius: var(--ld-radius);
+}
+
+.tag-chip .tag-dot,
+.tag-suggest-chip .tag-dot {
+  margin-right: 5px;
 }
 
 .tag-remove {

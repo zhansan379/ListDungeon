@@ -6,6 +6,7 @@ import {
   focusXpForDuration,
   formatFocusDuration,
   splitFocusHours,
+  splitTaskSpans,
   suggestBreakMs,
   type ActiveFocusTimer,
 } from '../src/domain/focus';
@@ -133,6 +134,55 @@ describe('focus domain', () => {
     expect(suggestBreakMs(50 * MINUTE)).toBe(10 * MINUTE);
     expect(suggestBreakMs(90 * MINUTE)).toBe(18 * MINUTE);
     expect(suggestBreakMs(4 * 60 * MINUTE)).toBe(30 * MINUTE);
+  });
+
+  it('splits a round by task spans and assigns overtime to the last task', () => {
+    const start = T0;
+    const slices = splitTaskSpans(
+      [
+        { start, end: start + 10 * MINUTE },
+        { start: start + 10 * MINUTE, end: start + 30 * MINUTE },
+      ],
+      [
+        { at: start, taskId: 'a', taskTitle: '任务 A', tags: [] },
+        {
+          at: start + 10 * MINUTE,
+          taskId: 'b',
+          taskTitle: '任务 B',
+          tags: ['学习'],
+        },
+      ],
+      start + 30 * MINUTE,
+      5 * MINUTE,
+    );
+
+    expect(slices).toHaveLength(2);
+    expect(slices[0]).toMatchObject({
+      startedAt: start,
+      endedAt: start + 10 * MINUTE,
+      durationMs: 10 * MINUTE,
+      overtimeMs: 0,
+      plannedMs: 10 * MINUTE,
+    });
+    // 心流从最后一段往前分摊
+    expect(slices[1]).toMatchObject({
+      durationMs: 20 * MINUTE,
+      overtimeMs: 5 * MINUTE,
+      plannedMs: 15 * MINUTE,
+    });
+    expect(slices[1]?.span.taskTitle).toBe('任务 B');
+  });
+
+  it('drops spans that started after the round ended', () => {
+    const slices = splitTaskSpans(
+      [{ start: T0, end: T0 + 5 * MINUTE }],
+      [
+        { at: T0, taskId: 'a', taskTitle: 'A', tags: [] },
+        { at: T0 + 6 * MINUTE, taskId: 'b', taskTitle: 'B', tags: [] },
+      ],
+      T0 + 5 * MINUTE,
+    );
+    expect(slices.map((slice) => slice.span.taskTitle)).toEqual(['A']);
   });
 });
 

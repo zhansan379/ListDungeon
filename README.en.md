@@ -25,7 +25,7 @@
 ## Features
 
 **Tasks**
-Every task is a quest. Three difficulty tiers worth 10 / 20 / 40 XP, start dates, reminders, repeat rules, subtasks, tags, notes, and drag-to-reorder. Repeating tasks that have not started sit in Upcoming; completed rows move down automatically. Long titles, URLs, and emoji are handled.
+Every task is a quest. Three difficulty tiers worth 10 / 20 / 40 XP, start and due dates, reminders, repeat rules, subtasks, tags (with their own colors), notes, and drag-to-reorder. Repeating tasks that have not started sit in Upcoming; completed rows move down automatically. Long titles, URLs, and emoji are handled.
 
 **Four quadrants**
 Sort tasks with the Eisenhower matrix: urgent and important, important but not urgent, urgent but not important, and low priority. Drag between cells, add tasks directly, or move unclassified tasks in. Quadrants are an organization layer only; they do not affect XP, stats, or review scheduling.
@@ -40,7 +40,7 @@ Decks, chapters, favorites, and a study pool. Review with swipe gestures (right 
 Tasks, reviews, and focus sessions share one XP and level system. The growth page shows XP sources, an activity heatmap, study-volume bars with a 7-day forecast, a personal forgetting curve, and focus statistics.
 
 **Focus**
-25 / 35 / 45 minutes or a custom countdown, plus a stopwatch mode. Passing the planned time enters flow overtime; breaks are sized from actual focus time. Ambient music, a persistent notification, and task completion are included.
+25 / 35 / 45 minutes or a custom countdown, plus a stopwatch mode. Passing the planned time enters flow overtime; breaks are sized from actual focus time. Switch tasks mid-round and each task is recorded separately. Ambient music, a persistent notification, and task completion are included.
 
 **Local-first**
 `plus.sqlite` on App, `sql.js + localStorage` for the H5 preview. Writes use event sourcing, deletes use tombstones, and undo uses compensating events. JSON file export and merge import are built in.

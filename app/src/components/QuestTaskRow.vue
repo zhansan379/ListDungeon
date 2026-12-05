@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import TaskSteps from '@/components/TaskSteps.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import type { TaskListItem } from '@/data/services/taskService';
+import { useTaskTags } from '@/composables/useTaskTags';
 import { parseTaskTags } from '@/domain/taskMeta';
 import { parseQuadrant } from '@/domain/quadrant';
+import { localDate } from '@/domain/time';
 import { xpForDifficultyValue } from '@/domain/xp';
+import { getTimeZone } from '@/platform/device';
 
 type TaskRowVariant = 'open' | 'future' | 'done';
 
@@ -37,16 +41,39 @@ const emit = defineEmits<{
   stepToggle: [stepId: string];
 }>();
 
+const { t } = useI18n();
+const { colorOf } = useTaskTags();
+
 const xp = computed(() => xpForDifficultyValue(props.task.difficulty));
 
 const quadrant = computed(() =>
   props.showQuadrant ? parseQuadrant(props.task.quadrant) : null,
 );
 
-const chips = computed(() => {
-  const tags = parseTaskTags(props.task.tags);
-  const list = props.futureLabel ? [props.futureLabel, ...tags] : tags;
-  return list.slice(0, props.tagLimit);
+const tagChips = computed(() =>
+  parseTaskTags(props.task.tags)
+    .slice(0, props.tagLimit)
+    .map((tag) => ({ tag, color: colorOf(tag) })),
+);
+
+/** 截止日只做提示：逾期用 danger 色，今天单独说一句。 */
+const deadline = computed(() => {
+  const dueAt = props.task.due_at;
+  if (dueAt === null || props.variant === 'done') return null;
+  const zone = getTimeZone();
+  const date = localDate(dueAt, zone);
+  const today = localDate(Date.now(), zone);
+  if (date < today) {
+    return { text: t('common.overdue'), overdue: true, today: false };
+  }
+  if (date === today) {
+    return { text: t('common.dueToday'), overdue: false, today: true };
+  }
+  return {
+    text: t('common.dueOn', { date: date.slice(5) }),
+    overdue: false,
+    today: false,
+  };
 });
 </script>
 
@@ -78,8 +105,18 @@ const chips = computed(() => {
         <text v-if="showXp" class="task-xp">+{{ xp }}</text>
       </view>
 
-      <view v-if="chips.length" class="chip-row">
-        <text v-for="chip in chips" :key="chip" class="chip">{{ chip }}</text>
+      <view v-if="deadline || futureLabel || tagChips.length" class="chip-row">
+        <text v-if="futureLabel" class="chip">{{ futureLabel }}</text>
+        <text
+          v-if="deadline"
+          class="chip is-deadline"
+          :class="{ 'is-overdue': deadline.overdue }"
+          >{{ deadline.text }}</text
+        >
+        <view v-for="item in tagChips" :key="item.tag" class="chip is-tag">
+          <view class="tag-dot" :class="`is-${item.color}`" />
+          <text class="chip-tag-text">{{ item.tag }}</text>
+        </view>
       </view>
 
       <template v-if="variant !== 'future'">

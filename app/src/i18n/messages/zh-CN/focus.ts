@@ -36,6 +36,11 @@ const focus = {
     continueFocus: '继续专注',
     noActive: '没有进行中的专注',
     startFocus: '开始专注',
+    switchTask: '换任务',
+    switchTitle: '换到哪个任务',
+    switchEmpty: '没有可切换的待办任务',
+    switchedTo: '已切换到《{title}》',
+    taskTrail: '本轮：{titles}',
   },
   setup: {
     hint: '{minutes} 分钟后提醒你结束本轮',

@@ -21,6 +21,8 @@ async function seed(db: Awaited<ReturnType<typeof openTestDb>>['db']) {
     title: '提交周报',
     difficulty: 'hard',
     tags: ['收尾阶段'],
+    startAt: T0,
+    dueAt: T0 + 2 * DAY,
   });
   await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
 
@@ -48,6 +50,8 @@ describe('export / import', () => {
     expect(bundle.format).toBe('listdungeon.export');
     expect(bundle.data.actionEvent).toHaveLength(2);
     expect(bundle.data.review).toHaveLength(1);
+    expect(bundle.data.taskTag).toHaveLength(1);
+    expect(bundle.data.taskTag[0]?.name).toBe('收尾阶段');
 
     const json = serializeBundle(bundle);
     const parsed = parseBundle(json);
@@ -84,9 +88,20 @@ describe('export / import', () => {
     expect(importedCard?.is_favorite).toBe(1);
 
     const importedTask = await target.read((tx) =>
-      tx.get<{ tags: string }>('SELECT tags FROM task WHERE id = ?', [task.id]),
+      tx.get<{
+        tags: string;
+        start_at: number | null;
+        due_at: number | null;
+      }>('SELECT tags, start_at, due_at FROM task WHERE id = ?', [task.id]),
     );
     expect(importedTask?.tags).toBe('["收尾阶段"]');
+    expect(importedTask?.start_at).toBe(T0);
+    expect(importedTask?.due_at).toBe(T0 + 2 * DAY);
+
+    const importedTags = await target.read((tx) =>
+      tx.all<{ name: string }>('SELECT name FROM task_tag ORDER BY name ASC'),
+    );
+    expect(importedTags.map((item) => item.name)).toEqual(['收尾阶段']);
 
     const today = await readTodaySummary(target, '2026-11-29');
     expect(today).toMatchObject({

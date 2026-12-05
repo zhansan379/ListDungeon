@@ -4,7 +4,7 @@ import { listTaskTagUsage } from '../src/data/services/taskService';
 import { DAY, T0, ctxAt, openTestDb } from './helpers/testDb';
 
 describe('task tag usage', () => {
-  it('orders by count then recent use, and skips deleted tasks', async () => {
+  it('orders by count then recent use, and keeps tags from deleted tasks', async () => {
     const { db } = await openTestDb();
     await createTask(db, ctxAt(T0), {
       title: '整理笔记',
@@ -19,9 +19,11 @@ describe('task tag usage', () => {
 
     const usage = await listTaskTagUsage(db);
 
-    expect(usage.map((item) => item.tag)).toEqual(['学习', '工作']);
+    expect(usage.map((item) => item.tag)).toEqual(['学习', '工作', '阅读']);
     expect(usage[0]).toMatchObject({ count: 2, lastUsedAt: T0 + DAY });
     expect(usage[1]).toMatchObject({ count: 1, lastUsedAt: T0 });
+    // 标签是独立定义：任务删光后标签仍在，但使用次数为 0
+    expect(usage[2]).toMatchObject({ count: 0, lastUsedAt: 0 });
   });
 
   it('caps the suggestion list', async () => {

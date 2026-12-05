@@ -373,6 +373,54 @@
   border-color: var(--ld-danger);
 }
 
+/* 标签色点：颜色由 theme.css 的 --ld-tag-* 提供 */
+.tag-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background-color: var(--ld-tag-auto);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.tag-dot.is-red {
+  background-color: var(--ld-tag-red);
+}
+
+.tag-dot.is-orange {
+  background-color: var(--ld-tag-orange);
+}
+
+.tag-dot.is-yellow {
+  background-color: var(--ld-tag-yellow);
+}
+
+.tag-dot.is-green {
+  background-color: var(--ld-tag-green);
+}
+
+.tag-dot.is-blue {
+  background-color: var(--ld-tag-blue);
+}
+
+.tag-dot.is-purple {
+  background-color: var(--ld-tag-purple);
+}
+
+.chip .tag-dot {
+  margin-right: 5px;
+}
+
+.chip.is-tag {
+  display: inline-flex;
+  align-items: center;
+}
+
+.chip.is-deadline {
+  font-variant-numeric: tabular-nums;
+}
+
 /* 像素字体的 + 号在字身中偏左偏下，图标按钮里单独微调 */
 .icon-plus,
 .icon-minus {

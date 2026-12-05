@@ -13,7 +13,7 @@ describe('repeating tasks', () => {
     const task = await createTask(db, ctxAt(), {
       title: '背单词',
       repeatRule: 'daily',
-      dueAt: T0,
+      startAt: T0,
       steps: [{ title: '背 20 个' }],
     });
 
@@ -27,7 +27,8 @@ describe('repeating tasks', () => {
     const open = items.find((item) => item.status === 'open');
     expect(open).toBeDefined();
     expect(open?.id).not.toBe(task.id);
-    expect(open?.due_at).toBe(T0 + DAY);
+    expect(open?.start_at).toBe(T0 + DAY);
+    expect(open?.due_at).toBeNull();
     expect(open?.repeat_rule).toBe('daily');
     expect(open?.stepCount).toBe(1);
     expect(open?.stepDone).toBe(0);
@@ -110,14 +111,31 @@ describe('repeating tasks', () => {
     const task = await createTask(db, ctxAt(), {
       title: '每两天复盘',
       repeatRule: 'custom:2:day',
-      dueAt: T0,
+      startAt: T0,
     });
 
     await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
 
     const open = await listTaskItems(db, 'open');
     expect(open).toHaveLength(1);
-    expect(open[0]?.due_at).toBe(T0 + 2 * DAY);
+    expect(open[0]?.start_at).toBe(T0 + 2 * DAY);
     expect(open[0]?.repeat_rule).toBe('custom:2:day');
+  });
+
+  it('keeps the deadline offset when spawning the next instance', async () => {
+    const { db } = await openTestDb();
+    const task = await createTask(db, ctxAt(), {
+      title: '每周复盘',
+      repeatRule: 'weekly',
+      startAt: T0,
+      dueAt: T0 + 2 * DAY,
+    });
+
+    await completeTask(db, ctxAt(T0 + 1_000), { taskId: task.id });
+
+    const open = await listTaskItems(db, 'open');
+    expect(open).toHaveLength(1);
+    expect(open[0]?.start_at).toBe(T0 + 7 * DAY);
+    expect(open[0]?.due_at).toBe(T0 + 9 * DAY);
   });
 });

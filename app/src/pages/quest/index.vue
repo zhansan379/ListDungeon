@@ -21,6 +21,7 @@ import { useDragReorder } from '@/composables/useDragReorder';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useQuestHeroScroll } from '@/composables/useQuestHeroScroll';
 import { useTaskActions } from '@/composables/useTaskActions';
+import { useTaskTags } from '@/composables/useTaskTags';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
 import { useQuestStore } from '@/stores/quest';
@@ -44,6 +45,7 @@ const questView = useQuestViewPrefsStore();
 const tabNav = useTabNavStore();
 const ui = useUiModeStore();
 const { t } = useI18n();
+const { version: tagVersion } = useTaskTags();
 
 const quadrantEnabled = computed(() => questView.quadrantEnabled);
 const quadrantView = ref(false);
@@ -55,6 +57,9 @@ watch(quadrantEnabled, (enabled) => {
 
 const heroImage = computed(() => sceneryForSession(theme.theme));
 const showFuture = ref(false);
+
+type DateSort = 'none' | 'asc' | 'desc';
+const dateSort = ref<DateSort>('none');
 
 const {
   tasks,
@@ -127,7 +132,10 @@ const {
 } = useDragReorder({
   rowSelector: '.task-row.is-open',
   // 筛选时列表是子集，按子集排序会打乱整体顺序，直接禁用拖拽
-  ids: () => (filtering.value ? [] : openTasks.value.map((task) => task.id)),
+  ids: () =>
+    filtering.value || dateSort.value !== 'none'
+      ? []
+      : openTasks.value.map((task) => task.id),
   commit: (orderedIds) => quest.reorder(orderedIds),
 });
 
@@ -176,8 +184,54 @@ function filterByTags(list: TaskListItem[]): TaskListItem[] {
   );
 }
 
-const filteredOpenTasks = computed(() => filterByTags(displayOpenTasks.value));
-const filteredFutureTasks = computed(() => filterByTags(futureTasks.value));
+/** 按截止日期排序（没有截止日的按开始日）；都没有的始终排在最后，同级保持手动顺序。 */
+function sortByDue(list: TaskListItem[]): TaskListItem[] {
+  if (dateSort.value === 'none') return list;
+  const direction = dateSort.value === 'asc' ? 1 : -1;
+  const stamp = (task: TaskListItem): number | null =>
+    task.due_at ?? task.start_at;
+  return [...list].sort((a, b) => {
+    const av = stamp(a);
+    const bv = stamp(b);
+    if (av === null) return bv === null ? 0 : 1;
+    if (bv === null) return -1;
+    return (av - bv) * direction;
+  });
+}
+
+const sortTitle = computed(() => {
+  if (dateSort.value === 'asc') return t('quest.index.sortDateAsc');
+  if (dateSort.value === 'desc') return t('quest.index.sortDateDesc');
+  return t('quest.index.sortDate');
+});
+
+const sortIcon = computed(() => {
+  if (dateSort.value === 'asc') return 'sort-asc';
+  if (dateSort.value === 'desc') return 'sort-desc';
+  return 'sort';
+});
+
+const sortGlyph = computed(() => {
+  if (dateSort.value === 'asc') return '↑';
+  if (dateSort.value === 'desc') return '↓';
+  return '⇅';
+});
+
+function cycleDateSort(): void {
+  const next: Record<DateSort, DateSort> = {
+    none: 'asc',
+    asc: 'desc',
+    desc: 'none',
+  };
+  dateSort.value = next[dateSort.value];
+}
+
+const filteredOpenTasks = computed(() =>
+  filterByTags(sortByDue(displayOpenTasks.value)),
+);
+const filteredFutureTasks = computed(() =>
+  filterByTags(sortByDue(futureTasks.value)),
+);
 
 /** 主页已完成只展示最近 7 天，更早的进档案页。 */
 const DONE_WINDOW_DAYS = 7;
@@ -261,9 +315,9 @@ function openHistory(): void {
 }
 
 function futureLabel(task: TaskListItem): string {
-  if (task.due_at === null) return t('quest.index.future');
+  if (task.start_at === null) return t('quest.index.future');
   const zone = getTimeZone();
-  const date = localDate(task.due_at, zone);
+  const date = localDate(task.start_at, zone);
   const today = localDate(Date.now(), zone);
   if (date === today) return t('common.today');
   if (date === shiftLocalDate(today, 1)) return t('common.tomorrow');
@@ -531,6 +585,20 @@ onHide(() => {
             <view class="section-head">
               <text class="section-title">{{ t('quest.index.pending') }}</text>
               <view class="section-tail">
+                <view
+                  class="sort-entry"
+                  :class="{ 'is-active': dateSort !== 'none' }"
+                  :title="sortTitle"
+                  :aria-label="sortTitle"
+                  @click="cycleDateSort"
+                >
+                  <ThemeIcon
+                    :name="sortIcon"
+                    :glyph="sortGlyph"
+                    :size="18"
+                    tone="current"
+                  />
+                </view>
                 <view class="history-entry" @click="openCalendar">
                   <view class="history-entry-icon">
                     <view class="history-entry-ring is-left" />
@@ -610,9 +678,11 @@ onHide(() => {
                   task.updated_at,
                   task.title,
                   task.tags,
+                  task.start_at,
                   task.due_at,
                   task.quadrant,
                   quadrantEnabled,
+                  tagVersion,
                   futureLabel(task),
                 ]"
                 :task="task"
@@ -655,6 +725,7 @@ onHide(() => {
                 task.difficulty,
                 task.quadrant,
                 quadrantEnabled,
+                tagVersion,
               ]"
               :task="task"
               variant="done"
@@ -1057,6 +1128,20 @@ onHide(() => {
   align-items: center;
   gap: 10px;
   margin-left: auto;
+}
+
+/* 待完成标题栏：三态日期排序 */
+.sort-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--ld-muted);
+}
+
+.sort-entry.is-active {
+  color: var(--ld-accent);
 }
 
 /* 待完成标题栏：日历图标，进入已完成任务档案 */

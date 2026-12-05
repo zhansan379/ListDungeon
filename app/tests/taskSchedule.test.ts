@@ -11,7 +11,7 @@ describe('task schedule date', () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), {
       title: '交电费',
-      dueAt: T0 + DAY,
+      startAt: T0 + DAY,
     });
 
     const early = await completeTask(db, ctxAt(T0 + 1_000), {
@@ -29,7 +29,7 @@ describe('task schedule date', () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), {
       title: '整理笔记',
-      dueAt: T0_END_OF_DAY,
+      startAt: T0_END_OF_DAY,
     });
 
     const done = await completeTask(db, ctxAt(T0 + 1_000), {
@@ -41,6 +41,20 @@ describe('task schedule date', () => {
   it('keeps a task without a date immediately available', async () => {
     const { db } = await openTestDb();
     const task = await createTask(db, ctxAt(), { title: '随手记' });
+
+    const done = await completeTask(db, ctxAt(T0 + 1_000), {
+      taskId: task.id,
+    });
+    expect(done.status).toBe('completed');
+  });
+
+  it('does not block on the deadline', async () => {
+    const { db } = await openTestDb();
+    const task = await createTask(db, ctxAt(), {
+      title: '写周报',
+      startAt: T0,
+      dueAt: T0 + 5 * DAY,
+    });
 
     const done = await completeTask(db, ctxAt(T0 + 1_000), {
       taskId: task.id,

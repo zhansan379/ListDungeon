@@ -25,6 +25,9 @@ const quest = {
     deleteTaskMessage:
       '“{title}” will be removed from the list; history and {record} are kept.',
     viewAll: 'All',
+    sortDate: 'Sort by date',
+    sortDateAsc: 'Date ascending, click for descending',
+    sortDateDesc: 'Date descending, click to reset',
   },
   editor: {
     editTitle: 'Edit task',
@@ -39,6 +42,10 @@ const quest = {
     dateRange: 'Date range',
     startFrom: 'Start date',
     when: 'When',
+    startDate: 'Start date',
+    deadline: 'Deadline',
+    noDeadline: 'No deadline',
+    deadlineBeforeStart: 'Deadline cannot be earlier than the start date',
     fieldReminder: 'Reminder',
     fieldRepeat: 'Repeat',
     fieldQuadrant: 'Quadrant',

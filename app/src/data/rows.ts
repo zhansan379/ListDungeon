@@ -1,3 +1,12 @@
+/** 独立的标签定义：任务只存标签名，标签可以没有任务。 */
+export interface TaskTagRow {
+  name: string;
+  /** 空字符串表示自动配色 */
+  color: string;
+  created_at: number;
+  updated_at: number;
+}
+
 export interface TaskRow {
   id: string;
   title: string;
@@ -6,6 +15,9 @@ export interface TaskRow {
   tags: string;
   /** 四象限：q1-q4；NULL = 未分类 */
   quadrant: string | null;
+  /** 开始日期：到这天任务才进入待完成；NULL = 立即待办 */
+  start_at: number | null;
+  /** 截止日期：只用于展示与排序，不拦截打卡 */
   due_at: number | null;
   remind_at: number | null;
   repeat_rule: string;

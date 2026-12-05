@@ -35,8 +35,8 @@ watch(
 );
 
 function compareDue(a: TaskListItem, b: TaskListItem): number {
-  const ad = a.due_at ?? Number.MAX_SAFE_INTEGER;
-  const bd = b.due_at ?? Number.MAX_SAFE_INTEGER;
+  const ad = a.due_at ?? a.start_at ?? Number.MAX_SAFE_INTEGER;
+  const bd = b.due_at ?? b.start_at ?? Number.MAX_SAFE_INTEGER;
   return (
     ad - bd ||
     a.sort_order - b.sort_order ||

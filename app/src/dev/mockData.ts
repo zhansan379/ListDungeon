@@ -98,7 +98,7 @@ async function addTask(
     difficulty: input.difficulty ?? 'normal',
     tags: input.tags ?? [],
     quadrant: input.quadrant ?? null,
-    dueAt: dayStart(date),
+    startAt: dayStart(date),
     repeatRule: input.repeatRule,
     steps: input.steps,
   });

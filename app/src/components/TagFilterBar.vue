@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
+import { useTaskTags } from '@/composables/useTaskTags';
 
 interface TagFilterOption {
   tag: string;
@@ -13,6 +14,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ toggle: [tag: string] }>();
+
+const { colorOf } = useTaskTags();
 
 const bumpTags = ref<string[]>([]);
 let bumpTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +78,7 @@ function onToggle(tag: string): void {
             tone="on-accent"
           />
         </view>
+        <view class="tag-dot" :class="`is-${colorOf(option.tag)}`" />
         <text class="tag-filter-label">{{ option.tag }}</text>
         <text
           class="tag-filter-count"
@@ -143,6 +147,10 @@ function onToggle(tag: string): void {
   width: 12px;
   margin-right: 3px;
   opacity: 1;
+}
+
+.tag-filter-chip .tag-dot {
+  margin-right: 5px;
 }
 
 .tag-filter-mark {

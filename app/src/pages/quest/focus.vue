@@ -4,12 +4,16 @@ import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { useI18n } from 'vue-i18n';
 import { storeToRefs } from 'pinia';
 import FocusSetupSheet from '@/components/focus/FocusSetupSheet.vue';
+import ActionSheet from '@/components/pixel/ActionSheet.vue';
+import type { ActionSheetItem } from '@/components/pixel/ActionSheet.vue';
 import PixelIcon from '@/components/pixel/PixelIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useFocusStore } from '@/stores/focus';
 import { useMottoStore } from '@/stores/motto';
+import { useQuestStore } from '@/stores/quest';
 import { useUiModeStore } from '@/stores/uiMode';
 import { completeTask } from '@/data/commands/taskCommands';
+import { parseTaskTags } from '@/domain/taskMeta';
 import { getDatabase } from '@/platform/db';
 import { makeCommandContext } from '@/platform/appContext';
 import { focusSceneFor } from '@/platform/focusScene';
@@ -26,6 +30,7 @@ import { messageOf } from '@/utils/error';
 const theme = usePageTheme();
 const focus = useFocusStore();
 const mottoStore = useMottoStore();
+const quest = useQuestStore();
 const ui = useUiModeStore();
 const { t } = useI18n();
 const {
@@ -44,6 +49,41 @@ const {
 
 const setupVisible = ref(false);
 const taskDone = ref(false);
+const switchVisible = ref(false);
+
+const switchOptions = computed<ActionSheetItem[]>(() =>
+  quest.openTasks
+    .filter((task) => task.id !== active.value?.taskId)
+    .map((task) => ({ key: task.id, label: task.title })),
+);
+
+function openSwitch(): void {
+  focus.syncNow();
+  if (switchOptions.value.length === 0) {
+    uni.showToast({ title: t('focus.page.switchEmpty'), icon: 'none' });
+    return;
+  }
+  switchVisible.value = true;
+}
+
+async function switchNow(key: string): Promise<void> {
+  switchVisible.value = false;
+  const task = quest.openTasks.find((item) => item.id === key);
+  if (!task) return;
+  const ok = await focus.switchTask({
+    taskId: task.id,
+    taskTitle: task.title,
+    tags: parseTaskTags(task.tags),
+  });
+  if (ok) {
+    uni.showToast({
+      title: t('focus.page.switchedTo', {
+        title: shortenTitle(task.title, 10),
+      }),
+      icon: 'none',
+    });
+  }
+}
 
 const view = computed<
   'work' | 'flow' | 'break' | 'done' | 'breakDone' | 'empty'
@@ -166,6 +206,7 @@ async function prepare(): Promise<void> {
     setupVisible.value = true;
   }
   taskDone.value = false;
+  void quest.init({ skipIfFresh: true });
   syncKeepScreen();
 }
 
@@ -363,6 +404,14 @@ async function completeNow(): Promise<void> {
           </view>
 
           <view class="focus-actions">
+            <view
+              v-if="view === 'work' || view === 'flow'"
+              class="focus-btn focus-switch"
+              :aria-label="t('focus.page.switchTask')"
+              @click="openSwitch"
+            >
+              <text class="focus-switch-glyph">⇄</text>
+            </view>
             <view class="focus-btn" @click="togglePause">
               <view v-if="running" class="focus-pause-icon">
                 <view class="focus-pause-bar" />
@@ -448,7 +497,11 @@ async function completeNow(): Promise<void> {
             t('focus.page.noFocusXp')
           }}</text>
           <text class="focus-task focus-result-task">{{
-            lastResult?.taskTitle
+            (lastResult?.taskTitles ?? []).length > 1
+              ? t('focus.page.taskTrail', {
+                  titles: (lastResult?.taskTitles ?? []).join(' · '),
+                })
+              : lastResult?.taskTitle
           }}</text>
         </view>
 
@@ -522,6 +575,16 @@ async function completeNow(): Promise<void> {
       :visible="setupVisible"
       @close="setupVisible = false"
       @start="startAgain"
+    />
+
+    <ActionSheet
+      :visible="switchVisible"
+      :items="switchOptions"
+      :title="t('focus.page.switchTitle')"
+      scroll
+      :max-list-height="360"
+      @select="switchNow"
+      @close="switchVisible = false"
     />
   </view>
 </template>
@@ -778,6 +841,13 @@ async function completeNow(): Promise<void> {
   opacity: 0.45;
 }
 
+.focus-switch-glyph {
+  font-family: 'Noto Sans SC', 'PingFang SC', sans-serif;
+  font-size: var(--ld-fs-number);
+  line-height: 1;
+  color: #ffffff;
+}
+
 .focus-pause-icon {
   display: flex;
   gap: 6px;
@@ -967,6 +1037,16 @@ async function completeNow(): Promise<void> {
   .focus-ring-wrap {
     width: 202px;
     height: 202px;
+  }
+
+  .focus-actions {
+    gap: 12px;
+  }
+
+  .focus-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
   }
 }
 

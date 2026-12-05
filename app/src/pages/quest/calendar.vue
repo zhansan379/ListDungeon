@@ -106,10 +106,12 @@ function toggleTag(tag: string): void {
 
 function taskDate(task: TaskListItem): string | null {
   if (task.status === 'done') {
-    const stamp = task.completed_at ?? task.due_at;
+    const stamp = task.completed_at ?? task.due_at ?? task.start_at;
     return stamp ? localDate(stamp, zone) : null;
   }
-  return task.due_at ? localDate(task.due_at, zone) : null;
+  // 有截止日就按截止日归档；只有开始日的任务也进日历，避免日历变空。
+  const stamp = task.due_at ?? task.start_at;
+  return stamp ? localDate(stamp, zone) : null;
 }
 
 const tasksByDate = computed(() => {

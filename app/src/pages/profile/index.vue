@@ -10,9 +10,11 @@ import TabBar from '@/components/TabBar.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useMottoStore } from '@/stores/motto';
+import { useQuestStore } from '@/stores/quest';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useReviewPrefsStore } from '@/stores/reviewPrefs';
 import { useSettingsStore } from '@/stores/settings';
+import { reloadTaskTags } from '@/composables/useTaskTags';
 import { THEME_OPTIONS } from '@/stores/theme';
 import { useTabNavStore } from '@/stores/tabNav';
 import { useUiModeStore } from '@/stores/uiMode';
@@ -43,6 +45,7 @@ import {
   cancelFocusLive,
   cancelRestReminder,
 } from '@/platform/focusNotify';
+import { syncReminders } from '@/platform/reminder';
 import { restartApp } from '@/platform/restart';
 import { confirmModal } from '@/utils/confirm';
 import { messageOf } from '@/utils/error';
@@ -58,6 +61,7 @@ const lastBackupText = ref('—');
 const settingsStore = useSettingsStore();
 const reviewPrefs = useReviewPrefsStore();
 const questView = useQuestViewPrefsStore();
+const quest = useQuestStore();
 const motto = useMottoStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
@@ -202,6 +206,10 @@ function openMottos(): void {
   uni.navigateTo({ url: '/pages/profile/mottos' });
 }
 
+function openTags(): void {
+  uni.navigateTo({ url: '/pages/profile/tags' });
+}
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '—';
   if (bytes < 1024) return `${Math.round(bytes)} B`;
@@ -343,6 +351,9 @@ async function importBackup(): Promise<void> {
       entities: summary.entitiesUpdated,
     });
     await refreshData();
+    await reloadTaskTags();
+    await quest.refresh();
+    void syncReminders(db).catch(() => undefined);
   } catch (error) {
     dataMessage.value = t('settings.importFailed', {
       error: importErrorText(error),
@@ -533,6 +544,18 @@ onUnmounted(clearFocusScrollTimer);
           <text class="setting-number">{{
             t('settings.mottosCount', { count: mottoCount })
           }}</text>
+          <ThemeIcon
+            class="setting-chevron"
+            name="chevron-right"
+            glyph="›"
+            :size="14"
+            tone="muted"
+          />
+        </view>
+      </view>
+      <view class="setting-row" @click="openTags">
+        <text class="setting-label">{{ t('settings.tags') }}</text>
+        <view class="setting-value">
           <ThemeIcon
             class="setting-chevron"
             name="chevron-right"

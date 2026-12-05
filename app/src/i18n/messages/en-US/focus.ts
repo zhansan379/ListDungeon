@@ -36,6 +36,11 @@ const focus = {
     continueFocus: 'Continue focus',
     noActive: 'No focus session running',
     startFocus: 'Start focus',
+    switchTask: 'Switch task',
+    switchTitle: 'Switch to',
+    switchEmpty: 'No open tasks to switch to',
+    switchedTo: 'Switched to “{title}”',
+    taskTrail: 'This round: {titles}',
   },
   setup: {
     hint: 'We will remind you to stop in {minutes} minutes',

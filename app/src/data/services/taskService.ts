@@ -1,7 +1,8 @@
 import type { RawSql } from '../driver';
 import type { TaskRow, TaskStepRow } from '../rows';
 import type { AppDatabase } from '../sqlite/appDatabase';
-import { parseTaskTags } from '../../domain/taskMeta';
+import { countTaskTags } from '../../domain/tagStats';
+import { listTaskTags } from './tagService';
 
 export interface TaskListItem extends TaskRow {
   steps: TaskStepRow[];
@@ -18,42 +19,17 @@ export interface TaskTagUsage {
   lastUsedAt: number;
 }
 
-/** 统计现有任务的标签，按使用次数、最近使用时间排序，供编辑器快速选择。 */
+/** 统计现有标签定义与使用次数，按使用次数、最近使用时间排序，供编辑器快速选择。 */
 export async function listTaskTagUsage(
   db: AppDatabase,
   limit = 8,
 ): Promise<TaskTagUsage[]> {
-  const rows = await db.read((tx) =>
-    tx.all<Pick<TaskRow, 'tags' | 'created_at' | 'updated_at'>>(
-      'SELECT tags, created_at, updated_at FROM task WHERE deleted_at IS NULL',
-    ),
-  );
-
-  const usage = new Map<string, TaskTagUsage>();
-  for (const row of rows) {
-    const usedAt = Math.max(
-      Number(row.updated_at) || 0,
-      Number(row.created_at) || 0,
-    );
-    for (const tag of parseTaskTags(row.tags)) {
-      const item = usage.get(tag);
-      if (item) {
-        item.count += 1;
-        item.lastUsedAt = Math.max(item.lastUsedAt, usedAt);
-      } else {
-        usage.set(tag, { tag, count: 1, lastUsedAt: usedAt });
-      }
-    }
-  }
-
-  return [...usage.values()]
-    .sort(
-      (a, b) =>
-        b.count - a.count ||
-        b.lastUsedAt - a.lastUsedAt ||
-        (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
-    )
-    .slice(0, Math.max(0, limit));
+  const tags = await listTaskTags(db);
+  return tags.slice(0, Math.max(0, limit)).map((item) => ({
+    tag: item.name,
+    count: item.count,
+    lastUsedAt: item.lastUsedAt,
+  }));
 }
 
 async function attachTaskRelations(
@@ -162,14 +138,10 @@ export async function listTaskOverview(
        WHERE t.deleted_at IS NULL`,
     );
 
-    const counts = new Map<string, number>();
     const olderDoneTags: string[] = [];
     let totalDoneCount = 0;
     let olderDoneCount = 0;
     for (const row of stats) {
-      for (const tag of parseTaskTags(row.tags)) {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      }
       if (row.status !== 'done') continue;
       totalDoneCount += 1;
       const completedAt = row.completed_at ?? row.updated_at;
@@ -207,12 +179,7 @@ export async function listTaskOverview(
       totalDoneCount,
       olderDoneCount,
       olderDoneTags,
-      tagCounts: [...counts.entries()]
-        .map(([tag, count]) => ({ tag, count }))
-        .sort(
-          (a, b) =>
-            b.count - a.count || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
-        ),
+      tagCounts: countTaskTags(stats),
     };
   });
 }
