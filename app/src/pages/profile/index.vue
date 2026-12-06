@@ -40,9 +40,11 @@ import {
   pickBackupFile,
   readLastBackupAt,
 } from '@/platform/backup';
+import { applyBackupPrefs, collectBackupPrefs } from '@/platform/backupPrefs';
 import {
   loadWebDavSyncState,
   readWebDavConfig,
+  rebuildWebDavSnapshot,
   runWebDavSync,
   saveWebDavConfig,
   testWebDavConnection,
@@ -471,7 +473,10 @@ async function exportBackup(): Promise<void> {
 
   try {
     const db = await getDatabase();
-    const bundle = await exportBundle(db, makeCommandContext());
+    const bundle = await exportBundle(db, makeCommandContext(), {
+      includeSettings: true,
+    });
+    bundle.prefs = collectBackupPrefs();
     const json = serializeBundle(bundle);
     const location = await exportBackupFile(makeBackupFilename(), json);
 
@@ -483,8 +488,8 @@ async function exportBackup(): Promise<void> {
     markBackupExported();
     refreshBackupTime();
     dataMessage.value = t('settings.exportDone', {
-      tasks: bundle.data.task.length,
-      cards: bundle.data.card.length,
+      tasks: bundle.data.task.filter((task) => task.deleted_at === null).length,
+      cards: bundle.data.card.filter((card) => card.deleted_at === null).length,
       events: bundle.data.actionEvent.length,
       size: formatBytes(json.length),
     });
@@ -501,6 +506,7 @@ async function importBackup(): Promise<void> {
   if (busy.value) return;
   busy.value = 'import';
   dataMessage.value = t('settings.choosingFile');
+  syncError.value = '';
 
   try {
     const picked = await pickBackupFile();
@@ -523,16 +529,49 @@ async function importBackup(): Promise<void> {
     }
 
     const db = await getDatabase();
-    const summary = await importBundle(db, bundle, 'merge');
+    const summary = await importBundle(db, bundle, 'merge', {
+      applySettings: true,
+    });
+    const prefsChanged = applyBackupPrefs(bundle.prefs);
     dataMessage.value = t('settings.importDone', {
       events: summary.eventsAdded,
       reviews: summary.reviewsAdded,
       entities: summary.entitiesUpdated,
     });
     await refreshData();
+    await settingsStore.load();
     await reloadTaskTags();
     await quest.refresh();
     void syncReminders(db).catch(() => undefined);
+
+    // 文件导入不会写 outbox；已配云同步时补推一份快照，
+    // 否则其它设备通过增量同步看不到这次恢复的数据。
+    const syncConfig = readWebDavConfig();
+    if (syncConfig.username && syncConfig.password) {
+      try {
+        const result = await rebuildWebDavSnapshot();
+        dataMessage.value = t('settings.importSnapshotDone', {
+          size: formatBytes(result.uploadedBytes),
+        });
+        await refreshSyncState();
+      } catch (errorValue) {
+        syncError.value = syncErrorText(errorValue);
+      }
+    }
+
+    // 主题/语言等偏好写的是本地存储，运行中的 store 不会自动重读；
+    // 重启一次让新偏好和导入数据一起生效。
+    if (prefsChanged) {
+      uni.showToast({
+        title: t('settings.importReloading'),
+        icon: 'none',
+        duration: 1200,
+      });
+      setTimeout(() => {
+        uni.hideToast();
+        restartApp();
+      }, 700);
+    }
   } catch (error) {
     dataMessage.value = t('settings.importFailed', {
       error: importErrorText(error),
