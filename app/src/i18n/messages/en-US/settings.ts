@@ -51,6 +51,7 @@ const settings = {
   reminderOpenFailed:
     'Could not open system settings. Open the app notification settings manually.',
   reviewSection: 'Review',
+  contentSection: 'Content & reminders',
   reviewModeButtons: 'Button rating',
   reviewModeGesture: 'Swipe gestures',
   appearance: 'Appearance',
@@ -140,8 +141,10 @@ const settings = {
   syncDonePull: 'Pulled updates from the remote.',
   syncDonePush: 'Uploaded local updates.',
   syncDoneBoth: 'Merged both sides and uploaded.',
+  syncTraffic: ' (up {up}, down {down})',
+  syncTrafficPlain: 'up {up} · down {down}',
   syncHintBottom:
-    'Only tasks, skills, reviews and focus records are synced. Theme and widget preferences stay per device.',
+    'Tasks, skills, reviews, focus sessions and notes are synced. Theme and widget preferences stay per device.',
   syncErrNotConfigured: 'Enter an account and app password first.',
   syncErrServer: 'The server URL must start with http:// or https://.',
   syncErrAuth: 'The account or app password is incorrect.',

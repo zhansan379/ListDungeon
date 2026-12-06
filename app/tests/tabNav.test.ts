@@ -88,4 +88,25 @@ describe('tabNav', () => {
     expect(store.indicatorIndex).toBe(2);
     expect(store.moving).toBe(false);
   });
+
+  it('adds the notes tab only after notes are enabled', () => {
+    (globalThis as unknown as { uni: Record<string, unknown> }).uni = {
+      ...(globalThis as unknown as { uni: Record<string, unknown> }).uni,
+      getStorageSync: () => '1',
+    };
+    const store = useTabNavStore();
+
+    expect(store.tabs.map((tab) => tab.key)).toEqual([
+      'quest',
+      'skill',
+      'note',
+      'growth',
+      'profile',
+    ]);
+    store.go('note');
+    expect(switchTab).toHaveBeenCalledWith(
+      expect.objectContaining({ url: '/pages/note/index' }),
+    );
+    expect(store.activeKey).toBe('note');
+  });
 });

@@ -228,3 +228,8 @@
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2012%2012'%20shape-rendering%3D'crispEdges'%3E%3Cpath%20fill%3D'black'%20d%3D'M2%201h8v1h-8zM2%202h1v1h-1zM9%202h1v1h-1zM2%203h1v1h-1zM4%203h1v1h-1zM6%203h2v1h-2zM9%203h1v1h-1zM2%204h1v1h-1zM9%204h1v1h-1zM2%205h1v1h-1zM4%205h1v1h-1zM6%205h2v1h-2zM9%205h1v1h-1zM2%206h1v1h-1zM9%206h1v1h-1zM2%207h8v1h-8z'%2F%3E%3C%2Fsvg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2012%2012'%20shape-rendering%3D'crispEdges'%3E%3Cpath%20fill%3D'black'%20d%3D'M2%201h8v1h-8zM2%202h1v1h-1zM9%202h1v1h-1zM2%203h1v1h-1zM4%203h1v1h-1zM6%203h2v1h-2zM9%203h1v1h-1zM2%204h1v1h-1zM9%204h1v1h-1zM2%205h1v1h-1zM4%205h1v1h-1zM6%205h2v1h-2zM9%205h1v1h-1zM2%206h1v1h-1zM9%206h1v1h-1zM2%207h8v1h-8z'%2F%3E%3C%2Fsvg%3E");
 }
+
+.pxi-note {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2012%2012'%20shape-rendering%3D'crispEdges'%3E%3Cpath%20fill%3D'black'%20d%3D'M2%201h8v1h-8zM1%202h1v8h-1zM10%202h1v6h-1zM2%2010h8v1h-8zM9%209h1v1h-1zM3%204h5v1h-5zM3%206h5v1h-5zM3%208h3v1h-3z'%2F%3E%3C%2Fsvg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2012%2012'%20shape-rendering%3D'crispEdges'%3E%3Cpath%20fill%3D'black'%20d%3D'M2%201h8v1h-8zM1%202h1v8h-1zM10%202h1v6h-1zM2%2010h8v1h-8zM9%209h1v1h-1zM3%204h5v1h-5zM3%206h5v1h-5zM3%208h3v1h-3z'%2F%3E%3C%2Fsvg%3E");
+}

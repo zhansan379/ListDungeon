@@ -238,3 +238,34 @@ export interface ServerChangeRow {
   payload: string;
   applied_at: number;
 }
+
+export interface NoteGroupRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: number;
+  updated_at: number;
+  /** ��ɾ��Ĺ����ͬ���������豸�󲻻�����ɾ���鸴�� */
+  deleted_at: number | null;
+}
+
+export interface NoteRow {
+  id: string;
+  /** ���� id��NULL = δ���� */
+  group_id: string | null;
+  /** ��ǩ���ģ�����������/б��/�»���/ɾ����/����/ͼƬ�� HTML */
+  content: string;
+  color: string;
+  /** ͬ���ڵ��ֶ�����ԽСԽ��ǰ */
+  sort_order: number;
+  /** ���ɻ������ꣻNULL = ��δ�ڻ������Ź�λ�� */
+  pos_x: number | null;
+  pos_y: number | null;
+  /** ���ɻ������ڵ��㼶��Խ��Խ���� */
+  z_index: number;
+  created_at: number;
+  updated_at: number;
+  deleted_at: number | null;
+  /** ͬ���Ƚ���ʱ���������/����λ�õȲ��� updated_at ��д��Ҳ���ƽ��� */
+  sync_at: number;
+}

@@ -545,6 +545,11 @@ body,
   background-position: center;
 }
 
+/* 便签编辑页用便签自己的底色，纸张纹理不能盖住它 */
+.theme-paper.ld-page.note-editor-page {
+  background-image: none;
+}
+
 /* 大容器：设置面板、复习卡、弹层 */
 .theme-paper.settings-page .ld-panel,
 .theme-paper.ld-page .card-panel,

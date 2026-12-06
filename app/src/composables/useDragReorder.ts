@@ -3,10 +3,10 @@ import { onHide, onShow } from '@dcloudio/uni-app';
 import { vibrateShort } from '@/platform/feedback';
 
 export interface DragReorderOptions {
-  /** 参与拖拽的行选择器，DOM 顺序必须与 ids() 一致 */
-  rowSelector: string;
-  /** 当前有序 id 列表 */
-  ids: () => string[];
+  /** 参与拖拽的行选择器；也可以按被拖行返回对应分组的选择器 */
+  rowSelector: string | ((draggedId: string) => string);
+  /** 当前有序 id 列表；传入被拖 id 时返回该分组内的 id */
+  ids: (draggedId?: string) => string[];
   /** 拖拽结束后提交新顺序 */
   commit: (orderedIds: string[]) => void | Promise<void>;
   /** 行间距，默认 0 */
@@ -214,12 +214,12 @@ export function useDragReorder(options: DragReorderOptions) {
     }, 16);
   }
 
-  function measure(): Promise<any[] | null> {
+  function measure(selector: string): Promise<any[] | null> {
     return new Promise((resolve) => {
       const query = uni.createSelectorQuery();
       const scoped = instance?.proxy ? query.in(instance.proxy as any) : query;
       scoped
-        .selectAll(options.rowSelector)
+        .selectAll(selector)
         .boundingClientRect((result) => {
           resolve(Array.isArray(result) ? (result as any[]) : null);
         })
@@ -233,14 +233,18 @@ export function useDragReorder(options: DragReorderOptions) {
 
   async function start(id: string, clientY: number): Promise<void> {
     if (draggingId.value || pageHidden) return;
-    const ids = options.ids();
+    const ids = options.ids(id);
     if (ids.length < 2 || !ids.includes(id)) return;
 
     armed.value = true;
     vibrateShort();
 
     const current = ++session;
-    const rects = await measure();
+    const selector =
+      typeof options.rowSelector === 'function'
+        ? options.rowSelector(id)
+        : options.rowSelector;
+    const rects = selector ? await measure(selector) : null;
     if (current !== session) return;
     if (!rects || rects.length !== ids.length) {
       armed.value = false;

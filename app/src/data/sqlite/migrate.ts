@@ -5,7 +5,7 @@ import { SCHEMA } from './schema';
  * 预发布阶段：不做历史版本兼容。
  * 结构变更时直接改 schema.ts 并 +1；版本不一致的旧库会在 migrate 时丢弃重建。
  */
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 27;
 
 async function readVersion(raw: RawSql): Promise<number> {
   try {
@@ -55,9 +55,78 @@ async function dropAllTables(raw: RawSql): Promise<void> {
   }
 }
 
+async function tableExists(raw: RawSql, table: string): Promise<boolean> {
+  try {
+    const row = await raw.get<{ name: string }>(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
+      [table],
+    );
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+/** plus.sqlite 对 PRAGMA 支持不稳定：读不到列时直接尝试 ALTER，重复列错误忽略。 */
+async function addColumnIfMissing(
+  raw: RawSql,
+  table: string,
+  column: string,
+  definition: string,
+): Promise<void> {
+  try {
+    const columns = await raw.all<{ name: string }>(
+      `PRAGMA table_info("${table}")`,
+    );
+    if (columns.some((item) => item.name === column)) return;
+  } catch {
+    // PRAGMA 不可用时走下面的 try/catch ALTER
+  }
+  try {
+    await raw.exec(`ALTER TABLE "${table}" ADD COLUMN ${column} ${definition}`);
+  } catch {
+    // 列已存在
+  }
+}
+
 export async function migrate(raw: RawSql): Promise<void> {
   const current = await readVersion(raw);
   if (current === SCHEMA_VERSION) return;
+
+  // v23 起便签属于纯增量功能：先补齐缺的列再执行完整 SCHEMA。
+  // SCHEMA 里有依赖 sort_order 的索引，所以列必须早于建索引补上。
+  if (current >= 23 && current < SCHEMA_VERSION) {
+    if (await tableExists(raw, 'note')) {
+      await addColumnIfMissing(
+        raw,
+        'note',
+        'sort_order',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+      await addColumnIfMissing(raw, 'note', 'pos_x', 'INTEGER');
+      await addColumnIfMissing(raw, 'note', 'pos_y', 'INTEGER');
+      await addColumnIfMissing(
+        raw,
+        'note',
+        'z_index',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+      await addColumnIfMissing(
+        raw,
+        'note',
+        'sync_at',
+        'INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+    if (await tableExists(raw, 'note_group')) {
+      await addColumnIfMissing(raw, 'note_group', 'deleted_at', 'INTEGER');
+    }
+    await raw.exec(SCHEMA);
+    // 旧便签没有同步时间戳：用最后编辑时间补一版，避免第一次同步被判成最旧。
+    await raw.exec('UPDATE note SET sync_at = updated_at WHERE sync_at = 0');
+    await writeVersion(raw, SCHEMA_VERSION);
+    return;
+  }
 
   // 没有正式发行版，旧库一律视为废弃数据：直接重建当前结构。
   // 升、降级 App 都按当前 schema 为准，不再逐版本迁移。

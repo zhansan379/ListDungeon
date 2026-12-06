@@ -118,6 +118,21 @@
       }
     },
     {
+      "path": "pages/note/index",
+      "style": {
+        "navigationBarTitleText": "便签"
+      }
+    },
+    {
+      "path": "pages/note/editor",
+      "style": {
+        "navigationBarTitleText": "便签",
+        "app-plus": {
+          "softinputMode": "adjustResize"
+        }
+      }
+    },
+    {
       "path": "pages/review/index",
       "style": {
         "navigationBarTitleText": "训练"
@@ -153,6 +168,10 @@
       {
         "pagePath": "pages/skill/index",
         "text": "卡组"
+      },
+      {
+        "pagePath": "pages/note/index",
+        "text": "便签"
       },
       {
         "pagePath": "pages/growth/index",

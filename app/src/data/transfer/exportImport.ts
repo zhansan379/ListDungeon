@@ -9,6 +9,8 @@ import type {
   FocusBreakRow,
   FocusSessionRow,
   MemoryStateRow,
+  NoteGroupRow,
+  NoteRow,
   ReviewRow,
   TaskCompletionRow,
   TaskRow,
@@ -39,6 +41,8 @@ export interface ExportBundle {
     actionEvent: ActionEventRow[];
     focusSession: FocusSessionRow[];
     focusBreak: FocusBreakRow[];
+    noteGroup?: NoteGroupRow[];
+    note?: NoteRow[];
     /** 增量同步里被删除的标签名；全量快照不需要带 */
     deletedTaskTag?: string[];
   };
@@ -119,6 +123,12 @@ export async function exportBundle(
         focusBreak: await tx.all<FocusBreakRow>(
           'SELECT * FROM focus_break ORDER BY started_at ASC',
         ),
+        noteGroup: await tx.all<NoteGroupRow>(
+          'SELECT * FROM note_group ORDER BY sort_order ASC',
+        ),
+        note: await tx.all<NoteRow>(
+          'SELECT * FROM note ORDER BY created_at ASC',
+        ),
         deletedTaskTag: options.includeDeletedTags ? deletedTaskTag : [],
       },
     };
@@ -159,6 +169,8 @@ export function parseBundle(json: string): ExportBundle {
     'actionEvent',
     'focusSession',
     'focusBreak',
+    'noteGroup',
+    'note',
   ];
   for (const key of keys) {
     const value = parsed.data[key];
@@ -602,6 +614,66 @@ async function importEntities(
     updated += 1;
   }
 
+  for (const group of data.noteGroup ?? []) {
+    if (!group?.id) continue;
+    const local = await tx.get<{ updated_at: number }>(
+      'SELECT updated_at FROM note_group WHERE id = ?',
+      [group.id],
+    );
+    if (local && local.updated_at >= group.updated_at) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO note_group
+         (id, name, sort_order, created_at, updated_at, deleted_at)
+       VALUES (?,?,?,?,?,?)`,
+      [
+        group.id,
+        String(group.name ?? ''),
+        Number(group.sort_order ?? 0),
+        Number(group.created_at ?? Date.now()),
+        Number(group.updated_at ?? Date.now()),
+        group.deleted_at ?? null,
+      ],
+    );
+    updated += 1;
+  }
+
+  for (const note of data.note ?? []) {
+    if (!note?.id) continue;
+    const local = await tx.get<{
+      updated_at: number;
+      sync_at: number | null;
+    }>('SELECT updated_at, sync_at FROM note WHERE id = ?', [note.id]);
+    // sync_at 覆盖「拖动排序/画布位置」这类不推进 updated_at 的修改；
+    // 旧版本导出的包没有 sync_at 时退回 updated_at。
+    const remoteStamp = Number(note.sync_at ?? note.updated_at ?? 0);
+    const localStamp = Math.max(
+      Number(local?.updated_at ?? 0),
+      Number(local?.sync_at ?? 0),
+    );
+    if (local && localStamp >= remoteStamp) continue;
+    await tx.exec(
+      `INSERT OR REPLACE INTO note
+         (id, group_id, content, color, sort_order, pos_x, pos_y, z_index,
+          created_at, updated_at, deleted_at, sync_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        note.id,
+        note.group_id ?? null,
+        String(note.content ?? ''),
+        String(note.color ?? 'yellow'),
+        Number(note.sort_order ?? 0),
+        note.pos_x ?? null,
+        note.pos_y ?? null,
+        Number(note.z_index ?? 0),
+        Number(note.created_at ?? Date.now()),
+        Number(note.updated_at ?? Date.now()),
+        note.deleted_at ?? null,
+        Number(note.sync_at ?? note.updated_at ?? Date.now()),
+      ],
+    );
+    updated += 1;
+  }
+
   return updated;
 }
 
@@ -678,6 +750,8 @@ export async function importBundle(
       await tx.exec('DELETE FROM task_tag');
       await tx.exec('DELETE FROM focus_session');
       await tx.exec('DELETE FROM focus_break');
+      await tx.exec('DELETE FROM note');
+      await tx.exec('DELETE FROM note_group');
       await tx.exec('DELETE FROM outbox');
       await tx.exec('DELETE FROM daily_stat');
     }

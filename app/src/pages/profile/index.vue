@@ -10,6 +10,7 @@ import TabBar from '@/components/TabBar.vue';
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { usePageTheme } from '@/composables/usePageTheme';
 import { useMottoStore } from '@/stores/motto';
+import { useNoteStore } from '@/stores/note';
 import { useQuestStore } from '@/stores/quest';
 import { useQuestViewPrefsStore } from '@/stores/questViewPrefs';
 import { useReviewPrefsStore } from '@/stores/reviewPrefs';
@@ -76,6 +77,7 @@ const reviewPrefs = useReviewPrefsStore();
 const questView = useQuestViewPrefsStore();
 const quest = useQuestStore();
 const motto = useMottoStore();
+const notes = useNoteStore();
 const theme = usePageTheme();
 const tabNav = useTabNavStore();
 const ui = useUiModeStore();
@@ -223,6 +225,16 @@ function openTags(): void {
   uni.navigateTo({ url: '/pages/profile/tags' });
 }
 
+function openNotes(): void {
+  if (!notes.enabled) notes.setEnabled(true);
+  // 便签是 tabBar 页面，只能 switchTab。
+  uni.switchTab({ url: '/pages/note/index' });
+}
+
+function toggleNotes(): void {
+  notes.setEnabled(!notes.enabled);
+}
+
 function openReminderSettings(): void {
   if (openNotificationSettings()) return;
   uni.showToast({ title: t('settings.reminderOpenFailed'), icon: 'none' });
@@ -233,6 +245,35 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** 同步流量：0 也要显示 0 B，方便确认这次到底有没有产生流量。 */
+function formatTrafficBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function trafficSuffix(result: {
+  uploadedBytes: number;
+  downloadedBytes: number;
+}): string {
+  return t('settings.syncTraffic', {
+    up: formatTrafficBytes(result.uploadedBytes),
+    down: formatTrafficBytes(result.downloadedBytes),
+  });
+}
+
+function lastSyncText(
+  epoch: number,
+  uploadedBytes: number,
+  downloadedBytes: number,
+): string {
+  return `${formatTime(epoch)} · ${t('settings.syncTrafficPlain', {
+    up: formatTrafficBytes(uploadedBytes),
+    down: formatTrafficBytes(downloadedBytes),
+  })}`;
 }
 
 function formatCount(value: number): string {
@@ -309,7 +350,11 @@ async function refreshSyncState(): Promise<void> {
   try {
     const state = await loadWebDavSyncState();
     syncLastText.value = state.lastSyncAt
-      ? formatTime(state.lastSyncAt)
+      ? lastSyncText(
+          state.lastSyncAt,
+          state.lastUploadedBytes,
+          state.lastDownloadedBytes,
+        )
       : t('settings.syncNever');
     if (state.lastError) {
       syncError.value = syncErrorTextFromCode(state.lastError);
@@ -346,16 +391,22 @@ async function syncNow(): Promise<void> {
   syncError.value = '';
   try {
     const result = await runWebDavSync();
+    let message: string;
     if (result.pushed) {
-      syncMessage.value = result.pulled
+      message = result.pulled
         ? t('settings.syncDoneBoth')
         : t('settings.syncDonePush');
     } else if (result.pulled) {
-      syncMessage.value = t('settings.syncDonePull');
+      message = t('settings.syncDonePull');
     } else {
-      syncMessage.value = t('settings.syncDoneNoop');
+      message = t('settings.syncDoneNoop');
     }
-    syncLastText.value = formatTime(Date.now());
+    syncMessage.value = `${message}${trafficSuffix(result)}`;
+    syncLastText.value = lastSyncText(
+      Date.now(),
+      result.uploadedBytes,
+      result.downloadedBytes,
+    );
     await refreshData();
     await reloadTaskTags();
     await quest.refresh();
@@ -669,7 +720,7 @@ onUnmounted(clearFocusScrollTimer);
     </view>
 
     <view class="ld-panel">
-      <text class="ld-panel-title">{{ ui.labels.taskSection }}</text>
+      <text class="ld-panel-title">{{ t('settings.contentSection') }}</text>
       <view class="setting-row" @click="openMottos">
         <text class="setting-label">{{ t('settings.mottos') }}</text>
         <view class="setting-value">
@@ -695,6 +746,18 @@ onUnmounted(clearFocusScrollTimer);
             :size="14"
             tone="muted"
           />
+        </view>
+      </view>
+      <view class="setting-row" @click="openNotes">
+        <text class="setting-label">{{ t('note.settings') }}</text>
+        <view class="setting-value">
+          <view
+            class="setting-switch"
+            :class="{ 'is-on': notes.enabled }"
+            @click.stop="toggleNotes"
+          >
+            <view class="setting-switch-knob" />
+          </view>
         </view>
       </view>
       <view

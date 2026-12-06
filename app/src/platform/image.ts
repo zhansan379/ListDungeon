@@ -73,6 +73,22 @@ function toCompressedDataUrl(path: string): Promise<string> {
   // #endif
 }
 
+/** 把本地临时文件（例如 canvas 导出图）读成 data URL，便于内联进卡片/便签正文。 */
+export async function readImageFileAsDataUrl(path: string): Promise<string> {
+  // #ifdef H5
+  const blob = await fetch(path).then((response) => response.blob());
+  return blobToDataUrl(blob);
+  // #endif
+  // #ifdef APP-PLUS
+  return readLocalFileAsDataUrl(path);
+  // #endif
+  // #ifndef H5
+  // #ifndef APP-PLUS
+  return path;
+  // #endif
+  // #endif
+}
+
 // #ifdef H5
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
