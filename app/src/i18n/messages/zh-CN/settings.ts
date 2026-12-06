@@ -76,6 +76,9 @@ const settings = {
   importTitle: '导入数据',
   importDone:
     '导入完成：新记录 {events} 条，复习 {reviews} 条，更新 {entities} 项',
+  importSnapshotDone:
+    '已导入数据并上传完整快照（{size}），其它设备下次同步会全量合并。',
+  importReloading: '导入完成，正在刷新界面…',
   exportDone: '已导出 {tasks} 个任务、{cards} 张卡、{events} 条记录 · {size}',
   exportFailed: '导出失败：{error}',
   importFailed: '导入失败：{error}',

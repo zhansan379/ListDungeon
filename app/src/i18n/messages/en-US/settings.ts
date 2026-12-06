@@ -78,6 +78,9 @@ const settings = {
   importTitle: 'Import data',
   importDone:
     'Import complete: {events} new records, {reviews} reviews, {entities} entities updated',
+  importSnapshotDone:
+    'Imported and uploaded a full snapshot ({size}); other devices will merge it on their next sync.',
+  importReloading: 'Import complete. Refreshing the interface…',
   exportDone:
     'Exported {tasks} tasks, {cards} cards, {events} records · {size}',
   exportFailed: 'Export failed: {error}',
